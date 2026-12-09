@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guidance for Claude Code in this repository. This file is security-critical (`SECURITY.md` section 6): Claude must not edit it unless a human explicitly asks for that exact change, and every change needs code-owner review.
+Guidance for Claude Code in this repository. This file is security-critical (`docs/SECURITY.md` section 6): Claude must not edit it unless a human explicitly asks for that exact change, and every change needs code-owner review.
 
 ## Project
 
@@ -10,9 +10,9 @@ IT Asset Management Register: a full-stack application that tracks IT assets thr
 
 Read the relevant sections before planning or changing code. Where they conflict, raise it with the developer instead of choosing silently.
 
-- `IT_Asset_Management_Register_Internship_Requirements.md` — functional scope and acceptance criteria
-- `SECURITY.md` — mandatory AI-assisted development security standard
-- `CODING_GUIDELINES.md` — engineering standard. Its section 0 "this repo today" column and section 8.1 describe a different repository; for this one, the standard column applies.
+- `docs/IT_Asset_Management_Register_Internship_Requirements.md` — functional scope and acceptance criteria
+- `docs/SECURITY.md` — mandatory AI-assisted development security standard
+- `docs/CODING_GUIDELINES.md` — engineering standard. Its section 0 "this repo today" column and section 8.1 describe a different repository; for this one, the standard column applies.
 - `docs/security/` — threat models and ASVS mappings, one per module
 
 ## Architecture
