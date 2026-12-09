@@ -1,0 +1,161 @@
+import {
+  BadRequestException,
+  GoneException,
+  HttpException,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import type { ArgumentsHost } from '@nestjs/common';
+import { AllExceptionsFilter } from './all-exceptions.filter';
+import { conflict } from './app-error';
+
+const TRACE_ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
+
+interface Captured {
+  status: number | undefined;
+  body: unknown;
+}
+
+function run(exception: unknown, request: { traceId?: string } = { traceId: TRACE_ID }): Captured {
+  const captured: Captured = { status: undefined, body: undefined };
+  const response = {
+    status(code: number) {
+      captured.status = code;
+      return response;
+    },
+    json(body: unknown) {
+      captured.body = body;
+      return response;
+    },
+  };
+  const host = {
+    switchToHttp: () => ({ getRequest: () => request, getResponse: () => response }),
+  } as unknown as ArgumentsHost;
+  new AllExceptionsFilter().catch(exception, host);
+  return captured;
+}
+
+function namedError(name: string, fields: Record<string, unknown>): Error {
+  const error = new Error('internal detail: SELECT * FROM users');
+  error.name = name;
+  return Object.assign(error, fields);
+}
+
+describe('AllExceptionsFilter', () => {
+  let errorLog: jest.SpyInstance;
+
+  beforeEach(() => {
+    errorLog = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    errorLog.mockRestore();
+  });
+
+  it('passes an application error through with its code, message and the trace id', () => {
+    expect(run(conflict('EMAIL_TAKEN', 'That email is already in use'))).toEqual({
+      status: 409,
+      body: { code: 'EMAIL_TAKEN', message: 'That email is already in use', traceId: TRACE_ID },
+    });
+    expect(errorLog).not.toHaveBeenCalled();
+  });
+
+  it('reports validation messages as details', () => {
+    const result = run(new BadRequestException(['email must be an email', 42]));
+
+    expect(result).toEqual({
+      status: 400,
+      body: {
+        code: 'VALIDATION_FAILED',
+        message: 'The request failed validation',
+        traceId: TRACE_ID,
+        details: ['email must be an email'],
+      },
+    });
+  });
+
+  it('replaces the text of a framework error with a fixed message', () => {
+    const result = run(new BadRequestException('Unexpected token } in JSON at position 9'));
+
+    expect(result.body).toEqual({
+      code: 'BAD_REQUEST',
+      message: 'The request is not valid',
+      traceId: TRACE_ID,
+    });
+  });
+
+  it('handles a framework error whose response is a plain string', () => {
+    expect(run(new HttpException('teapot detail', 400)).body).toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+  });
+
+  it('gives an unlisted client error a generic code', () => {
+    expect(run(new GoneException('internal detail'))).toEqual({
+      status: 410,
+      body: { code: 'REQUEST_FAILED', message: 'Failed', traceId: TRACE_ID },
+    });
+  });
+
+  it('hides a framework server error and logs it', () => {
+    expect(run(new ServiceUnavailableException('db host 10.0.0.5 down'))).toEqual({
+      status: 500,
+      body: { code: 'INTERNAL_ERROR', message: 'Something went wrong', traceId: TRACE_ID },
+    });
+    expect(errorLog).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['P2002', 409, 'CONFLICT'],
+    ['P2003', 409, 'CONFLICT'],
+    ['P2025', 404, 'NOT_FOUND'],
+    ['P2034', 409, 'CONFLICT'],
+    ['P2010', 500, 'INTERNAL_ERROR'],
+  ])('maps database error %s to %i %s without its text', (prismaCode, status, code) => {
+    const result = run(namedError('PrismaClientKnownRequestError', { code: prismaCode }));
+
+    expect(result.status).toBe(status);
+    expect(result.body).toMatchObject({ code });
+    expect(JSON.stringify(result.body)).not.toContain('SELECT');
+  });
+
+  it('does not trust a code on an error that is not a database error', () => {
+    expect(run(namedError('Error', { code: 'P2002' })).status).toBe(500);
+    expect(run(namedError('PrismaClientKnownRequestError', { code: 2002 })).status).toBe(500);
+  });
+
+  it.each([
+    ['entity.too.large', 413, 'PAYLOAD_TOO_LARGE'],
+    ['entity.parse.failed', 400, 'BAD_REQUEST'],
+    ['charset.unsupported', 415, 'UNSUPPORTED_MEDIA_TYPE'],
+  ])('maps body parser error %s to %i %s', (type, status, code) => {
+    const result = run(namedError('Error', { type }));
+
+    expect(result.status).toBe(status);
+    expect(result.body).toMatchObject({ code });
+  });
+
+  it('treats an unknown body parser type as an internal error', () => {
+    expect(run(namedError('Error', { type: 'something.else' })).status).toBe(500);
+    expect(run(namedError('Error', { type: 413 })).status).toBe(500);
+  });
+
+  it('hides anything else, including values that are not errors', () => {
+    for (const thrown of [new Error('C:\\app\\src\\secret.ts:12'), 'a string', undefined, null]) {
+      const result = run(thrown);
+
+      expect(result).toEqual({
+        status: 500,
+        body: { code: 'INTERNAL_ERROR', message: 'Something went wrong', traceId: TRACE_ID },
+      });
+    }
+    expect(errorLog).toHaveBeenCalledTimes(4);
+  });
+
+  it('still answers when the request has no trace id', () => {
+    expect(run(new Error('x'), {}).body).toEqual({
+      code: 'INTERNAL_ERROR',
+      message: 'Something went wrong',
+    });
+  });
+});

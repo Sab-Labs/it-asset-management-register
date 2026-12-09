@@ -54,7 +54,7 @@ Tokens never reach JavaScript running in the browser.
 
 | #   | Threat                                                          | Category               | Control                                                                                                                                                        | Verified by                                                               |
 | --- | --------------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| T1  | Password guessing or credential stuffing                        | Spoofing               | Per-IP and per-account throttling; 5 failures lock the account for 15 minutes; audit event                                                                     | Integration tests for 429 and lockout                                     |
+| T1  | Password guessing or credential stuffing                        | Spoofing               | Per-client rate limit, stricter on credential endpoints; 5 failures lock the account for 15 minutes; audit event                                               | Integration tests for 429 and lockout                                     |
 | T2  | User enumeration through messages or timing                     | Information disclosure | One generic failure message for unknown, wrong password, inactive and locked; dummy hash verification for unknown users                                        | Negative tests comparing responses                                        |
 | T3  | Stolen database reveals passwords                               | Information disclosure | Argon2id with a per-password salt; hashes never returned by the API                                                                                            | Unit test on hash format; response-shape tests                            |
 | T4  | Session token stolen through script injection                   | Information disclosure | `HttpOnly`, `Secure`, `SameSite=Strict` cookies; no token in `localStorage`; untrusted text rendered as text                                                   | Cookie-flag integration test; lint rule against `dangerouslySetInnerHTML` |
@@ -68,7 +68,7 @@ Tokens never reach JavaScript running in the browser.
 | T12 | The organization is locked out by removing the last Super Admin | Denial of service      | Last active Super Admin cannot be deactivated or demoted; check runs in a serializable transaction                                                             | Unit and concurrency tests                                                |
 | T13 | Account lockout used to block a targeted user                   | Denial of service      | Lock is time-boxed; Super Admin can reset; lock events are logged for alerting                                                                                 | Lock-expiry test                                                          |
 | T14 | Oversized password or body exhausts CPU in hashing              | Denial of service      | Body size limit; password capped at 128 characters before hashing                                                                                              | Negative test                                                             |
-| T15 | Secrets, tokens or passwords written to logs or audit rows      | Information disclosure | Logger redaction; audit metadata built from an allow-list of fields                                                                                            | Tests asserting absence                                                   |
+| T15 | Secrets, tokens or passwords written to logs or audit rows      | Information disclosure | Request logs hold a fixed set of fields and never bodies, headers or cookies; audit metadata with a credential-like key is rejected                            | Tests asserting absence                                                   |
 | T16 | Error responses reveal SQL, stack traces or paths               | Information disclosure | Global exception filter returns a stable code and trace id only                                                                                                | Integration test on error bodies                                          |
 | T17 | Actions cannot be attributed afterwards                         | Repudiation            | Audit row written in the same transaction as the change, with actor, action, entity, outcome, trace id; audit table is append-only                             | Audit test per action                                                     |
 | T18 | Default or committed credentials                                | Spoofing               | Seed reads the first admin's credentials from the environment and fails without them; forced password change at first login; `.env` ignored; secret scan in CI | Seed test; CI                                                             |
@@ -90,7 +90,7 @@ Tokens never reach JavaScript running in the browser.
 | Signing key missing or too short | API refuses to start                                                            |
 | Audit write fails                | The whole transaction rolls back; the action does not happen unaudited          |
 | Token verification throws        | Treated as unauthenticated (401)                                                |
-| Permission lookup fails          | Treated as forbidden (403)                                                      |
+| Permission lookup fails          | The request fails closed with a generic error and trace id; nothing is allowed  |
 
 ## 9. ASVS 5.0 mapping
 
@@ -111,7 +111,15 @@ Mapped at chapter level. **Requirement-level identifiers must be filled in by a 
 | V15 Secure Coding and Architecture      | Dependency controls                                                      | T20                       |
 | V16 Security Logging and Error Handling | Audit events, error handling                                             | T15, T16, T17             |
 
-## 10. Open items
+## 10. Accepted residual risks
+
+| #   | Risk                                                                                                                                             | Why it is accepted for now                                                                                   |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| R1  | After logout, a copied access token stays valid until it expires (at most 15 minutes). Logout revokes the refresh token and clears both cookies. | Ending it sooner means ending the user's sessions on every device. Password change and deactivation do that. |
+| R2  | Rate-limit counters live in the API process memory.                                                                                              | Correct for a single instance. More than one instance needs shared storage before deployment.                |
+| R3  | The password policy uses a short built-in list plus pattern checks, not a large breached-password list.                                          | Public lists contain few entries of 12 or more characters. A breach-corpus check needs a Security decision.  |
+
+## 11. Open items
 
 | #   | Item                                                                                                          | Owner         |
 | --- | ------------------------------------------------------------------------------------------------------------- | ------------- |

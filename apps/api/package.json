@@ -19,9 +19,16 @@
   "dependencies": {
     "@nestjs/common": "11.2.12",
     "@nestjs/core": "11.2.12",
+    "@nestjs/jwt": "11.0.2",
     "@nestjs/platform-express": "11.2.12",
+    "@nestjs/swagger": "11.4.8",
+    "@nestjs/throttler": "6.8.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
+    "cookie-parser": "1.4.7",
+    "helmet": "8.3.0",
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"
@@ -30,6 +37,7 @@
     "@nestjs/cli": "11.0.24",
     "@nestjs/schematics": "11.1.0",
     "@nestjs/testing": "11.2.12",
+    "@types/cookie-parser": "1.4.10",
     "@types/express": "5.0.6",
     "@types/jest": "30.0.0",
     "@types/node": "24.19.4",
@@ -53,7 +61,12 @@
       "^.+\\.ts$": [
         "ts-jest",
         {
-          "tsconfig": "tsconfig.json"
+          "tsconfig": "tsconfig.jest.json",
+          "diagnostics": {
+            "ignoreCodes": [
+              151002
+            ]
+          }
         }
       ]
     },
@@ -69,6 +82,10 @@
       "global": {
         "lines": 80,
         "branches": 70
+      },
+      "./src/auth/": {
+        "lines": 90,
+        "branches": 90
       }
     },
     "globalSetup": "<rootDir>/test/support/global-setup.ts",

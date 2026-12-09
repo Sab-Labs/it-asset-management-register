@@ -71,9 +71,18 @@ Do not run `prisma init` in this repository: it installs AI-agent instruction fi
 ## Running
 
 ```bash
-npm run start:dev --workspace @it-asset-management/api    # http://localhost:3001/api/v1/health
+npm run start:dev --workspace @it-asset-management/api    # http://localhost:3001/api/v1/health, docs at /api/docs
 npm run dev --workspace @it-asset-management/web          # http://localhost:3000
 ```
+
+The API validates its configuration at startup and refuses to start if anything is missing or malformed, naming each variable. `JWT_ACCESS_SECRET` and `WEB_ORIGIN` are required; see `.env.example`.
+
+## Authentication
+
+- `POST /api/v1/auth/login`, `/refresh`, `/logout`, `/change-password` and `GET /api/v1/auth/me`.
+- The session is two cookies, both `HttpOnly` and `SameSite=Strict`: a 15-minute access token and a 7-day refresh token that is replaced on every use.
+- Every endpoint requires a session unless it is marked `@Public()`. Endpoints declare the permissions they need with `@RequirePermissions()`; permissions are read from the database on each request.
+- Every error has the shape `{ code, message, traceId }`. The trace id is also in the `X-Request-Id` response header and in the server log.
 
 ## Tests
 

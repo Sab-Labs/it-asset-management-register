@@ -1,3 +1,10 @@
+import { ApiProperty } from '@nestjs/swagger';
+
 export class HealthResponseDto {
-  constructor(public readonly status: 'ok') {}
+  @ApiProperty({ enum: ['ok'] })
+  readonly status: 'ok';
+
+  constructor(status: 'ok') {
+    this.status = status;
+  }
 }

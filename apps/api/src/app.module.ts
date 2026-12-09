@@ -1,7 +1,57 @@
 import { Module } from '@nestjs/common';
+import type { ExecutionContext, MiddlewareConsumer, NestModule } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AuditModule } from './audit/audit.module';
+import { STRICT_RATE_LIMIT_KEY } from './auth/auth.decorators';
+import { AuthModule } from './auth/auth.module';
+import { JwtAuthGuard } from './auth/jwt-auth.guard';
+import { PermissionsGuard } from './auth/permissions.guard';
+import { OriginCheckMiddleware } from './common/origin-check.middleware';
+import { RequestContextMiddleware } from './common/request-context.middleware';
+import { APP_CONFIG } from './config/app-config';
+import type { AppConfig } from './config/app-config';
+import { AppConfigModule } from './config/app-config.module';
+import { PrismaModule } from './database/prisma.module';
 import { HealthModule } from './health/health.module';
 
+const ONE_MINUTE_MS = 60_000;
+
+function isStrictlyRateLimited(context: ExecutionContext): boolean {
+  const flag: unknown = Reflect.getMetadata(STRICT_RATE_LIMIT_KEY, context.getHandler());
+  return flag === true;
+}
+
 @Module({
-  imports: [HealthModule],
+  imports: [
+    AppConfigModule,
+    PrismaModule,
+    AuditModule,
+    ThrottlerModule.forRootAsync({
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig) => [
+        { name: 'default', ttl: ONE_MINUTE_MS, limit: config.rateLimitPerMinute },
+        {
+          // Counted only on endpoints marked @StrictRateLimit(), such as login.
+          name: 'strict',
+          ttl: ONE_MINUTE_MS,
+          limit: config.strictRateLimitPerMinute,
+          skipIf: (context: ExecutionContext) => !isStrictlyRateLimited(context),
+        },
+      ],
+    }),
+    AuthModule,
+    HealthModule,
+  ],
+  providers: [
+    // Order matters: rate limit first, then who the caller is, then what they may do.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useExisting: JwtAuthGuard },
+    { provide: APP_GUARD, useExisting: PermissionsGuard },
+  ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RequestContextMiddleware, OriginCheckMiddleware).forRoutes('*path');
+  }
+}

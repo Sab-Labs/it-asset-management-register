@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Tests compile with full type information. With isolatedModules the compiler cannot
+    // tell whether an injected class exists at run time and guards every constructor
+    // parameter with a generated branch, which no test can reach and which distorts
+    // branch coverage.
+    "isolatedModules": false,
+    "incremental": false
+  }
+}
