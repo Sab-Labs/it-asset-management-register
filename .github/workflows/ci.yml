@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, uat, main]
+  pull_request:
+    branches: [dev, uat, main]
+
+# Read-only by default; no job needs write access.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Format, lint, types, tests, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # npm ci fails when package-lock.json and package.json disagree.
+      - name: Install from lockfile
+        run: npm ci
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Tests with coverage thresholds
+        run: npm run test:coverage --workspaces --if-present
+
+      - name: Build
+        run: npm run build
+
+      - name: Dependency vulnerability check
+        run: npm audit --audit-level=high

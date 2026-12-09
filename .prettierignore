@@ -1,0 +1,10 @@
+node_modules
+dist
+.next
+coverage
+package-lock.json
+
+# Source documents supplied to the project; kept byte-identical to the originals
+IT_Asset_Management_Register_Internship_Requirements.md
+SECURITY.md
+CODING_GUIDELINES.md
