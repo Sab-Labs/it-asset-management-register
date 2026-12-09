@@ -16,7 +16,8 @@
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "db:generate": "npm run db:generate --workspaces --if-present"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -27,5 +28,8 @@
     "prettier-plugin-tailwindcss": "0.8.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0"
+  },
+  "overrides": {
+    "effect": "3.22.6"
   }
 }

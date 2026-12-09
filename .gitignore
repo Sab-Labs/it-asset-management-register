@@ -27,3 +27,6 @@ uploads/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Generated Prisma client (rebuilt by npm run db:generate)
+apps/api/src/generated/

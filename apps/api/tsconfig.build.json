@@ -2,6 +2,9 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "rootDir": "./src",
+    // Off for builds: the cache file sits outside dist, so after dist is cleared an
+    // incremental build would wrongly conclude there is nothing to emit.
+    "incremental": false,
     "types": ["node"]
   },
   "include": ["src/**/*.ts"],

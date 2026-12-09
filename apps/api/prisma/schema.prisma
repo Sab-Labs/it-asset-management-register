@@ -1,0 +1,187 @@
+// Module 1: authentication and user management.
+// Tables and columns are snake_case with named constraints (CODING_GUIDELINES.md section 11).
+// CHECK constraints, the citext extension and the audit append-only trigger are not expressible
+// here; they live in the migration SQL.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum EmploymentStatus {
+  ACTIVE   @map("active")
+  INACTIVE @map("inactive")
+
+  @@map("employment_status")
+}
+
+enum AuditOutcome {
+  SUCCESS @map("success")
+  FAILURE @map("failure")
+
+  @@map("audit_outcome")
+}
+
+model User {
+  id                         String    @id(map: "pk_users") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                      String    @unique(map: "uq_users_email") @db.Citext
+  passwordHash               String    @map("password_hash")
+  isActive                   Boolean   @default(true) @map("is_active")
+  mustChangePassword         Boolean   @default(false) @map("must_change_password")
+  temporaryPasswordExpiresAt DateTime? @map("temporary_password_expires_at") @db.Timestamptz(3)
+  failedLoginCount           Int       @default(0) @map("failed_login_count")
+  lockedUntil                DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt                DateTime? @map("last_login_at") @db.Timestamptz(3)
+  passwordChangedAt          DateTime? @map("password_changed_at") @db.Timestamptz(3)
+  tokenVersion               Int       @default(0) @map("token_version")
+  createdAt                  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  userRoles       UserRole[]     @relation("user_roles_user")
+  roleAssignments UserRole[]     @relation("user_roles_assigned_by")
+  employee        Employee?
+  refreshTokens   RefreshToken[]
+  auditLogs       AuditLog[]
+
+  @@map("users")
+}
+
+model Role {
+  id        String   @id(map: "pk_roles") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      String   @unique(map: "uq_roles_code")
+  name      String
+  isSystem  Boolean  @default(false) @map("is_system")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id(map: "pk_permissions") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String   @unique(map: "uq_permissions_code")
+  description String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String   @map("role_id") @db.Uuid
+  permissionId String   @map("permission_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Restrict, map: "fk_role_permissions_role_id")
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict, map: "fk_role_permissions_permission_id")
+
+  @@id([roleId, permissionId], map: "pk_role_permissions")
+  @@index([permissionId], map: "idx_role_permissions_permission_id")
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId       String   @map("user_id") @db.Uuid
+  roleId       String   @map("role_id") @db.Uuid
+  assignedById String?  @map("assigned_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user       User  @relation("user_roles_user", fields: [userId], references: [id], onDelete: Restrict, map: "fk_user_roles_user_id")
+  role       Role  @relation(fields: [roleId], references: [id], onDelete: Restrict, map: "fk_user_roles_role_id")
+  assignedBy User? @relation("user_roles_assigned_by", fields: [assignedById], references: [id], onDelete: Restrict, map: "fk_user_roles_assigned_by_id")
+
+  @@id([userId, roleId], map: "pk_user_roles")
+  @@index([roleId], map: "idx_user_roles_role_id")
+  @@map("user_roles")
+}
+
+model Department {
+  id        String   @id(map: "pk_departments") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      String   @unique(map: "uq_departments_code")
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  employees Employee[]
+
+  @@map("departments")
+}
+
+model Employee {
+  id                 String           @id(map: "pk_employees") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String?          @unique(map: "uq_employees_user_id") @map("user_id") @db.Uuid
+  employeeCode       String           @unique(map: "uq_employees_employee_code") @map("employee_code")
+  fullName           String           @map("full_name")
+  email              String           @unique(map: "uq_employees_email") @db.Citext
+  contactNumber      String?          @map("contact_number")
+  designation        String?
+  departmentId       String?          @map("department_id") @db.Uuid
+  reportingManagerId String?          @map("reporting_manager_id") @db.Uuid
+  employmentStatus   EmploymentStatus @default(ACTIVE) @map("employment_status")
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user             User?       @relation(fields: [userId], references: [id], onDelete: Restrict, map: "fk_employees_user_id")
+  department       Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_employees_department_id")
+  reportingManager Employee?   @relation("employee_reporting_manager", fields: [reportingManagerId], references: [id], onDelete: Restrict, map: "fk_employees_reporting_manager_id")
+  directReports    Employee[]  @relation("employee_reporting_manager")
+
+  @@index([departmentId], map: "idx_employees_department_id")
+  @@index([reportingManagerId], map: "idx_employees_reporting_manager_id")
+  @@map("employees")
+}
+
+model RefreshToken {
+  id           String    @id(map: "pk_refresh_tokens") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  // SHA-256 of the token. The token itself is never stored.
+  tokenHash    String    @unique(map: "uq_refresh_tokens_token_hash") @map("token_hash")
+  familyId     String    @map("family_id") @db.Uuid
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedById String?   @unique(map: "uq_refresh_tokens_replaced_by_id") @map("replaced_by_id") @db.Uuid
+  userAgent    String?   @map("user_agent")
+  ipAddress    String?   @map("ip_address") @db.Inet
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user       User          @relation(fields: [userId], references: [id], onDelete: Restrict, map: "fk_refresh_tokens_user_id")
+  replacedBy RefreshToken? @relation("refresh_token_replacement", fields: [replacedById], references: [id], onDelete: Restrict, map: "fk_refresh_tokens_replaced_by_id")
+  replaces   RefreshToken? @relation("refresh_token_replacement")
+
+  @@index([userId], map: "idx_refresh_tokens_user_id")
+  @@index([familyId], map: "idx_refresh_tokens_family_id")
+  @@map("refresh_tokens")
+}
+
+model AuditLog {
+  id         String       @id(map: "pk_audit_logs") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // Null for system actions and for failed logins where no user was identified.
+  actorId    String?      @map("actor_id") @db.Uuid
+  action     String
+  entityType String       @map("entity_type")
+  entityId   String?      @map("entity_id")
+  outcome    AuditOutcome
+  // Built from an allow-list of fields. Never holds passwords, hashes or tokens.
+  metadata   Json?
+  ipAddress  String?      @map("ip_address") @db.Inet
+  traceId    String?      @map("trace_id")
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict, map: "fk_audit_logs_actor_id")
+
+  @@index([entityType, entityId], map: "idx_audit_logs_entity")
+  @@index([actorId, createdAt], map: "idx_audit_logs_actor_created_at")
+  @@index([createdAt], map: "idx_audit_logs_created_at")
+  @@map("audit_logs")
+}

@@ -9,13 +9,20 @@
     "start:dev": "nest start --watch",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "jest",
-    "test:coverage": "jest --coverage"
+    "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js",
+    "test:coverage": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --coverage",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:seed": "nest build && prisma db seed"
   },
   "dependencies": {
     "@nestjs/common": "11.2.12",
     "@nestjs/core": "11.2.12",
     "@nestjs/platform-express": "11.2.12",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"
   },
@@ -26,8 +33,10 @@
     "@types/express": "5.0.6",
     "@types/jest": "30.0.0",
     "@types/node": "24.19.4",
+    "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",
     "jest": "30.5.2",
+    "prisma": "7.10.1",
     "supertest": "7.3.2",
     "ts-jest": "29.4.15"
   },
@@ -51,7 +60,9 @@
     "collectCoverageFrom": [
       "src/**/*.ts",
       "!src/main.ts",
-      "!src/**/*.module.ts"
+      "!src/**/*.module.ts",
+      "!src/generated/**",
+      "!src/database/seed/run-seed.ts"
     ],
     "coverageDirectory": "coverage",
     "coverageThreshold": {
@@ -59,6 +70,11 @@
         "lines": 80,
         "branches": 70
       }
+    },
+    "globalSetup": "<rootDir>/test/support/global-setup.ts",
+    "maxWorkers": 1,
+    "moduleNameMapper": {
+      "^(\\.{1,2}/.*)\\.js$": "$1"
     }
   }
 }

@@ -2,15 +2,15 @@
 
 A centralized register for an organization's IT assets across their lifecycle: procurement, allocation, transfer, maintenance, warranty and retirement.
 
-Governing documents, in the repository root:
+Governing documents, in `docs/`:
 
-- `IT_Asset_Management_Register_Internship_Requirements.md` — functional scope
-- `SECURITY.md` — AI-enabled development security standard
-- `CODING_GUIDELINES.md` — engineering standard
+- `docs/IT_Asset_Management_Register_Internship_Requirements.md` — functional scope
+- `docs/SECURITY.md` — AI-enabled development security standard
+- `docs/CODING_GUIDELINES.md` — engineering standard
 
 ## Status
 
-Project scaffold only. Module 1 (authentication and user management) is in progress.
+Module 1 (authentication and user management) is in progress: the project scaffold and database schema exist; the API endpoints and screens do not yet.
 
 ## Stack
 
@@ -38,14 +38,35 @@ docs/       Architecture and security documentation
 ## Setup
 
 ```bash
-cp .env.example .env        # then fill in every empty value
+cp .env.example .env        # first time only; then fill in every empty value
 npm ci
+npm run db:generate         # generate the Prisma client (not committed)
 docker compose up -d        # local PostgreSQL, bound to 127.0.0.1
+npm run db:migrate --workspace @it-asset-management/api
+npm run db:seed --workspace @it-asset-management/api
 ```
 
-`.env` is never committed. There are no default credentials: Docker Compose refuses to start until the database values are set.
+`.env` is never committed. There are no default credentials: Docker Compose refuses to start until the database values are set, and the seed refuses to run without `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`.
+
+Copying `.env.example` over an existing `.env` erases its values, including the database password the local container was created with.
+
+If port 5432 is already in use, set `POSTGRES_PORT` to a free port and use the same port in `DATABASE_URL`.
+
+The seed syncs roles and permissions with the definitions in code and creates the first Super Admin, who must change the password at first login. It is safe to re-run: it never duplicates rows and never changes an existing account.
 
 Dependency install scripts are disabled in `.npmrc`. A package that needs one must be enabled explicitly and reviewed.
+
+## Database changes
+
+Every schema change is a migration under `apps/api/prisma/migrations`.
+
+```bash
+npm run db:migrate:dev --workspace @it-asset-management/api -- --name describe-the-change
+```
+
+Check constraints, extensions and triggers cannot be expressed in `schema.prisma`; add them by hand to the generated SQL before applying it.
+
+Do not run `prisma init` in this repository: it installs AI-agent instruction files, which `docs/SECURITY.md` section 6 does not allow without review.
 
 ## Running
 
@@ -53,6 +74,10 @@ Dependency install scripts are disabled in `.npmrc`. A package that needs one mu
 npm run start:dev --workspace @it-asset-management/api    # http://localhost:3001/api/v1/health
 npm run dev --workspace @it-asset-management/web          # http://localhost:3000
 ```
+
+## Tests
+
+API tests need the local database running. They create and use a separate `<database>_test` database, rebuilt from the migrations on every run; the development database is not touched.
 
 ## Checks
 
