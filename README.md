@@ -84,6 +84,14 @@ The API validates its configuration at startup and refuses to start if anything 
 - Every endpoint requires a session unless it is marked `@Public()`. Endpoints declare the permissions they need with `@RequirePermissions()`; permissions are read from the database on each request.
 - Every error has the shape `{ code, message, traceId }`. The trace id is also in the `X-Request-Id` response header and in the server log.
 
+## Users and roles
+
+- `GET/POST /api/v1/users`, `GET/PATCH /api/v1/users/:userId`, `PATCH /api/v1/users/:userId/status`, `PUT /api/v1/users/:userId/roles`, `POST /api/v1/users/:userId/reset-password`, `GET /api/v1/roles`, `GET/PATCH /api/v1/profile`.
+- New users and password resets get a temporary password that expires after 72 hours and must be changed at the next sign-in.
+- Nobody can deactivate themself or change their own roles. The last active Super Admin cannot be deactivated or demoted, and only a Super Admin can change a Super Admin account or grant the role.
+- Deactivation, role changes and password resets end the user's sessions immediately.
+- Edits carry `expectedUpdatedAt`; a request based on an out-of-date copy is refused with `STALE_UPDATE`.
+
 ## Tests
 
 API tests need the local database running. They create and use a separate `<database>_test` database, rebuilt from the migrations on every run; the development database is not touched.

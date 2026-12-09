@@ -73,7 +73,14 @@ export class LoginUseCase {
     const session = await this.prisma.$transaction(async (transaction) => {
       await transaction.user.update({
         where: { id: user.id },
-        data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date(now) },
+        // Sign-in bookkeeping keeps updatedAt, which marks edits to the account itself:
+        // otherwise every login would make an administrator's open copy stale.
+        data: {
+          failedLoginCount: 0,
+          lockedUntil: null,
+          lastLoginAt: new Date(now),
+          updatedAt: user.updatedAt,
+        },
       });
       const issued = await this.sessions.issue(
         transaction,
@@ -105,7 +112,7 @@ export class LoginUseCase {
   ): Promise<void> {
     const updated = await this.prisma.user.update({
       where: { id: user.id },
-      data: { failedLoginCount: { increment: 1 } },
+      data: { failedLoginCount: { increment: 1 }, updatedAt: user.updatedAt },
       select: { failedLoginCount: true },
     });
     if (updated.failedLoginCount < MAX_FAILED_LOGINS) {
@@ -114,7 +121,11 @@ export class LoginUseCase {
     await this.prisma.$transaction(async (transaction) => {
       await transaction.user.update({
         where: { id: user.id },
-        data: { failedLoginCount: 0, lockedUntil: new Date(now + LOCK_DURATION_MS) },
+        data: {
+          failedLoginCount: 0,
+          lockedUntil: new Date(now + LOCK_DURATION_MS),
+          updatedAt: user.updatedAt,
+        },
       });
       await this.audit.record(transaction, {
         actorId: user.id,

@@ -233,6 +233,21 @@ describe('authentication endpoints', () => {
       ]);
     });
 
+    it('leaves updatedAt alone when signing in, failing or locking', async () => {
+      const user = await createTestUser(testApp.prisma, { email: EMAIL });
+      const before = await testApp.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+
+      await login(EMAIL);
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        await login(EMAIL, 'synthetic-wrong-pass');
+      }
+
+      const after = await testApp.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(after.lastLoginAt).not.toBeNull();
+      expect(after.lockedUntil).not.toBeNull();
+      expect(after.updatedAt).toEqual(before.updatedAt);
+    });
+
     it('does not lock after four wrong passwords, and a success resets the count', async () => {
       const user = await createTestUser(testApp.prisma, { email: EMAIL });
 

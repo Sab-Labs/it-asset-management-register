@@ -14,6 +14,8 @@ import type { AppConfig } from './config/app-config';
 import { AppConfigModule } from './config/app-config.module';
 import { PrismaModule } from './database/prisma.module';
 import { HealthModule } from './health/health.module';
+import { RolesModule } from './roles/roles.controller';
+import { UsersModule } from './users/users.module';
 
 const ONE_MINUTE_MS = 60_000;
 
@@ -42,6 +44,8 @@ function isStrictlyRateLimited(context: ExecutionContext): boolean {
     }),
     AuthModule,
     HealthModule,
+    RolesModule,
+    UsersModule,
   ],
   providers: [
     // Order matters: rate limit first, then who the caller is, then what they may do.

@@ -12,6 +12,7 @@ export interface LoginCandidate {
   readonly temporaryPasswordExpiresAt: Date | null;
   readonly lockedUntil: Date | null;
   readonly tokenVersion: number;
+  readonly updatedAt: Date;
 }
 
 export interface CurrentUserRecord {
@@ -40,6 +41,7 @@ const LOGIN_CANDIDATE_SELECT = {
   temporaryPasswordExpiresAt: true,
   lockedUntil: true,
   tokenVersion: true,
+  updatedAt: true,
 } as const;
 
 @Injectable()

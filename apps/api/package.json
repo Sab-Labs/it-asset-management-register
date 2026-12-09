@@ -86,6 +86,10 @@
       "./src/auth/": {
         "lines": 90,
         "branches": 90
+      },
+      "./src/users/": {
+        "lines": 90,
+        "branches": 90
       }
     },
     "globalSetup": "<rootDir>/test/support/global-setup.ts",
