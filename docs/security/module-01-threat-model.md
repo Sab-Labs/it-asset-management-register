@@ -3,6 +3,7 @@
 **Status:** Draft for human and Security review. Written before implementation, as required by `SECURITY.md` section 4 step 2.
 **Scope:** Login, logout, session refresh, password change, user management, role assignment, employee and department mapping, and the audit trail for those actions.
 **Out of scope:** Asset modules, file upload, reports, deployment infrastructure. Each gets its own model.
+**Related:** cross-cutting threats and the web tier are in `threat-model.md`; master data in `module-02-master-data-threat-model.md`; the consolidated ASVS map in `asvs-mapping.md`.
 
 ## 1. Classification
 

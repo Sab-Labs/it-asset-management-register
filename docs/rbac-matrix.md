@@ -1,0 +1,112 @@
+# Role-Based Access Control Matrix
+
+Who may do what. Sections 1–3 describe what the code enforces today; section 4 is the agreed plan for later modules.
+
+**The source of truth is code:** permissions in `apps/api/src/auth/permission-definitions.ts`, role grants in `apps/api/src/roles/role-definitions.ts` (seeded into `roles`, `permissions` and `role_permissions`). The test `apps/api/src/roles/role-definitions.spec.ts` and the seed integration tests guard them. If this file and the code disagree, the code wins and this file is wrong.
+
+**Model** (SEC-02): roles grant permission strings; endpoints require permissions; the API loads the caller's permissions from the database on every request; anything not granted is denied. A user may hold several roles and gets the union of their permissions (FUN-01). Hiding a link in the web app is a convenience, never the control.
+
+## 1. Permissions by role (built)
+
+| Permission                  | What it allows                                                 | Super Admin | Asset Manager | IT Support | Department Manager | Employee |
+| --------------------------- | -------------------------------------------------------------- | :---------: | :-----------: | :--------: | :----------------: | :------: |
+| `admin.users.manage`        | Create, update, activate and deactivate users; reset passwords |      ✔      |               |            |                    |          |
+| `admin.roles.assign`        | Assign and remove roles                                        |      ✔      |               |            |                    |          |
+| `users.read`                | View the user list and user details                            |      ✔      |       ✔       |            |                    |          |
+| `roles.read`                | View roles and their permissions                               |      ✔      |               |            |                    |          |
+| `departments.read`          | View departments                                               |      ✔      |       ✔       |     ✔      |         ✔          |    ✔     |
+| `admin.departments.manage`  | Create, update, activate and deactivate departments            |      ✔      |               |            |                    |          |
+| `locations.read`            | View locations                                                 |      ✔      |       ✔       |     ✔      |         ✔          |    ✔     |
+| `admin.locations.manage`    | Create, update, activate and deactivate locations              |      ✔      |               |            |                    |          |
+| `categories.read`           | View asset categories and their custom fields                  |      ✔      |       ✔       |     ✔      |         ✔          |    ✔     |
+| `admin.categories.manage`   | Create, update, activate and deactivate categories             |      ✔      |               |            |                    |          |
+| `employees.read`            | View every employee                                            |      ✔      |       ✔       |     ✔      |                    |          |
+| `employees.read.department` | View employees in your own department only                     |      ✔      |               |            |         ✔          |          |
+| `admin.employees.manage`    | Create, update, activate and deactivate employees              |      ✔      |               |            |                    |          |
+
+Every signed-in user, whatever their roles, may also:
+
+- sign out and change their own password;
+- read their session (`GET /auth/me`);
+- read their profile (`GET /profile`) and update their own contact number (`PATCH /profile`).
+
+## 2. Endpoint → permission
+
+| Endpoint                                                                                       | Requires                                             |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /health`                             | Public                                               |
+| `GET /auth/me`, `POST /auth/change-password`                                                   | Session (allowed while a password change is pending) |
+| `GET`, `PATCH /profile`                                                                        | Session                                              |
+| `GET /users`, `GET /users/:id`                                                                 | `users.read`                                         |
+| `POST /users`, `PATCH /users/:id`, `PATCH /users/:id/status`, `POST /users/:id/reset-password` | `admin.users.manage`                                 |
+| `PUT /users/:id/roles`                                                                         | `admin.roles.assign`                                 |
+| `GET /roles`                                                                                   | `roles.read`                                         |
+| `GET /departments`, `/departments/:id`                                                         | `departments.read`                                   |
+| `POST`, `PATCH /departments…`                                                                  | `admin.departments.manage`                           |
+| `GET /locations`, `/locations/:id`                                                             | `locations.read`                                     |
+| `POST`, `PATCH /locations…`                                                                    | `admin.locations.manage`                             |
+| `GET /asset-categories`, `/asset-categories/:id`                                               | `categories.read`                                    |
+| `POST`, `PATCH /asset-categories…`                                                             | `admin.categories.manage`                            |
+| `GET /employees`, `/employees/:id`                                                             | `employees.read` **or** `employees.read.department`  |
+| `POST`, `PATCH /employees…`                                                                    | `admin.employees.manage`                             |
+
+## 3. Object-level and business rules
+
+These are checked in use cases, after the permission check.
+
+| Rule                                                                                                                                                                                                               | Where                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| A caller with only `employees.read.department` sees only employees of their own department. Other employees return **404**, as if they did not exist. A caller with no employee record or no department sees none. | `apps/api/src/employees/use-cases/employee-queries.use-case.ts` (`resolveEmployeeScope`) |
+| Nobody can change their own status or their own roles (`CANNOT_CHANGE_OWN_STATUS`, `CANNOT_CHANGE_OWN_ROLES`).                                                                                                     | `apps/api/src/users/user-rules.ts`                                                       |
+| An administrator resets their own password through change-password, not reset (`USE_CHANGE_PASSWORD`).                                                                                                             | `reset-user-password.use-case.ts`                                                        |
+| Only a Super Admin can change a Super Admin account or grant the Super Admin role.                                                                                                                                 | `user-rules.ts` (`assertMayManage`, `resolveRoleIds`)                                    |
+| The last active Super Admin cannot be deactivated or lose the role (`LAST_SUPER_ADMIN`). Checked in a serializable transaction.                                                                                    | `user-rules.ts` (`assertNotLastSuperAdmin`)                                              |
+| A user with a pending password change can call only `me`, `change-password` and `logout`.                                                                                                                          | `apps/api/src/auth/jwt-auth.guard.ts`                                                    |
+| Deactivation and role changes take effect on the caller's next request (token version and database permission lookup).                                                                                             | `jwt-auth.guard.ts`, `permissions.guard.ts`                                              |
+
+## 4. Whole-project capability matrix (planned)
+
+From the Stage 01 analysis. `Full` create, update and act. `Read` view only. `Dept` own department only. `Own` own records only. `Tkt` only maintenance tickets assigned to them. `—` denied. `*` inferred: needs confirmation under FUN-10 before the module is built. Rows marked ✔ in the last column match §1 today.
+
+| Capability                                               | SA       | AM        | IT                | DM         | EMP             |                 Built                  |
+| -------------------------------------------------------- | -------- | --------- | ----------------- | ---------- | --------------- | :------------------------------------: |
+| Sign in, sign out, change own password, view own profile | Full     | Full      | Full              | Full       | Full            |                   ✔                    |
+| Manage users, roles, activation                          | Full     | —         | —                 | —          | —               |                   ✔                    |
+| View users                                               | Full     | Read*     | —                 | —          | —               |                   ✔                    |
+| Organization settings                                    | Full     | —         | —                 | —          | —               |                                        |
+| Departments and locations                                | Full     | Read*     | Read*             | Read*      | Read*           |                   ✔                    |
+| Employees                                                | Full     | Read*     | Read*             | Dept read* | Own read        | ✔ (EMP own read is through `/profile`) |
+| Asset categories                                         | Full     | Read      | Read*             | Read*      | Read (see note) |                   ✔                    |
+| Register and edit assets, upload documents               | Full     | Full      | —                 | —          | —               |                                        |
+| View assets                                              | All      | All       | All*              | Dept       | Own             |                                        |
+| Update asset condition                                   | Full     | Full      | Tkt               | —          | —               |                                        |
+| Export the asset register                                | Full     | Full      | —                 | —*         | —               |                                        |
+| Allocate assets                                          | Full*    | Full      | —                 | —          | —               |                                        |
+| Approve allocation or transfer (when enabled)            | —*       | —         | —                 | Dept       | —               |                                        |
+| Acknowledge allocation, return or transfer               | —        | —         | —                 | —          | Own             |                                        |
+| Process returns and inspection                           | Full*    | Full      | —*                | —          | —               |                                        |
+| Transfer assets                                          | Full*    | Full      | —                 | —          | —               |                                        |
+| Manage warranty and AMC                                  | Full*    | Full      | Read*             | —          | —               |                                        |
+| Raise a maintenance request                              | Full*    | Full*     | Full*             | —*         | Own assets      |                                        |
+| Assign maintenance to IT Support                         | Full*    | Full      | —                 | —          | —               |                                        |
+| Update maintenance records                               | Full*    | Full      | Tkt               | —          | —               |                                        |
+| Retire and dispose                                       | Full*    | Full      | —                 | —          | —               |                                        |
+| Configure and view depreciation                          | Full*    | Full*     | —                 | —          | —               |                                        |
+| Dashboard                                                | Org-wide | Org-wide* | Maintenance view* | Dept*      | Own*            |                                        |
+| Reports                                                  | All 14   | All 14*   | Maintenance only* | Dept       | —               |                                        |
+| Notifications                                            | Own      | Own       | Own               | Own        | Own             |                                        |
+| Audit log                                                | Read     | —         | —                 | —          | —               |                                        |
+
+Notes:
+
+- **Categories for Employees:** Stage 01 proposed no access. Week 1 grants all roles read access to departments, locations and categories, because forms and asset views need them as reference data and they hold no personal data. This is a deliberate difference, recorded here for confirmation under FUN-10.
+- **Asset holders:** any user who holds an asset acts as an Employee for that asset (acknowledge, view), whatever their other roles.
+
+## 5. Differences from REQ §3
+
+| REQ §3 says                                                | Built                                                                                        | Why                                                                        |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Super Admin "manages roles and permissions"                | Roles and their permissions are fixed in code and seeded; Super Admin assigns roles to users | Editable roles add risk with no Week 1 need. Revisit if asked.             |
+| Asset Manager: no mention of users                         | Asset Manager can read users (`users.read`)                                                  | Needed later to allocate assets to people with accounts (inferred, FUN-10) |
+| Department Manager "views department assets and employees" | Employees: built with department scoping. Assets: planned                                    | Assets arrive in Week 2                                                    |
+| Employee "views own profile"                               | `/profile` for every role                                                                    | —                                                                          |

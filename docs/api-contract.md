@@ -1,0 +1,153 @@
+# API Contract
+
+The REST API the web app and any other client use. **The generated OpenAPI document at `/api/docs` (Swagger UI, off in production unless `SWAGGER_ENABLED=true`) is the source of truth** for field-level schemas; this file states the conventions and lists every endpoint with its permission and errors.
+
+Request and response fields, with their limits, are in `input-output.md`; which role holds which permission is in `rbac-matrix.md`.
+
+## 1. Conventions
+
+| Topic              | Rule                                                                                                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base path          | `/api/v1`. A breaking change gets `/api/v2`; fields are only added within a version.                                                                                               |
+| Format             | JSON request and response bodies, `Content-Type: application/json`, body at most 100 kB.                                                                                           |
+| Authentication     | Cookies only: `itam_access` (JWT, 15 min, path `/`) and `itam_refresh` (opaque, 7 days, path `/api/v1/auth`). Both `HttpOnly; Secure; SameSite=Strict`. No `Authorization` header. |
+| Authorization      | Every endpoint needs a session unless marked public. Each declares the permission it needs. Missing session → `401`; missing permission → `403 FORBIDDEN`.                         |
+| Pending password   | A user who must change their password can call only `GET /auth/me`, `POST /auth/change-password` and `POST /auth/logout`; anything else returns `403 PASSWORD_CHANGE_REQUIRED`.    |
+| Origin             | Writes (`POST`, `PUT`, `PATCH`, `DELETE`) from another origin, or with `Sec-Fetch-Site: cross-site`, are refused with `403 ORIGIN_NOT_ALLOWED`.                                    |
+| Unknown fields     | Rejected with `400 VALIDATION_FAILED` (no mass assignment).                                                                                                                        |
+| Lists              | `page` (≥1, default 1), `pageSize` (1–100, default 20), `search`, `isActive=true\|false`, `sortBy` (allow-listed per resource), `sortDirection=asc\|desc`.                         |
+| List response      | `{ items, page, pageSize, totalItems, totalPages }`                                                                                                                                |
+| Optimistic locking | Every `PATCH` and `PUT` that edits a record carries `expectedUpdatedAt` (the `updatedAt` the client read). A mismatch returns `409 STALE_UPDATE`.                                  |
+| Deletion           | No `DELETE` endpoints. Records are deactivated with `PATCH …/status`.                                                                                                              |
+| Ids                | UUIDs. A malformed id returns `400`; an id outside the caller's scope returns `404`, the same as one that does not exist.                                                          |
+| Rate limits        | 120 requests per minute per client; 10 per minute on `login`, `refresh`, `change-password` and `reset-password`. Over the limit → `429 RATE_LIMITED`.                              |
+| Tracing            | Every response has `X-Request-Id`; error bodies carry the same value as `traceId`.                                                                                                 |
+
+### Error body
+
+```json
+{
+  "code": "STALE_UPDATE",
+  "message": "This record was changed by someone else.",
+  "traceId": "6f1c…",
+  "details": ["…"]
+}
+```
+
+`details` appears only for `VALIDATION_FAILED`. Errors never contain stack traces, SQL, file paths, or the internal message of a 500.
+
+## 2. Endpoints (built)
+
+`P` = public (no session). Permission names are explained in `rbac-matrix.md`.
+
+### Health
+
+| Method | Path      | Permission | Success | Notes               |
+| ------ | --------- | ---------- | ------- | ------------------- |
+| GET    | `/health` | P          | 200     | Liveness for probes |
+
+### Auth
+
+| Method | Path                    | Permission                                   | Success                        | Errors                                                                |
+| ------ | ----------------------- | -------------------------------------------- | ------------------------------ | --------------------------------------------------------------------- |
+| POST   | `/auth/login`           | P, strict rate limit                         | 200 current user, sets cookies | 401 `INVALID_CREDENTIALS` (same for unknown, wrong, locked, inactive) |
+| POST   | `/auth/refresh`         | P, strict rate limit                         | 204, new cookies               | 401 `SESSION_EXPIRED` (cookies cleared)                               |
+| POST   | `/auth/logout`          | P                                            | 204, cookies cleared           | —                                                                     |
+| GET    | `/auth/me`              | session (pending allowed)                    | 200 current user               | 401                                                                   |
+| POST   | `/auth/change-password` | session (pending allowed), strict rate limit | 204, new cookies               | 400 `INVALID_CURRENT_PASSWORD`, `WEAK_PASSWORD`, `PASSWORD_UNCHANGED` |
+
+### Users, roles, profile
+
+| Method | Path                            | Permission                              | Success                    | Errors                                                                                                                              |
+| ------ | ------------------------------- | --------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/users`                        | `users.read`                            | 200 page of users          | 400                                                                                                                                 |
+| POST   | `/users`                        | `admin.users.manage`                    | 201 user                   | 409 `EMAIL_TAKEN`; 400 `WEAK_PASSWORD`, `UNKNOWN_ROLE`; 403 (granting Super Admin without being one)                                |
+| GET    | `/users/:userId`                | `users.read`                            | 200 user                   | 404                                                                                                                                 |
+| PATCH  | `/users/:userId`                | `admin.users.manage`                    | 200 user                   | 409 `EMAIL_TAKEN`, `STALE_UPDATE`; 404                                                                                              |
+| PATCH  | `/users/:userId/status`         | `admin.users.manage`                    | 200 user                   | 409 `CANNOT_CHANGE_OWN_STATUS`, `LAST_SUPER_ADMIN`, `STALE_UPDATE`                                                                  |
+| PUT    | `/users/:userId/roles`          | `admin.roles.assign`                    | 200 user                   | 409 `CANNOT_CHANGE_OWN_ROLES`, `LAST_SUPER_ADMIN`, `STALE_UPDATE`; 400 `UNKNOWN_ROLE`; 403 (granting Super Admin without being one) |
+| POST   | `/users/:userId/reset-password` | `admin.users.manage`, strict rate limit | 204                        | 400 `WEAK_PASSWORD`; 409 `USE_CHANGE_PASSWORD` (own account)                                                                        |
+| GET    | `/roles`                        | `roles.read`                            | 200 roles with permissions | —                                                                                                                                   |
+| GET    | `/profile`                      | session                                 | 200 own user               | —                                                                                                                                   |
+| PATCH  | `/profile`                      | session                                 | 200 own user               | 409 `NO_EMPLOYEE_RECORD`; 400                                                                                                       |
+
+### Master data
+
+Each of the four resources has the same five endpoints.
+
+| Resource         | Path                | Read permission                                 | Write permission           | `sortBy`                                |
+| ---------------- | ------------------- | ----------------------------------------------- | -------------------------- | --------------------------------------- |
+| Departments      | `/departments`      | `departments.read`                              | `admin.departments.manage` | `code`, `name`, `createdAt`             |
+| Locations        | `/locations`        | `locations.read`                                | `admin.locations.manage`   | `code`, `name`, `createdAt`             |
+| Asset categories | `/asset-categories` | `categories.read`                               | `admin.categories.manage`  | `code`, `name`, `createdAt`             |
+| Employees        | `/employees`        | `employees.read` or `employees.read.department` | `admin.employees.manage`   | `employeeCode`, `fullName`, `createdAt` |
+
+| Method | Path suffix   | Success    | Errors                                                                                                  |
+| ------ | ------------- | ---------- | ------------------------------------------------------------------------------------------------------- |
+| GET    | `/`           | 200 page   | 400                                                                                                     |
+| GET    | `/:id`        | 200 record | 404 (also for an employee outside a Department Manager's department)                                    |
+| POST   | `/`           | 201 record | 409 `CODE_TAKEN`, `NAME_TAKEN`, `EMAIL_TAKEN`; 400 resource-specific codes below                        |
+| PATCH  | `/:id`        | 200 record | as POST, plus 409 `STALE_UPDATE`; 404                                                                   |
+| PATCH  | `/:id/status` | 200 record | 409 `DEPARTMENT_HAS_EMPLOYEES`, `LOCATION_HAS_EMPLOYEES`, `EMPLOYEE_MANAGES_DEPARTMENT`, `STALE_UPDATE` |
+
+Resource-specific `400` codes:
+
+| Resource    | Codes                                                                                                                          |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Departments | `INVALID_MANAGER`                                                                                                              |
+| Categories  | `DUPLICATE_FIELD_KEY`                                                                                                          |
+| Employees   | `INVALID_DEPARTMENT`, `INVALID_LOCATION`, `INVALID_MANAGER`, `REPORTING_CYCLE`, `INVALID_USER` (and 409 `USER_ALREADY_LINKED`) |
+
+Employee lists also accept `departmentId` and `locationId` filters.
+
+## 3. Error-code catalogue
+
+| Code                                                                                | HTTP | Meaning                                                                  |
+| ----------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------ |
+| `VALIDATION_FAILED`                                                                 | 400  | Input failed DTO validation, or had unknown fields; see `details`        |
+| `BAD_REQUEST`                                                                       | 400  | Malformed request (for example invalid JSON)                             |
+| `INVALID_CURRENT_PASSWORD`                                                          | 400  | Current password wrong on change-password                                |
+| `WEAK_PASSWORD`                                                                     | 400  | New password fails the policy                                            |
+| `PASSWORD_UNCHANGED`                                                                | 400  | New password equals the current one                                      |
+| `UNKNOWN_ROLE`                                                                      | 400  | A role code does not exist                                               |
+| `INVALID_MANAGER`, `INVALID_DEPARTMENT`, `INVALID_LOCATION`, `INVALID_USER`         | 400  | A linked record does not exist or is inactive                            |
+| `REPORTING_CYCLE`                                                                   | 400  | The reporting manager would create a loop                                |
+| `DUPLICATE_FIELD_KEY`                                                               | 400  | Two custom fields share a key                                            |
+| `INVALID_CREDENTIALS`                                                               | 401  | Sign-in refused                                                          |
+| `UNAUTHENTICATED`                                                                   | 401  | No valid session                                                         |
+| `SESSION_EXPIRED`                                                                   | 401  | Refresh refused                                                          |
+| `FORBIDDEN`                                                                         | 403  | Missing permission                                                       |
+| `PASSWORD_CHANGE_REQUIRED`                                                          | 403  | The user must change their password first                                |
+| `ORIGIN_NOT_ALLOWED`                                                                | 403  | Cross-origin write                                                       |
+| `NOT_FOUND`                                                                         | 404  | Missing or out of scope                                                  |
+| `METHOD_NOT_ALLOWED`                                                                | 405  |                                                                          |
+| `CODE_TAKEN`, `NAME_TAKEN`, `EMAIL_TAKEN`                                           | 409  | Unique value already used                                                |
+| `STALE_UPDATE`                                                                      | 409  | `expectedUpdatedAt` does not match                                       |
+| `LAST_SUPER_ADMIN`                                                                  | 409  | Would leave no active Super Admin                                        |
+| `CANNOT_CHANGE_OWN_STATUS`, `CANNOT_CHANGE_OWN_ROLES`                               | 409  | Self-action refused                                                      |
+| `USE_CHANGE_PASSWORD`                                                               | 409  | An administrator tried to reset their own password; use change-password  |
+| `USER_ALREADY_LINKED`                                                               | 409  | The user account belongs to another employee                             |
+| `NO_EMPLOYEE_RECORD`                                                                | 409  | Profile edit for a user without an employee record                       |
+| `DEPARTMENT_HAS_EMPLOYEES`, `LOCATION_HAS_EMPLOYEES`, `EMPLOYEE_MANAGES_DEPARTMENT` | 409  | Deactivation blocked by active links                                     |
+| `PAYLOAD_TOO_LARGE`                                                                 | 413  | Body over 100 kB                                                         |
+| `UNSUPPORTED_MEDIA_TYPE`                                                            | 415  |                                                                          |
+| `RATE_LIMITED`                                                                      | 429  |                                                                          |
+| `INTERNAL_ERROR`                                                                    | 500  | Unexpected failure; only the `traceId` helps support find it in the logs |
+
+Codes are stable: clients may depend on them; messages may change.
+
+## 4. Planned endpoints
+
+Named now so the shape stays consistent; details are fixed when each module is designed.
+
+| Week | Module                  | Endpoints                                                                                                         |
+| ---- | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 2    | Assets and documents    | `/assets` (list, get, create, update, status), `/assets/:id/documents` (upload, list, download), `/assets/export` |
+| 2    | Allocation, returns     | `/assignments` (create, acknowledge, list), `/returns` (create, inspect, approve)                                 |
+| 3    | Transfers               | `/transfers` (create, acknowledge, approve, list)                                                                 |
+| 3    | Maintenance             | `/maintenance-requests` (create, assign, update status, attachments)                                              |
+| 3    | Warranty and AMC        | `/assets/:id/warranties`, `/assets/:id/amc`, `/warranties/expiring`                                               |
+| 3    | Lifecycle, depreciation | `/assets/:id/lifecycle`, `/assets/:id/retire`, `/assets/:id/depreciation`                                         |
+| 3    | Notifications           | `/notifications` (list, mark read)                                                                                |
+| 4    | Dashboard, reports      | `/dashboard/summary`, `/reports/:reportId` (+ CSV and Excel export)                                               |
+| 4    | Audit, settings         | `/audit-logs` (Super Admin), `/settings`                                                                          |

@@ -1,0 +1,218 @@
+# Database Design
+
+PostgreSQL 18 with Prisma 7. The schema is in `apps/api/prisma/schema.prisma`; every change is a migration in `apps/api/prisma/migrations/`. Week 1 tables are described in full; the tables REQ §5 suggests for later weeks are shown as **planned**.
+
+## 1. Conventions
+
+- Tables and columns are `snake_case`; Prisma models map to them with `@@map` and `@map`.
+- Constraint names are fixed: `pk_`, `fk_`, `uq_`, `ck_`, `idx_` (CG §11).
+- Primary keys are UUIDs from `gen_random_uuid()`.
+- Instants are `timestamptz(3)`; every table has `created_at`, and mutable tables also have `updated_at`.
+- Money will be `numeric(14,2)` (asset tables, planned).
+- Emails and category names are `citext`, so uniqueness ignores case.
+- Foreign keys use `ON DELETE RESTRICT`: nothing cascades away history.
+- **No hard deletes** where history matters: rows are deactivated (`is_active`, `employment_status`) (FUN-02).
+- `CHECK` constraints, the `citext` extension and the audit trigger are written by hand in the migration SQL, because Prisma cannot express them.
+
+## 2. ER diagram
+
+Solid entities exist today. Entities under "Planned" follow REQ §5 and will be designed with their module; their columns are not final.
+
+```mermaid
+erDiagram
+    users ||--o{ user_roles : "holds"
+    roles ||--o{ user_roles : "granted in"
+    users ||--o{ user_roles : "assigned (assigned_by_id)"
+    roles ||--o{ role_permissions : "grants"
+    permissions ||--o{ role_permissions : "granted by"
+    users ||--o| employees : "is linked to"
+    departments ||--o{ employees : "employs"
+    locations ||--o{ employees : "based at"
+    employees ||--o{ employees : "reports to"
+    employees ||--o{ departments : "heads (manager_employee_id)"
+    users ||--o{ refresh_tokens : "has sessions"
+    refresh_tokens ||--o| refresh_tokens : "replaced by"
+    users ||--o{ audit_logs : "acts in"
+
+    users {
+        uuid id PK
+        citext email UK
+        text password_hash
+        boolean is_active
+        boolean must_change_password
+        timestamptz temporary_password_expires_at
+        int failed_login_count
+        timestamptz locked_until
+        timestamptz last_login_at
+        timestamptz password_changed_at
+        int token_version
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    roles {
+        uuid id PK
+        text code UK
+        text name
+        boolean is_system
+    }
+    permissions {
+        uuid id PK
+        text code UK
+        text description
+    }
+    role_permissions {
+        uuid role_id PK,FK
+        uuid permission_id PK,FK
+    }
+    user_roles {
+        uuid user_id PK,FK
+        uuid role_id PK,FK
+        uuid assigned_by_id FK
+    }
+    employees {
+        uuid id PK
+        uuid user_id UK,FK
+        text employee_code UK
+        text full_name
+        citext email UK
+        text contact_number
+        text designation
+        uuid department_id FK
+        uuid location_id FK
+        uuid reporting_manager_id FK
+        employment_status employment_status
+    }
+    departments {
+        uuid id PK
+        text code UK
+        text name
+        text description
+        uuid manager_employee_id FK
+        boolean is_active
+    }
+    locations {
+        uuid id PK
+        text code UK
+        text name
+        text address
+        boolean is_active
+    }
+    asset_categories {
+        uuid id PK
+        text code UK
+        citext name UK
+        text description
+        jsonb custom_field_definitions
+        boolean is_system
+        boolean is_active
+    }
+    refresh_tokens {
+        uuid id PK
+        uuid user_id FK
+        text token_hash UK
+        uuid family_id
+        timestamptz expires_at
+        timestamptz revoked_at
+        uuid replaced_by_id UK,FK
+        text user_agent
+        inet ip_address
+    }
+    audit_logs {
+        uuid id PK
+        uuid actor_id FK
+        text action
+        text entity_type
+        text entity_id
+        audit_outcome outcome
+        jsonb metadata
+        inet ip_address
+        text trace_id
+        timestamptz created_at
+    }
+```
+
+### Planned tables (Weeks 2–4)
+
+```mermaid
+erDiagram
+    asset_categories ||--o{ assets : "classifies"
+    departments ||--o{ assets : "responsible for"
+    locations ||--o{ assets : "holds"
+    assets ||--o{ asset_documents : "has"
+    assets ||--o{ asset_assignments : "allocated in"
+    employees ||--o{ asset_assignments : "receives"
+    asset_assignments ||--o| asset_returns : "closed by"
+    assets ||--o{ asset_transfers : "moved by"
+    assets ||--o{ asset_maintenance : "serviced in"
+    assets ||--o{ asset_warranties : "covered by"
+    assets ||--o{ asset_amc : "covered by"
+    assets ||--o{ asset_lifecycle : "history"
+    assets ||--o| asset_depreciation : "valued by"
+    users ||--o{ notifications : "receives"
+```
+
+Design rules already decided for them:
+
+- One active assignment per asset, enforced by a partial unique index (BR-14).
+- Unique asset tag, and a unique serial number when present (FUN-17).
+- Money is `numeric(14,2)`.
+- Lifecycle history is append-only.
+- Allocation, return, transfer and retirement each run in one transaction with their history and audit rows (REQ §5).
+- An `organization_settings` table (FUN-16).
+
+## 3. Table catalogue (built)
+
+| Table              | Purpose                                                    | Keys and constraints                                                                                                                                                                                                                              | Indexes                                                                                                          |
+| ------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `users`            | Sign-in accounts                                           | `pk_users`, `uq_users_email` (citext), `ck_users_email_not_blank`, `ck_users_password_hash_not_blank`, `ck_users_failed_login_count_nonnegative`, `ck_users_token_version_nonnegative`                                                            | unique email                                                                                                     |
+| `roles`            | The five system roles                                      | `pk_roles`, `uq_roles_code`                                                                                                                                                                                                                       |                                                                                                                  |
+| `permissions`      | Permission strings (`admin.users.manage`, …)               | `pk_permissions`, `uq_permissions_code`                                                                                                                                                                                                           |                                                                                                                  |
+| `role_permissions` | Role → permission                                          | `pk_role_permissions` (role_id, permission_id), `fk_role_permissions_role_id`, `fk_role_permissions_permission_id`                                                                                                                                | `idx_role_permissions_permission_id`                                                                             |
+| `user_roles`       | User → role, with who assigned it                          | `pk_user_roles` (user_id, role_id), `fk_user_roles_user_id`, `fk_user_roles_role_id`, `fk_user_roles_assigned_by_id`                                                                                                                              | `idx_user_roles_role_id`                                                                                         |
+| `employees`        | Employee records; optional link to a user                  | `pk_employees`, `uq_employees_user_id`, `uq_employees_employee_code`, `uq_employees_email`, `fk_employees_user_id`, `fk_employees_department_id`, `fk_employees_location_id`, `fk_employees_reporting_manager_id`, `ck_employees_not_own_manager` | `idx_employees_department_id`, `idx_employees_location_id`, `idx_employees_reporting_manager_id`                 |
+| `departments`      | Departments, with an optional head                         | `pk_departments`, `uq_departments_code`, `fk_departments_manager_employee_id`, `ck_departments_code_not_blank`, `ck_departments_name_not_blank`                                                                                                   | `idx_departments_manager_employee_id`                                                                            |
+| `locations`        | Office and asset locations                                 | `pk_locations`, `uq_locations_code`, `ck_locations_code_not_blank`, `ck_locations_name_not_blank`                                                                                                                                                 |                                                                                                                  |
+| `asset_categories` | Categories and their custom field definitions              | `pk_asset_categories`, `uq_asset_categories_code`, `uq_asset_categories_name` (citext), `ck_asset_categories_code_not_blank`, `ck_asset_categories_name_not_blank`, `ck_asset_categories_custom_fields_array`                                     |                                                                                                                  |
+| `refresh_tokens`   | Refresh sessions; only the SHA-256 of each token is stored | `pk_refresh_tokens`, `uq_refresh_tokens_token_hash`, `uq_refresh_tokens_replaced_by_id`, `fk_refresh_tokens_user_id`, `fk_refresh_tokens_replaced_by_id`, `ck_refresh_tokens_expires_after_created`                                               | `idx_refresh_tokens_user_id`, `idx_refresh_tokens_family_id`                                                     |
+| `audit_logs`       | Append-only record of security events and state changes    | `pk_audit_logs`, `fk_audit_logs_actor_id`; trigger `trg_audit_logs_append_only` rejects every `UPDATE` and `DELETE`                                                                                                                               | `idx_audit_logs_entity` (entity_type, entity_id), `idx_audit_logs_actor_created_at`, `idx_audit_logs_created_at` |
+
+Enums: `employment_status` (`active`, `inactive`), `audit_outcome` (`success`, `failure`).
+
+## 4. Integrity rules enforced in the database
+
+- **Uniqueness** of emails, codes, category names and token hashes, so concurrent requests cannot create duplicates. The API maps a violation to `409` with `CODE_TAKEN`, `NAME_TAKEN` or `EMAIL_TAKEN`.
+- **No self-reporting:** `ck_employees_not_own_manager`. Longer reporting cycles are blocked by the use case (`apps/api/src/employees/reporting-chain.ts`).
+- **Custom fields are an array:** `ck_asset_categories_custom_fields_array`. The shape of each field is validated by the API (FUN-04).
+- **Audit rows cannot be changed or deleted,** even by application code: `reject_audit_log_change()` trigger.
+
+## 5. Transactions
+
+Each state change and its audit row are written in one transaction through `AuditService.record(transaction, …)`. Examples:
+
+- **Create user:** user, roles and audit row.
+- **Set roles or status:** the change, `token_version` bump, refresh token revocation and audit row. Serializable, so two administrators cannot remove the last Super Admin at the same time.
+- **Master data:** create, update and activate or deactivate, each with its audit row. The checks for active employees run inside the same transaction.
+
+## 6. Data lifecycle
+
+| Data           | Kept                                                        |
+| -------------- | ----------------------------------------------------------- |
+| Users          | Deactivated, never deleted                                  |
+| Master data    | Deactivated, never deleted                                  |
+| Refresh tokens | Revoked rows kept for reuse detection. Clean-up job planned |
+| Audit logs     | Append-only. Retention to be set by Security (FUN-24)       |
+
+## 7. Migrations and seed
+
+| Migration                        | Content                                                                                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `20261209123257_init_auth`       | `citext`; users, roles, permissions, role and user mappings, employees, departments, refresh tokens, audit logs, append-only trigger |
+| `20261209151403_add_master_data` | `locations`, `asset_categories`; `employees.location_id`; `departments.description` and `manager_employee_id`; check constraints     |
+
+Migrations only add (expand); nothing has been dropped.
+
+The seed (`npm run db:seed`, `apps/api/src/database/seed/`) is idempotent. It creates:
+
+- the permissions and the five roles;
+- the 15 default asset categories (`apps/api/src/asset-categories/default-categories.ts`), never overwriting later edits;
+- the first Super Admin from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`, with a forced password change.

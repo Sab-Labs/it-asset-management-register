@@ -10,7 +10,25 @@ Governing documents, in `docs/`:
 
 ## Status
 
-Module 1 (authentication and user management) is in progress: the project scaffold and database schema exist; the API endpoints and screens do not yet.
+Week 1 is in progress. The API for authentication, users, roles and master data (departments, locations, asset categories, employees) is built and tested. The web screens are being built. See `docs/requirements.md` for status by module.
+
+## Documentation
+
+| Document                        | Content                                                               |
+| ------------------------------- | --------------------------------------------------------------------- |
+| `docs/requirements.md`          | Requirements analysis, business rules, status by module               |
+| `docs/input-output.md`          | Inputs, outputs and validation limits                                 |
+| `docs/architecture.md`          | System architecture diagram, request pipeline, authentication flows   |
+| `docs/database-design.md`       | ER diagram, tables, constraints, migrations                           |
+| `docs/ui-design.md`             | Design system, screens, navigation by role, accessibility             |
+| `docs/api-contract.md`          | API conventions, endpoints, error codes (full schemas at `/api/docs`) |
+| `docs/rbac-matrix.md`           | Roles, permissions and data scope                                     |
+| `docs/user-stories.md`          | User stories and acceptance criteria                                  |
+| `docs/test-plan.md`             | Test levels, scenario coverage, execution report                      |
+| `docs/security/threat-model.md` | System threat model and index of module models                        |
+| `docs/security/asvs-mapping.md` | OWASP ASVS 5.0 mapping                                                |
+| `docs/decisions.md`             | Decision log and open questions                                       |
+| `docs/claude-code-usage.md`     | How Claude Code was used                                              |
 
 ## Stack
 
