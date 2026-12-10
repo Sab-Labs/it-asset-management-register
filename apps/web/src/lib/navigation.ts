@@ -1,0 +1,42 @@
+export interface NavItem {
+  readonly href: string;
+  readonly label: string;
+  /** Shown when the user holds any of these. Empty means every signed-in user. */
+  readonly anyOf: readonly string[];
+}
+
+export const NAV_ITEMS: readonly NavItem[] = [
+  { href: '/', label: 'Dashboard', anyOf: [] },
+  { href: '/users', label: 'Users', anyOf: ['users.read'] },
+  {
+    href: '/employees',
+    label: 'Employees',
+    anyOf: ['employees.read', 'employees.read.department'],
+  },
+  { href: '/departments', label: 'Departments', anyOf: ['departments.read'] },
+  { href: '/locations', label: 'Locations', anyOf: ['locations.read'] },
+  { href: '/asset-categories', label: 'Asset categories', anyOf: ['categories.read'] },
+  { href: '/profile', label: 'My profile', anyOf: [] },
+];
+
+export function hasAnyPermission(granted: readonly string[], anyOf: readonly string[]): boolean {
+  return anyOf.length === 0 || anyOf.some((code) => granted.includes(code));
+}
+
+/** Hides links the user cannot use. The API still enforces every permission. */
+export function visibleNavItems(granted: readonly string[]): readonly NavItem[] {
+  return NAV_ITEMS.filter((item) => hasAnyPermission(granted, item.anyOf));
+}
+
+/** Only same-site relative paths are followed after sign-in, never another origin. */
+export function safeReturnPath(value: string | undefined): string {
+  if (
+    value === undefined ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    value.includes('\\')
+  ) {
+    return '/';
+  }
+  return value;
+}

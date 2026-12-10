@@ -1,0 +1,69 @@
+import type { ApiErrorBody } from './api-types';
+
+/** Plain-language messages for the API's stable error codes. Unknown codes use the API's message. */
+const MESSAGES: Readonly<Record<string, string>> = {
+  INVALID_CREDENTIALS: 'The email or password is incorrect, or the account cannot sign in.',
+  INVALID_CURRENT_PASSWORD: 'The current password is incorrect.',
+  WEAK_PASSWORD: 'Choose a password of 12 to 128 characters that is not a common password.',
+  PASSWORD_UNCHANGED: 'The new password must differ from the current one.',
+  PASSWORD_CHANGE_REQUIRED: 'Change your password before continuing.',
+  STALE_UPDATE: 'Someone else changed this record. Reload the page and try again.',
+  EMAIL_TAKEN: 'Another account already uses this email.',
+  CODE_TAKEN: 'Another record already uses this code.',
+  NAME_TAKEN: 'Another record already uses this name.',
+  FORBIDDEN: 'You do not have permission to do this.',
+  RATE_LIMITED: 'Too many attempts. Wait a minute and try again.',
+  VALIDATION_FAILED: 'Some fields are not valid.',
+};
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly traceId: string | undefined;
+  readonly details: readonly string[];
+
+  constructor(status: number, body: ApiErrorBody | undefined) {
+    super(body === undefined ? 'The request failed.' : body.message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = body?.code ?? 'UNEXPECTED_RESPONSE';
+    this.traceId = body?.traceId;
+    this.details = body?.details ?? [];
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+/** Reads the API error contract, or returns undefined for anything else. */
+export function parseErrorBody(value: unknown): ApiErrorBody | undefined {
+  if (!isRecord(value)) return undefined;
+  const { code, message, traceId, details } = value;
+  if (typeof code !== 'string' || typeof message !== 'string' || typeof traceId !== 'string') {
+    return undefined;
+  }
+  const detailList =
+    Array.isArray(details) && details.every((item) => typeof item === 'string')
+      ? details.filter((item): item is string => typeof item === 'string')
+      : undefined;
+  return detailList === undefined
+    ? { code, message, traceId }
+    : { code, message, traceId, details: detailList };
+}
+
+/** A message safe to show: never a stack trace, only the mapped text and a reference id. */
+export function describeError(error: unknown): string {
+  if (!(error instanceof ApiError)) {
+    return 'The service could not be reached. Check your connection and try again.';
+  }
+  const known = MESSAGES[error.code];
+  const base = known ?? (error.status >= 500 ? 'Something went wrong on our side.' : error.message);
+  const detail =
+    error.code === 'VALIDATION_FAILED' && error.details.length > 0
+      ? ` ${error.details.join(' ')}`
+      : '';
+  const reference =
+    error.status >= 500 && error.traceId !== undefined ? ` Reference: ${error.traceId}.` : '';
+  return `${base}${detail}${reference}`;
+}

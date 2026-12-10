@@ -3,7 +3,7 @@ import nextTypescript from 'eslint-config-next/typescript';
 import eslintConfigPrettier from 'eslint-config-prettier';
 
 const config = [
-  { ignores: ['.next/**', 'out/**', 'next-env.d.ts'] },
+  { ignores: ['.next/**', 'out/**', 'coverage/**', 'next-env.d.ts'] },
   ...nextCoreWebVitals,
   ...nextTypescript,
   {

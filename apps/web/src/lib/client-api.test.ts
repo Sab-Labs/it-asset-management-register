@@ -1,0 +1,96 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from './api-error';
+import { apiRequest, refreshSession } from './client-api';
+
+function jsonResponse(status: number, body?: unknown): Response {
+  return new Response(body === undefined ? null : JSON.stringify(body), { status });
+}
+
+function mockFetch(...responses: Response[]) {
+  const fetchMock = vi.fn<typeof fetch>();
+  for (const response of responses) fetchMock.mockResolvedValueOnce(response);
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+const calledUrls = (fetchMock: ReturnType<typeof mockFetch>): string[] =>
+  fetchMock.mock.calls.map(([url]) => String(url));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('apiRequest', () => {
+  it('sends JSON to the same-origin API and returns the body', async () => {
+    const fetchMock = mockFetch(jsonResponse(200, { id: 'u1' }));
+    await expect(apiRequest('PATCH', '/users/u1', { email: 'a@example.test' })).resolves.toEqual({
+      id: 'u1',
+    });
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe('/api/v1/users/u1');
+    expect(init?.method).toBe('PATCH');
+    expect(init?.credentials).toBe('same-origin');
+    expect(init?.body).toBe('{"email":"a@example.test"}');
+  });
+
+  it('returns undefined for an empty response', async () => {
+    mockFetch(jsonResponse(204));
+    await expect(apiRequest('POST', '/auth/logout')).resolves.toBeUndefined();
+  });
+
+  it('refreshes once on 401 and retries the request', async () => {
+    const fetchMock = mockFetch(jsonResponse(401), jsonResponse(204), jsonResponse(200, { ok: 1 }));
+    await expect(apiRequest('GET', '/users')).resolves.toEqual({ ok: 1 });
+    expect(calledUrls(fetchMock)).toEqual([
+      '/api/v1/users',
+      '/api/v1/auth/refresh',
+      '/api/v1/users',
+    ]);
+  });
+
+  it('gives up with the 401 when the refresh is refused, without a second retry', async () => {
+    const fetchMock = mockFetch(
+      jsonResponse(401, { code: 'UNAUTHENTICATED', message: 'm', traceId: 't' }),
+      jsonResponse(401),
+    );
+    await expect(apiRequest('GET', '/users')).rejects.toMatchObject({
+      status: 401,
+      code: 'UNAUTHENTICATED',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not refresh when told not to, such as on sign-in', async () => {
+    const fetchMock = mockFetch(
+      jsonResponse(401, { code: 'INVALID_CREDENTIALS', message: 'm', traceId: 't' }),
+    );
+    await expect(
+      apiRequest('POST', '/auth/login', {}, { retryOnUnauthorized: false }),
+    ).rejects.toBeInstanceOf(ApiError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws the API error contract for other failures', async () => {
+    mockFetch(jsonResponse(409, { code: 'STALE_UPDATE', message: 'm', traceId: 't' }));
+    await expect(apiRequest('PATCH', '/users/u1', {})).rejects.toMatchObject({
+      status: 409,
+      code: 'STALE_UPDATE',
+      traceId: 't',
+    });
+  });
+});
+
+describe('refreshSession', () => {
+  it('shares one refresh between callers that ask together', async () => {
+    const fetchMock = mockFetch(jsonResponse(204));
+    const results = await Promise.all([refreshSession(), refreshSession()]);
+    expect(results).toEqual([true, true]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports failure when the network is down', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline'));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(refreshSession()).resolves.toBe(false);
+  });
+});
