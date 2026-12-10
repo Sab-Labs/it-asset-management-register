@@ -12,8 +12,6 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/lib/**', 'src/features/**'],
-      // Server-only helpers need a running Next.js request; they are covered end to end.
-      exclude: ['src/lib/server-api.ts', 'src/lib/session.ts', 'src/lib/page-data.ts'],
       thresholds: { lines: 80, branches: 70 },
     },
   },

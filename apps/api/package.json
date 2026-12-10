@@ -72,10 +72,7 @@
     },
     "collectCoverageFrom": [
       "src/**/*.ts",
-      "!src/main.ts",
-      "!src/**/*.module.ts",
-      "!src/generated/**",
-      "!src/database/seed/run-seed.ts"
+      "!src/generated/**"
     ],
     "coverageDirectory": "coverage",
     "coverageThreshold": {
