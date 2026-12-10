@@ -65,3 +65,70 @@ export interface Role extends RoleSummary {
   readonly isSystem: boolean;
   readonly permissions: readonly { readonly code: string; readonly description: string }[];
 }
+
+export interface NamedReference {
+  readonly id: string;
+  readonly name: string;
+}
+
+export interface Department {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly managerEmployeeId: string | null;
+  readonly managerName: string | null;
+  readonly activeEmployeeCount: number;
+  readonly isActive: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface Location {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly address: string | null;
+  readonly activeEmployeeCount: number;
+  readonly isActive: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export type CustomFieldType = 'text' | 'number' | 'date' | 'boolean';
+
+export interface CustomFieldDefinition {
+  readonly key: string;
+  readonly label: string;
+  readonly type: CustomFieldType;
+  readonly required: boolean;
+}
+
+export interface AssetCategory {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly customFieldDefinitions: readonly CustomFieldDefinition[];
+  readonly isSystem: boolean;
+  readonly isActive: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface Employee {
+  readonly id: string;
+  readonly employeeCode: string;
+  readonly fullName: string;
+  readonly email: string;
+  readonly contactNumber: string | null;
+  readonly designation: string | null;
+  readonly department: NamedReference | null;
+  readonly location: NamedReference | null;
+  readonly reportingManager: NamedReference | null;
+  readonly userId: string | null;
+  readonly userEmail: string | null;
+  readonly isActive: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
