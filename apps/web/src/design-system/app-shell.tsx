@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { cn } from './cn';
@@ -22,6 +22,21 @@ export interface AppShellProps {
 
 function isCurrent(pathname: string, href: string): boolean {
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/**
+ * Shown inside a navigation link while the page it opens is loading. The app has no shared
+ * loading.tsx, so that pages can still answer 404 before anything is streamed.
+ */
+function PendingMark(): ReactNode {
+  const { pending } = useLinkStatus();
+  if (!pending) return null;
+  return (
+    <span role="status" className="ml-2 inline-flex items-center">
+      <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-blue-600" />
+      <span className="sr-only">Loading</span>
+    </span>
+  );
 }
 
 export function AppShell({
@@ -64,6 +79,7 @@ export function AppShell({
                 )}
               >
                 {link.label}
+                <PendingMark />
               </Link>
             );
           })}
