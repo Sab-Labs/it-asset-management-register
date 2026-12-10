@@ -29,6 +29,8 @@ Week 1 is in progress. The API for authentication, users, roles and master data 
 | `docs/security/asvs-mapping.md` | OWASP ASVS 5.0 mapping                                                |
 | `docs/decisions.md`             | Decision log and open questions                                       |
 | `docs/claude-code-usage.md`     | How Claude Code was used                                              |
+| `docs/merge-readiness.md`       | What blocks merging, PR order, draft CODEOWNERS, scanner shortlist    |
+| `docs/pull-requests/`           | PR packages (SEC §12) per slice and module                            |
 
 ## Stack
 
