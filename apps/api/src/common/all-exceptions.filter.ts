@@ -38,6 +38,11 @@ const INTERNAL_ERROR: ErrorSummary = {
 };
 
 // Prisma error codes: https://www.prisma.io/docs/orm/reference/error-reference
+const DENIED_STATUSES: ReadonlySet<number> = new Set([
+  HttpStatus.UNAUTHORIZED,
+  HttpStatus.FORBIDDEN,
+]);
+
 const PRISMA_ERRORS: Readonly<Record<string, ErrorSummary>> = {
   P2002: { status: 409, code: 'CONFLICT', message: 'A record with the same value already exists' },
   P2003: { status: 409, code: 'CONFLICT', message: 'The record is referenced by other records' },
@@ -62,7 +67,25 @@ function getPrismaErrorCode(exception: unknown): string | undefined {
   ) {
     return exception.code;
   }
+  if (isDriverWriteConflict(exception)) {
+    return 'P2034';
+  }
   return undefined;
+}
+
+/**
+ * A serialization failure or deadlock (SQLSTATE 40001, 40P01) raised at COMMIT reaches here from
+ * the pg driver adapter unwrapped, instead of as P2034. It means the same thing: a concurrent change.
+ */
+function isDriverWriteConflict(exception: unknown): boolean {
+  if (!(exception instanceof Error) || exception.name !== 'DriverAdapterError') return false;
+  const cause: unknown = exception.cause;
+  return (
+    typeof cause === 'object' &&
+    cause !== null &&
+    'kind' in cause &&
+    cause.kind === 'TransactionWriteConflict'
+  );
 }
 
 // The body parser raises its own error objects, identified by a `type` field.
@@ -136,6 +159,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
         { event: 'request.failed', traceId: request.traceId, code: summary.code },
         exception instanceof Error ? exception.stack : undefined,
       );
+    }
+
+    if (DENIED_STATUSES.has(summary.status)) {
+      // Security event (SECURITY.md section 9): a refused request, for alerting and investigation.
+      // Ids and the route only; never the body, query, headers or cookies.
+      this.logger.warn({
+        event: 'authz.denied',
+        traceId: request.traceId,
+        status: summary.status,
+        code: summary.code,
+        method: request.method,
+        path: request.path,
+        actorId: request.auth?.userId,
+      });
     }
 
     const body: ErrorResponseBody = {

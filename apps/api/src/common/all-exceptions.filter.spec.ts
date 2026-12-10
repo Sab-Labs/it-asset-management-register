@@ -1,9 +1,11 @@
 import {
   BadRequestException,
+  ForbiddenException,
   GoneException,
   HttpException,
   Logger,
   ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import type { ArgumentsHost } from '@nestjs/common';
 import { AllExceptionsFilter } from './all-exceptions.filter';
@@ -16,7 +18,15 @@ interface Captured {
   body: unknown;
 }
 
-function run(exception: unknown, request: { traceId?: string } = { traceId: TRACE_ID }): Captured {
+interface FakeRequest {
+  traceId?: string;
+  method?: string;
+  path?: string;
+  body?: unknown;
+  auth?: { userId: string };
+}
+
+function run(exception: unknown, request: FakeRequest = { traceId: TRACE_ID }): Captured {
   const captured: Captured = { status: undefined, body: undefined };
   const response = {
     status(code: number) {
@@ -43,13 +53,49 @@ function namedError(name: string, fields: Record<string, unknown>): Error {
 
 describe('AllExceptionsFilter', () => {
   let errorLog: jest.SpyInstance;
+  let warnLog: jest.SpyInstance;
 
   beforeEach(() => {
     errorLog = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    warnLog = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
     errorLog.mockRestore();
+    warnLog.mockRestore();
+  });
+
+  it.each<[string, HttpException, number, string]>([
+    ['a missing session', new UnauthorizedException(), 401, 'UNAUTHENTICATED'],
+    ['a refused permission', new ForbiddenException(), 403, 'FORBIDDEN'],
+  ])(
+    'logs %s as an authz.denied security event without request content',
+    (_label, exception, status, code) => {
+      run(exception, {
+        traceId: TRACE_ID,
+        method: 'GET',
+        path: '/api/v1/users',
+        body: { password: 'synthetic-secret' },
+        auth: { userId: 'user-1' },
+      });
+      expect(warnLog).toHaveBeenCalledTimes(1);
+      expect(warnLog).toHaveBeenCalledWith({
+        event: 'authz.denied',
+        traceId: TRACE_ID,
+        status,
+        code,
+        method: 'GET',
+        path: '/api/v1/users',
+        actorId: 'user-1',
+      });
+      expect(JSON.stringify(warnLog.mock.calls)).not.toContain('synthetic-secret');
+    },
+  );
+
+  it('logs no security event for other refusals', () => {
+    run(conflict('EMAIL_TAKEN', 'That email is already in use'));
+    run(new BadRequestException(['bad']));
+    expect(warnLog).not.toHaveBeenCalled();
   });
 
   it('passes an application error through with its code, message and the trace id', () => {
@@ -117,6 +163,28 @@ describe('AllExceptionsFilter', () => {
     expect(result.status).toBe(status);
     expect(result.body).toMatchObject({ code });
     expect(JSON.stringify(result.body)).not.toContain('SELECT');
+  });
+
+  // A serialization failure or deadlock raised at COMMIT reaches the filter from the pg driver
+  // adapter unwrapped, not as P2034; it is still a concurrent change and answers 409.
+  it('maps a driver write conflict to 409 CONFLICT without its text', () => {
+    const result = run(
+      namedError('DriverAdapterError', { cause: { kind: 'TransactionWriteConflict' } }),
+    );
+
+    expect(result.status).toBe(409);
+    expect(result.body).toMatchObject({ code: 'CONFLICT' });
+    expect(JSON.stringify(result.body)).not.toContain('SELECT');
+  });
+
+  it('keeps other driver adapter errors as 500', () => {
+    expect(
+      run(namedError('DriverAdapterError', { cause: { kind: 'TableDoesNotExist' } })).status,
+    ).toBe(500);
+    expect(run(namedError('DriverAdapterError', { cause: undefined })).status).toBe(500);
+    expect(run(namedError('Error', { cause: { kind: 'TransactionWriteConflict' } })).status).toBe(
+      500,
+    );
   });
 
   it('does not trust a code on an error that is not a database error', () => {
