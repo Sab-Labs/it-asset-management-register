@@ -80,7 +80,7 @@ The web app will get the same global floor once its tests are in place.
 ## 6. Not yet covered
 
 - Automated accessibility checks (axe) on the login, users and one master-data page. Planned before release; the package needs review under DEP-01.
-- Browser end-to-end automation. Playwright is not installed; Week 1 uses the manual run in §7.
+- Browser end-to-end automation. Playwright is not installed; Week 1 runs §7 as an HTTP script (§8).
 - Load and performance tests (Week 4).
 - Restore and rollback drills (Week 4, with deployment).
 
@@ -98,11 +98,27 @@ The web app will get the same global floor once its tests are in place.
 
 Results from the latest full run on the Week 1 branches. Updated at the end of each slice.
 
-| Date       | Branch                    | Suite                    | Result               | Coverage                        |
-| ---------- | ------------------------- | ------------------------ | -------------------- | ------------------------------- |
-| 2026-12-09 | `feature/master-data-api` | API (unit + integration) | 602 passed, 0 failed | Branches 95.41%; all floors met |
-| —          | `feature/web-auth`        | Web unit                 | Pending (S4)         | —                               |
-| —          | `feature/web-master-data` | Web unit                 | Pending (S5)         | —                               |
-| —          | —                         | End-to-end (§7)          | Pending              | —                               |
+| Date       | Branch                    | Suite                      | Result                            | Coverage                        |
+| ---------- | ------------------------- | -------------------------- | --------------------------------- | ------------------------------- |
+| 2026-12-09 | `feature/master-data-api` | API (unit + integration)   | 602 passed, 0 failed              | Branches 95.41%; all floors met |
+| 2026-12-10 | `feature/web-auth`        | Web unit                   | 89 passed, 0 failed               | Lines 98.7%, branches 93.9%     |
+| 2026-12-10 | `feature/web-master-data` | Web unit                   | 117 passed, 0 failed              | Lines 95.6%, branches 89.4%     |
+| 2026-12-10 | `feature/web-master-data` | API (unit + integration)   | 602 passed, 0 failed (see note 1) | All floors met                  |
+| 2026-12-10 | `feature/web-master-data` | End-to-end (§7), over HTTP | 116 of 116 checks passed          | —                               |
 
 Format, lint, typecheck, build and `npm audit --omit=dev` (0 findings) passed on the same run.
+
+**How the end-to-end run was done.** Browser automation is not available (§6), so a script drove the built web app and API over HTTP, through the same-origin `/api` rewrite. It used a throwaway database (`itam_e2e`) seeded with a synthetic Super Admin, so development data and `.env` secrets were not touched. It covered every step in §7:
+
+- Sign-in, a refused foreign origin, the forced password change, and weak and old passwords refused.
+- One user per role. For each role, the navigation links and the 200 or 403 on every list endpoint matched the permissions that `/auth/me` reports. Write attempts without permission returned 403. Pages a role cannot use showed the access-denied message.
+- Master data: create, edit, duplicate code (`CODE_TAKEN`), duplicate custom field key, `REPORTING_CYCLE`, `STALE_UPDATE`, `DEPARTMENT_HAS_EMPLOYEES`, `EMPLOYEE_MANAGES_DEPARTMENT`, deactivation, the inactive filter, and an unknown request field refused with a trace id and no stack.
+- Department Manager scope: only their own department's employees are listed; another department's employee returns 404.
+- A signed-in user deactivated from a second session: their next request and their refresh both return 401. The admin cannot deactivate their own account.
+- Pages render with the created data; logout ends the session.
+- `audit_logs`: one success row per change (2 departments, 3 employees, 4 users and so on), 2 failed sign-ins, no row containing a password, and a trace id on every row except the seed's.
+
+**Notes**
+
+1. One API integration test failed once in a full run on 2026-12-10, then passed in three later runs (one users-suite run, two full runs). The failing test was not captured. If it recurs, record its name and output before rerunning.
+2. Pages under `(app)` stream behind `loading.tsx`. Because of that, a signed-out visit returns HTTP 200 with a redirect to `/login` in the page payload, and an unknown record returns 200 with the not-found page; neither returns an HTTP 307 or 404. A browser shows the right result, but only once JavaScript runs. Changing this is recorded as an open item, not done in Week 1.

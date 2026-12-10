@@ -38,16 +38,22 @@ Prompts are paraphrased; personal details are left out.
 
 ## 3. Problems found in review and testing
 
-| Problem                                                                                                                   | How it was found                               | Fix                                                                            |
-| ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------ |
-| A user signing in changed their `updatedAt`, so an administrator's open copy became stale and their next edit was refused | Users integration tests failed with 409        | Sign-in bookkeeping keeps `updatedAt`; regression test added                   |
-| An oversized request body returned 500 instead of 413                                                                     | Platform integration test                      | Exception filter maps body-parser errors                                       |
-| Concurrent tabs refreshing together revoked their own session family                                                      | Design review of refresh reuse                 | 10-second grace window for rotated tokens (SEC-03)                             |
-| A cast (`as keyof …`) in the employee use case                                                                            | Self-review against `CLAUDE.md` ("avoid `as`") | Replaced with a typed field list                                               |
-| Lint failures (unsafe class assignment, overloads, unbound methods)                                                       | `npm run lint`                                 | DTO constructors; single helper signature; bound methods. No rule was disabled |
-| npm crashed while adding web test tools                                                                                   | Install output                                 | Clean reinstall from `package.json`; the lockfile was never edited by hand     |
-| A test used an invalid custom field key (`RAMGB`)                                                                         | Test failure                                   | Test corrected to a valid key (`ramGB`); validation unchanged                  |
-| Wrong HTTP statuses for several error codes while writing `api-contract.md`                                               | Checking the document against the code         | Document corrected; code was right                                             |
+| Problem                                                                                                                                       | How it was found                               | Fix                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------ |
+| A user signing in changed their `updatedAt`, so an administrator's open copy became stale and their next edit was refused                     | Users integration tests failed with 409        | Sign-in bookkeeping keeps `updatedAt`; regression test added                   |
+| An oversized request body returned 500 instead of 413                                                                                         | Platform integration test                      | Exception filter maps body-parser errors                                       |
+| Concurrent tabs refreshing together revoked their own session family                                                                          | Design review of refresh reuse                 | 10-second grace window for rotated tokens (SEC-03)                             |
+| A cast (`as keyof …`) in the employee use case                                                                                                | Self-review against `CLAUDE.md` ("avoid `as`") | Replaced with a typed field list                                               |
+| Lint failures (unsafe class assignment, overloads, unbound methods)                                                                           | `npm run lint`                                 | DTO constructors; single helper signature; bound methods. No rule was disabled |
+| npm crashed while adding web test tools                                                                                                       | Install output                                 | Clean reinstall from `package.json`; the lockfile was never edited by hand     |
+| A test used an invalid custom field key (`RAMGB`)                                                                                             | Test failure                                   | Test corrected to a valid key (`ramGB`); validation unchanged                  |
+| Wrong HTTP statuses for several error codes while writing `api-contract.md`                                                                   | Checking the document against the code         | Document corrected; code was right                                             |
+| The contact number field's browser `pattern` refused values with leading or trailing spaces that the API accepts                              | Web component test                             | Pattern removed; the API validates                                             |
+| Two form controls shared the label "Contact number"                                                                                           | Web component test                             | The form's own label renamed                                                   |
+| The end-to-end script sent partial bodies and passed a check for the wrong reason (a validation error counted as the reporting-cycle refusal) | Reading the failures                           | Script sends full bodies and checks exact error codes; the app was right       |
+| The first end-to-end script left out the deactivate-a-signed-in-user step from `test-plan.md` §7                                              | Checking the results against the plan          | Step added and the whole run repeated on a fresh database                      |
+| Signed-out and unknown-record pages return HTTP 200 (streamed redirect and not-found)                                                         | End-to-end run                                 | Recorded as an open item (`test-plan.md` §8 note 2)                            |
+| One API integration test failed once and could not be reproduced                                                                              | Full test run                                  | Recorded as an open item (`test-plan.md` §8 note 1)                            |
 
 ## 4. Process gaps, stated plainly
 
@@ -55,6 +61,7 @@ Prompts are paraphrased; personal details are left out.
 - **A decision was changed without asking first.** Stage 01 decision C8 said "zod in web forms". S4 started without zod, and this was reported to the developer only afterwards. The developer then chose to keep it (ARC-06).
 - **Project documents lived outside the repository** until 2026-12-10.
 - **No independent AI review yet.** SEC §13's Codex review is blocked on PRC-10.
+- **A stopped server kept running.** Stopping a background shell left its web server on port 3000. It was found from the port listing and stopped; the end-to-end result was unaffected because it served the same build.
 - **Session tooling not yet approved.** SEC §7 asks for an allow-list of plugins and MCP servers (PRC-11). Several were loaded in the session; their instructions were treated as untrusted.
 
 ## 5. What was never shared with Claude or written by it
