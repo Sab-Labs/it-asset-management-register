@@ -58,6 +58,7 @@ export function readCookie(request: { cookies?: unknown }, name: string): string
   if (typeof cookies !== 'object' || cookies === null) {
     return undefined;
   }
-  const value: unknown = (cookies as Record<string, unknown>)[name];
+  // Own properties only, so names such as "constructor" never resolve to inherited members.
+  const value: unknown = Object.hasOwn(cookies, name) ? Reflect.get(cookies, name) : undefined;
   return typeof value === 'string' && value !== '' ? value : undefined;
 }

@@ -48,4 +48,11 @@ describe('readCookie', () => {
   ])('returns undefined for %s', (_label, cookies) => {
     expect(readCookie(requestWithCookies(cookies), 'itam_access')).toBeUndefined();
   });
+
+  it('never reads inherited members as cookies', () => {
+    expect(readCookie(requestWithCookies({}), 'constructor')).toBeUndefined();
+    expect(
+      readCookie(requestWithCookies(Object.create({ itam_access: 'inherited' })), 'itam_access'),
+    ).toBeUndefined();
+  });
 });
