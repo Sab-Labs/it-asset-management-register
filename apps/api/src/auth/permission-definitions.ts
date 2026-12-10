@@ -23,6 +23,38 @@ export const PERMISSION_DEFINITIONS = [
     code: 'departments.read',
     description: 'View the list of departments',
   },
+  {
+    code: 'admin.departments.manage',
+    description: 'Create, update, activate and deactivate departments',
+  },
+  {
+    code: 'locations.read',
+    description: 'View the list of office locations',
+  },
+  {
+    code: 'admin.locations.manage',
+    description: 'Create, update, activate and deactivate office locations',
+  },
+  {
+    code: 'categories.read',
+    description: 'View asset categories and their custom fields',
+  },
+  {
+    code: 'admin.categories.manage',
+    description: 'Create, update, activate and deactivate asset categories',
+  },
+  {
+    code: 'employees.read',
+    description: 'View every employee record',
+  },
+  {
+    code: 'employees.read.department',
+    description: 'View employee records in your own department only',
+  },
+  {
+    code: 'admin.employees.manage',
+    description: 'Create, update, activate and deactivate employee records',
+  },
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_DEFINITIONS)[number]['code'];

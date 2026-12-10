@@ -1,3 +1,4 @@
+import { DEFAULT_ASSET_CATEGORIES } from '../src/asset-categories/default-categories';
 import { verifyPassword } from '../src/auth/password-hasher';
 import { PERMISSION_DEFINITIONS } from '../src/auth/permission-definitions';
 import { seedDatabase } from '../src/database/seed/seed-database';
@@ -150,7 +151,35 @@ describe('seedDatabase', () => {
     await seedDatabase(prisma, ADMIN);
 
     const grants = await readGrants();
-    expect(grants['employee']).toEqual(['departments.read']);
+    expect(grants['employee']).toEqual(['categories.read', 'departments.read', 'locations.read']);
+  });
+
+  it('creates the 15 default asset categories as system categories', async () => {
+    await seedDatabase(prisma, ADMIN);
+
+    const categories = await prisma.assetCategory.findMany({ orderBy: { name: 'asc' } });
+    expect(categories.map((category) => category.name)).toEqual(
+      DEFAULT_ASSET_CATEGORIES.map((category) => category.name).sort(),
+    );
+    expect(categories).toHaveLength(15);
+    expect(categories.every((category) => category.isSystem && category.isActive)).toBe(true);
+    expect(categories.every((category) => Array.isArray(category.customFieldDefinitions))).toBe(
+      true,
+    );
+  });
+
+  it('keeps an administrator’s changes to a default category on a re-run', async () => {
+    await seedDatabase(prisma, ADMIN);
+    await prisma.assetCategory.update({
+      where: { code: 'LAPTOP' },
+      data: { description: 'Edited by an administrator', isActive: false },
+    });
+
+    await seedDatabase(prisma, ADMIN);
+
+    const laptop = await prisma.assetCategory.findUniqueOrThrow({ where: { code: 'LAPTOP' } });
+    expect(laptop).toMatchObject({ description: 'Edited by an administrator', isActive: false });
+    expect(await prisma.assetCategory.count()).toBe(15);
   });
 
   it('rolls back completely when the admin cannot be created', async () => {
@@ -161,5 +190,6 @@ describe('seedDatabase', () => {
     await expect(prisma.permission.count()).resolves.toBe(0);
     await expect(prisma.user.count()).resolves.toBe(0);
     await expect(prisma.auditLog.count()).resolves.toBe(0);
+    await expect(prisma.assetCategory.count()).resolves.toBe(0);
   });
 });

@@ -106,16 +106,50 @@ model UserRole {
 }
 
 model Department {
-  id        String   @id(map: "pk_departments") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code      String   @unique(map: "uq_departments_code")
+  id                String   @id(map: "pk_departments") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code              String   @unique(map: "uq_departments_code")
+  name              String
+  description       String?
+  managerEmployeeId String?  @map("manager_employee_id") @db.Uuid
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  employees Employee[] @relation("employee_department")
+  manager   Employee?  @relation("department_manager", fields: [managerEmployeeId], references: [id], onDelete: Restrict, map: "fk_departments_manager_employee_id")
+
+  @@index([managerEmployeeId], map: "idx_departments_manager_employee_id")
+  @@map("departments")
+}
+
+model Location {
+  id        String   @id(map: "pk_locations") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      String   @unique(map: "uq_locations_code")
   name      String
+  address   String?
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   employees Employee[]
 
-  @@map("departments")
+  @@map("locations")
+}
+
+model AssetCategory {
+  id                     String   @id(map: "pk_asset_categories") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                   String   @unique(map: "uq_asset_categories_code")
+  name                   String   @unique(map: "uq_asset_categories_name") @db.Citext
+  description            String?
+  // Extra fields an asset of this category records. Validated against a fixed shape by the API.
+  customFieldDefinitions Json     @default("[]") @map("custom_field_definitions")
+  // Seeded defaults. They can be deactivated but keep their code.
+  isSystem               Boolean  @default(false) @map("is_system")
+  isActive               Boolean  @default(true) @map("is_active")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("asset_categories")
 }
 
 model Employee {
@@ -127,18 +161,22 @@ model Employee {
   contactNumber      String?          @map("contact_number")
   designation        String?
   departmentId       String?          @map("department_id") @db.Uuid
+  locationId         String?          @map("location_id") @db.Uuid
   reportingManagerId String?          @map("reporting_manager_id") @db.Uuid
   employmentStatus   EmploymentStatus @default(ACTIVE) @map("employment_status")
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user             User?       @relation(fields: [userId], references: [id], onDelete: Restrict, map: "fk_employees_user_id")
-  department       Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_employees_department_id")
-  reportingManager Employee?   @relation("employee_reporting_manager", fields: [reportingManagerId], references: [id], onDelete: Restrict, map: "fk_employees_reporting_manager_id")
-  directReports    Employee[]  @relation("employee_reporting_manager")
+  user               User?        @relation(fields: [userId], references: [id], onDelete: Restrict, map: "fk_employees_user_id")
+  department         Department?  @relation("employee_department", fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_employees_department_id")
+  location           Location?    @relation(fields: [locationId], references: [id], onDelete: Restrict, map: "fk_employees_location_id")
+  managedDepartments Department[] @relation("department_manager")
+  reportingManager   Employee?    @relation("employee_reporting_manager", fields: [reportingManagerId], references: [id], onDelete: Restrict, map: "fk_employees_reporting_manager_id")
+  directReports      Employee[]   @relation("employee_reporting_manager")
 
   @@index([departmentId], map: "idx_employees_department_id")
   @@index([reportingManagerId], map: "idx_employees_reporting_manager_id")
+  @@index([locationId], map: "idx_employees_location_id")
   @@map("employees")
 }
 

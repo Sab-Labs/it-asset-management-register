@@ -1,0 +1,135 @@
+import { Injectable } from '@nestjs/common';
+import type { SortDirection } from '../common/master-data';
+import { toSkipTake } from '../common/pagination';
+import type { PageRequest, PageResult } from '../common/pagination';
+import { PrismaService } from '../database/prisma.service';
+import type { DatabaseClient } from '../database/prisma.service';
+import type { Prisma } from '../generated/prisma/client';
+import type { CustomFieldDefinition } from './custom-fields';
+
+const CATEGORY_SELECT = {
+  id: true,
+  code: true,
+  name: true,
+  description: true,
+  customFieldDefinitions: true,
+  isSystem: true,
+  isActive: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.AssetCategorySelect;
+
+export type AssetCategoryRecord = Prisma.AssetCategoryGetPayload<{
+  select: typeof CATEGORY_SELECT;
+}>;
+
+export const CATEGORY_SORT_FIELDS = ['code', 'name', 'createdAt'] as const;
+export type CategorySortField = (typeof CATEGORY_SORT_FIELDS)[number];
+
+export interface CategoryListFilter extends PageRequest {
+  readonly search: string | undefined;
+  readonly isActive: boolean | undefined;
+  readonly sortBy: CategorySortField;
+  readonly sortDirection: SortDirection;
+}
+
+export interface CategoryData {
+  readonly name: string;
+  readonly description: string | null;
+  readonly customFieldDefinitions: readonly CustomFieldDefinition[];
+}
+
+function toColumns(data: CategoryData): Prisma.AssetCategoryUpdateInput {
+  return {
+    name: data.name,
+    description: data.description,
+    // Rebuilt field by field so only the known keys are stored.
+    customFieldDefinitions: data.customFieldDefinitions.map((field) => ({
+      key: field.key,
+      label: field.label,
+      type: field.type,
+      required: field.required,
+    })),
+  };
+}
+
+@Injectable()
+export class AssetCategoryRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async list(filter: CategoryListFilter): Promise<PageResult<AssetCategoryRecord>> {
+    const where: Prisma.AssetCategoryWhereInput = {
+      ...(filter.isActive === undefined ? {} : { isActive: filter.isActive }),
+      ...(filter.search === undefined
+        ? {}
+        : {
+            OR: [
+              { code: { contains: filter.search, mode: 'insensitive' } },
+              { name: { contains: filter.search, mode: 'insensitive' } },
+            ],
+          }),
+    };
+    const [items, totalItems] = await this.prisma.$transaction([
+      this.prisma.assetCategory.findMany({
+        where,
+        select: CATEGORY_SELECT,
+        // Sort column comes from an allow-list; the id keeps pages stable.
+        orderBy: [{ [filter.sortBy]: filter.sortDirection }, { id: 'asc' }],
+        ...toSkipTake(filter),
+      }),
+      this.prisma.assetCategory.count({ where }),
+    ]);
+    return { items, totalItems };
+  }
+
+  findById(
+    id: string,
+    database: DatabaseClient = this.prisma,
+  ): Promise<AssetCategoryRecord | null> {
+    return database.assetCategory.findUnique({ where: { id }, select: CATEGORY_SELECT });
+  }
+
+  async isCodeTaken(database: DatabaseClient, code: string): Promise<boolean> {
+    return (await database.assetCategory.count({ where: { code } })) > 0;
+  }
+
+  /** The name column is case-insensitive, so "laptop" and "Laptop" clash. */
+  async isNameTaken(database: DatabaseClient, name: string, exceptId?: string): Promise<boolean> {
+    const existing = await database.assetCategory.findUnique({
+      where: { name },
+      select: { id: true },
+    });
+    return existing !== null && existing.id !== exceptId;
+  }
+
+  create(database: DatabaseClient, code: string, data: CategoryData): Promise<AssetCategoryRecord> {
+    const columns = toColumns(data);
+    return database.assetCategory.create({
+      data: {
+        code,
+        name: data.name,
+        description: data.description,
+        ...(columns.customFieldDefinitions === undefined
+          ? {}
+          : { customFieldDefinitions: columns.customFieldDefinitions }),
+      },
+      select: CATEGORY_SELECT,
+    });
+  }
+
+  update(database: DatabaseClient, id: string, data: CategoryData): Promise<AssetCategoryRecord> {
+    return database.assetCategory.update({
+      where: { id },
+      data: toColumns(data),
+      select: CATEGORY_SELECT,
+    });
+  }
+
+  setActive(database: DatabaseClient, id: string, isActive: boolean): Promise<AssetCategoryRecord> {
+    return database.assetCategory.update({
+      where: { id },
+      data: { isActive },
+      select: CATEGORY_SELECT,
+    });
+  }
+}

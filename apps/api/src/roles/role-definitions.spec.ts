@@ -1,7 +1,27 @@
 import { PERMISSION_DEFINITIONS } from '../auth/permission-definitions';
 import { ROLE_DEFINITIONS, SUPER_ADMIN_ROLE_CODE } from './role-definitions';
 
-const ADMIN_ONLY_PERMISSIONS = ['admin.users.manage', 'admin.roles.assign', 'roles.read'];
+const ADMIN_ONLY_PERMISSIONS = [
+  'admin.users.manage',
+  'admin.roles.assign',
+  'roles.read',
+  'admin.departments.manage',
+  'admin.locations.manage',
+  'admin.categories.manage',
+  'admin.employees.manage',
+];
+
+describe('scoped employee access', () => {
+  it('gives a department manager only their own department, and employees nothing', () => {
+    const grants = (code: string): readonly string[] =>
+      ROLE_DEFINITIONS.find((role) => role.code === code)?.permissionCodes ?? [];
+
+    expect(grants('department_manager')).toContain('employees.read.department');
+    expect(grants('department_manager')).not.toContain('employees.read');
+    expect(grants('employee')).not.toContain('employees.read');
+    expect(grants('employee')).not.toContain('employees.read.department');
+  });
+});
 
 describe('ROLE_DEFINITIONS', () => {
   it('defines exactly the five roles from the requirements, with unique codes', () => {

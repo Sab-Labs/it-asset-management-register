@@ -7,6 +7,7 @@ import type { PermissionCode } from './permission-definitions';
 export const IS_PUBLIC_KEY = 'auth:isPublic';
 export const ALLOW_PENDING_PASSWORD_CHANGE_KEY = 'auth:allowPendingPasswordChange';
 export const REQUIRED_PERMISSIONS_KEY = 'auth:requiredPermissions';
+export const REQUIRED_ANY_PERMISSION_KEY = 'auth:requiredAnyPermission';
 export const STRICT_RATE_LIMIT_KEY = 'rateLimit:strict';
 
 /** Opts an endpoint out of authentication. Everything else requires a valid session. */
@@ -19,6 +20,13 @@ export const AllowPendingPasswordChange = (): CustomDecorator =>
 /** The caller must hold every listed permission. */
 export const RequirePermissions = (...permissions: PermissionCode[]): CustomDecorator =>
   SetMetadata(REQUIRED_PERMISSIONS_KEY, permissions);
+
+/**
+ * The caller must hold at least one of the listed permissions. Used where each permission
+ * grants a different scope, which the use case then enforces.
+ */
+export const RequireAnyPermission = (...permissions: PermissionCode[]): CustomDecorator =>
+  SetMetadata(REQUIRED_ANY_PERMISSION_KEY, permissions);
 
 /** Applies the low per-minute limit used for endpoints that accept credentials. */
 export const StrictRateLimit = (): CustomDecorator => SetMetadata(STRICT_RATE_LIMIT_KEY, true);

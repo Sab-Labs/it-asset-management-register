@@ -1,13 +1,20 @@
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { AuthContext } from '../common/app-request';
-import { REQUIRED_PERMISSIONS_KEY } from './auth.decorators';
+import { REQUIRED_ANY_PERMISSION_KEY, REQUIRED_PERMISSIONS_KEY } from './auth.decorators';
 import { PermissionsGuard } from './permissions.guard';
 
-function createContext(required: string[] | undefined, auth: AuthContext | undefined) {
+function createContext(
+  required: string[] | undefined,
+  auth: AuthContext | undefined,
+  anyOf?: string[],
+): ExecutionContext {
   const handler = (): void => undefined;
   if (required !== undefined) {
     Reflect.defineMetadata(REQUIRED_PERMISSIONS_KEY, required, handler);
+  }
+  if (anyOf !== undefined) {
+    Reflect.defineMetadata(REQUIRED_ANY_PERMISSION_KEY, anyOf, handler);
   }
   return {
     getHandler: () => handler,
@@ -61,5 +68,42 @@ describe('PermissionsGuard', () => {
     expect(() => guard.canActivate(createContext(['users.read'], undefined))).toThrow(
       'You do not have permission to do this',
     );
+    expect(() =>
+      guard.canActivate(createContext(undefined, undefined, ['employees.read'])),
+    ).toThrow('You do not have permission to do this');
+  });
+
+  describe('with any-of permissions', () => {
+    const anyOf = ['employees.read', 'employees.read.department'];
+
+    it.each([['employees.read'], ['employees.read.department']])(
+      'allows a caller holding only %s',
+      (held) => {
+        expect(guard.canActivate(createContext(undefined, createAuth([held]), anyOf))).toBe(true);
+      },
+    );
+
+    it('refuses a caller holding none of them', () => {
+      expect(() =>
+        guard.canActivate(createContext(undefined, createAuth(['users.read']), anyOf)),
+      ).toThrow('You do not have permission to do this');
+    });
+
+    it('still requires every all-of permission alongside', () => {
+      const context = (held: string[]): ExecutionContext =>
+        createContext(['users.read'], createAuth(held), anyOf);
+
+      expect(guard.canActivate(context(['users.read', 'employees.read']))).toBe(true);
+      expect(() => guard.canActivate(context(['employees.read']))).toThrow(
+        'You do not have permission to do this',
+      );
+      expect(() => guard.canActivate(context(['users.read']))).toThrow(
+        'You do not have permission to do this',
+      );
+    });
+
+    it('treats an empty any-of list as no requirement', () => {
+      expect(guard.canActivate(createContext(undefined, createAuth([]), []))).toBe(true);
+    });
   });
 });

@@ -855,10 +855,15 @@ describe('user management endpoints', () => {
       ]);
       const assetManager = roles.find((role) => role.code === 'asset_manager');
       expect(assetManager?.permissions.map((permission) => permission.code)).toEqual([
+        'categories.read',
         'departments.read',
+        'employees.read',
+        'locations.read',
         'users.read',
       ]);
-      expect(assetManager?.permissions[0]?.description).toBe('View the list of departments');
+      expect(assetManager?.permissions[0]?.description).toBe(
+        'View asset categories and their custom fields',
+      );
     });
   });
 

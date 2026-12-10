@@ -1,3 +1,4 @@
+import { DEFAULT_ASSET_CATEGORIES } from '../../asset-categories/default-categories';
 import { hashPassword } from '../../auth/password-hasher';
 import { PERMISSION_DEFINITIONS } from '../../auth/permission-definitions';
 import type { PrismaClient } from '../../generated/prisma/client';
@@ -15,8 +16,8 @@ async function hasSuperAdmin(prisma: Pick<PrismaClient, 'userRole'>): Promise<bo
 }
 
 /**
- * Brings roles, permissions and their mapping in line with the definitions in code, and
- * creates the first Super Admin when none exists. Safe to run repeatedly: it never
+ * Brings roles, permissions and their mapping in line with the definitions in code, adds any
+ * missing default asset categories, and creates the first Super Admin when none exists. Safe to run repeatedly: it never
  * duplicates rows and never changes an existing account or its password.
  */
 export async function seedDatabase(
@@ -66,6 +67,12 @@ export async function seedDatabase(
         skipDuplicates: true,
       });
     }
+
+    // Created when missing and otherwise left alone, so an administrator's edits survive.
+    await transaction.assetCategory.createMany({
+      data: DEFAULT_ASSET_CATEGORIES.map((category) => ({ ...category, isSystem: true })),
+      skipDuplicates: true,
+    });
 
     // Re-checked inside the transaction in case another seed ran in between.
     if (adminPasswordHash === undefined || (await hasSuperAdmin(transaction))) {

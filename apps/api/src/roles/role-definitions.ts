@@ -8,6 +8,13 @@ export interface RoleDefinition {
   readonly permissionCodes: readonly PermissionCode[];
 }
 
+/** Reference lists every signed-in user needs, for example to fill a form's dropdowns. */
+const MASTER_DATA_READ: readonly PermissionCode[] = [
+  'departments.read',
+  'locations.read',
+  'categories.read',
+];
+
 /**
  * The five system roles and the permissions each one grants for Module 1.
  * Later modules extend the lists; a role gets nothing it is not given here (deny by default).
@@ -21,27 +28,33 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'admin.roles.assign',
       'users.read',
       'roles.read',
-      'departments.read',
+      ...MASTER_DATA_READ,
+      'employees.read',
+      'employees.read.department',
+      'admin.departments.manage',
+      'admin.locations.manage',
+      'admin.categories.manage',
+      'admin.employees.manage',
     ],
   },
   {
     code: 'asset_manager',
     name: 'Asset Manager',
-    permissionCodes: ['users.read', 'departments.read'],
+    permissionCodes: ['users.read', ...MASTER_DATA_READ, 'employees.read'],
   },
   {
     code: 'it_support',
     name: 'IT Support',
-    permissionCodes: ['departments.read'],
+    permissionCodes: [...MASTER_DATA_READ, 'employees.read'],
   },
   {
     code: 'department_manager',
     name: 'Department Manager',
-    permissionCodes: ['departments.read'],
+    permissionCodes: [...MASTER_DATA_READ, 'employees.read.department'],
   },
   {
     code: 'employee',
     name: 'Employee',
-    permissionCodes: ['departments.read'],
+    permissionCodes: [...MASTER_DATA_READ],
   },
 ];

@@ -92,6 +92,14 @@ The API validates its configuration at startup and refuses to start if anything 
 - Deactivation, role changes and password resets end the user's sessions immediately.
 - Edits carry `expectedUpdatedAt`; a request based on an out-of-date copy is refused with `STALE_UPDATE`.
 
+## Master data
+
+- `/api/v1/departments`, `/api/v1/locations`, `/api/v1/asset-categories` and `/api/v1/employees`: list (search, filters, sorting, paging), read one, create, update and `PATCH …/status` to activate or deactivate. Nothing is deleted.
+- Every signed-in user can read departments, locations and categories. Asset Managers and IT Support read all employees; a Department Manager reads only their own department's employees, and other records are reported as not found.
+- Only a Super Admin creates or changes master data.
+- A department or location with active employees cannot be deactivated. An employee who heads an active department cannot be deactivated. Reporting lines cannot loop. New links must point at active departments, locations and managers.
+- The seed adds the 15 default asset categories from the requirements once, and never overwrites later edits. Categories can carry up to 20 custom field definitions (text, number, date or yes/no).
+
 ## Tests
 
 API tests need the local database running. They create and use a separate `<database>_test` database, rebuilt from the migrations on every run; the development database is not touched.

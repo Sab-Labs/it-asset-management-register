@@ -13,6 +13,10 @@ import { APP_CONFIG } from './config/app-config';
 import type { AppConfig } from './config/app-config';
 import { AppConfigModule } from './config/app-config.module';
 import { PrismaModule } from './database/prisma.module';
+import { AssetCategoriesModule } from './asset-categories/asset-categories.controller';
+import { DepartmentsModule } from './departments/departments.controller';
+import { EmployeesModule } from './employees/employees.controller';
+import { LocationsModule } from './locations/locations.controller';
 import { HealthModule } from './health/health.module';
 import { RolesModule } from './roles/roles.controller';
 import { UsersModule } from './users/users.module';
@@ -46,6 +50,10 @@ function isStrictlyRateLimited(context: ExecutionContext): boolean {
     HealthModule,
     RolesModule,
     UsersModule,
+    DepartmentsModule,
+    LocationsModule,
+    AssetCategoriesModule,
+    EmployeesModule,
   ],
   providers: [
     // Order matters: rate limit first, then who the caller is, then what they may do.
