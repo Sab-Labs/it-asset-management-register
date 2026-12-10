@@ -17,7 +17,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present && node --test scripts/ci/instruction-files.test.mjs",
     "build": "npm run build --workspaces --if-present",
-    "db:generate": "npm run db:generate --workspaces --if-present"
+    "db:generate": "npm run db:generate --workspaces --if-present",
+    "e2e": "node scripts/e2e/run.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
