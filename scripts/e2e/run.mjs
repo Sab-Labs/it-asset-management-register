@@ -15,6 +15,7 @@ import { parseEnv } from 'node:util';
 import { Results, WEB_ORIGIN } from './lib.mjs';
 import { runSignOut, runWeek1 } from './week-1.mjs';
 import { runAssets } from './week-2-assets.mjs';
+import { runAllocation } from './week-2-allocation.mjs';
 import { runDocuments } from './week-2-documents.mjs';
 import { runSettings } from './week-2-settings.mjs';
 
@@ -131,14 +132,19 @@ async function checkAuditRows(results, databaseUrl, initialPassword) {
     );
     results.check('failed sign-ins are audited', (byAction.get('auth.login FAILURE') ?? 0) >= 2);
     results.check(
-      'the settings change is audited exactly once',
-      byAction.get('settings.update SUCCESS') === 1,
+      'the two settings changes are each audited once',
+      byAction.get('settings.update SUCCESS') === 2,
     );
     results.check(
-      'the asset registration and its two status changes are audited exactly',
-      byAction.get('asset.create SUCCESS') === 1 && byAction.get('asset.status SUCCESS') === 2,
+      'the two asset registrations and two status changes are each audited once',
+      byAction.get('asset.create SUCCESS') === 2 && byAction.get('asset.status SUCCESS') === 2,
     );
     results.check('the export is audited exactly once', byAction.get('asset.export SUCCESS') === 1);
+    results.check(
+      'the allocation and its acknowledgement are audited exactly once',
+      byAction.get('assignment.create SUCCESS') === 1 &&
+        byAction.get('assignment.acknowledge SUCCESS') === 1,
+    );
     results.check(
       'the upload is audited exactly once',
       byAction.get('asset.document.upload SUCCESS') === 1,
@@ -198,6 +204,7 @@ async function main() {
     await runSettings({ results, admin: state.admin, roleClients: state.roleClients });
     await runAssets({ results, admin: state.admin, roleClients: state.roleClients });
     await runDocuments({ results, roleClients: state.roleClients });
+    await runAllocation({ results, admin: state.admin, roleClients: state.roleClients });
     await runSignOut({ results, admin: state.admin });
     await checkAuditRows(results, databaseUrl, initialPassword);
   } catch (error) {

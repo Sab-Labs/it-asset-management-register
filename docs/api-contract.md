@@ -102,6 +102,21 @@ The list filters are `search` (tag, name, serial, manufacturer, model), `status`
 
 Document uploads are `multipart/form-data` with one `file` part and a `kind` of `invoice`, `document` or `image`. The type is decided from the file's bytes, never its name or declared type: PDF up to 10 MB, PNG or JPEG up to 5 MB; HTML, SVG and other markup are refused. At most 50 current documents per asset. Every upload is stored `quarantined` and cannot be downloaded until a malware scanner marks it `clean` (DOC-1, SEC-12); no scanner is configured yet. Downloads send `Content-Disposition: attachment` with an RFC 6266 file name, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'` and `Cache-Control: no-store`, and write an `asset.document.download` audit row.
 
+### Assignments
+
+| Method | Path                           | Permission                                          | Success                      | Errors                                                                                                                                                                                                  |
+| ------ | ------------------------------ | --------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/assignments`                 | `assignments.read` or `assignments.read.department` | 200 page, newest first       | 400, 401, 403                                                                                                                                                                                           |
+| GET    | `/assignments/:id`             | those, or `assets.read.own` for one's own           | 200 assignment               | 404 (missing or outside scope), 401, 403                                                                                                                                                                |
+| GET    | `/me/assignments`              | `assets.read.own`                                   | 200 page of the caller's own | 401, 403 (no employee record)                                                                                                                                                                           |
+| POST   | `/assignments`                 | `assignments.manage`                                | 201 assignment               | 400 `VALIDATION_FAILED`, `INVALID_ASSET`, `INVALID_EMPLOYEE`, `INVALID_ALLOCATION_DATE`; 403 `SELF_ALLOCATION`; 409 `ASSET_NOT_AVAILABLE`, `EMPLOYEE_INACTIVE`, `CATEGORY_INACTIVE`, `NO_APPROVER`; 401 |
+| POST   | `/assignments/:id/approve`     | `assignments.approve`                               | 200 assignment               | 403 `SELF_APPROVAL`; 404; 409 `INVALID_ASSIGNMENT_STATE`; 401                                                                                                                                           |
+| POST   | `/assignments/:id/reject`      | `assignments.approve`                               | 200 assignment               | 400 (reason required); as approve                                                                                                                                                                       |
+| POST   | `/assignments/:id/acknowledge` | `assignments.acknowledge`                           | 200 assignment               | 403 (no employee record); 404 (not the assignee); 409 `INVALID_ASSIGNMENT_STATE`; 401                                                                                                                   |
+| POST   | `/assignments/:id/cancel`      | `assignments.manage`                                | 200 assignment               | 400 (reason required); 404; 409 `INVALID_ASSIGNMENT_STATE`; 401, 403                                                                                                                                    |
+
+An allocation takes `assetId`, `employeeId`, `allocatedOn` (YYYY-MM-DD, not in the future in the organization's time zone and not before the purchase date), `condition` and optional `remarks`. It starts `pending_approval` when approval is on, otherwise `pending_acknowledgement`; the asset is Reserved until the employee acknowledges, then Assigned (FUN-12, FUN-13). Rejection and cancellation need a `reason` and make the asset Available. Status, allocator and decision fields are never accepted. List filters: `status`, `employeeId`, `assetId`, with paging. Assets now carry `currentAssignment` (id, status, employee) or null. Deactivating an employee with an open assignment is refused with 409 `EMPLOYEE_HOLDS_ASSETS`.
+
 ### Master data
 
 Each of the four resources has the same five endpoints.
@@ -157,6 +172,15 @@ Employee lists also accept `departmentId` and `locationId` filters.
 | `STALE_UPDATE`                                                                      | 409  | `expectedUpdatedAt` does not match                                       |
 | `SERIAL_TAKEN`                                                                      | 409  | Another asset has this serial number (case-insensitive)                  |
 | `EXPORT_TOO_LARGE`                                                                  | 409  | More than 5,000 assets match; narrow the filters                         |
+| `ASSET_NOT_AVAILABLE`                                                               | 409  | Only an Available asset can be allocated                                 |
+| `EMPLOYEE_INACTIVE`                                                                 | 409  | Only an active employee can receive an asset                             |
+| `CATEGORY_INACTIVE`                                                                 | 409  | The asset's category is inactive                                         |
+| `NO_APPROVER`                                                                       | 409  | Approval is on and the employee has no department                        |
+| `INVALID_ASSIGNMENT_STATE`                                                          | 409  | The assignment is not in a state that allows this step                   |
+| `EMPLOYEE_HOLDS_ASSETS`                                                             | 409  | The employee holds or is about to receive assets                         |
+| `INVALID_ASSET`, `INVALID_EMPLOYEE`                                                 | 400  | The asset or employee does not exist                                     |
+| `INVALID_ALLOCATION_DATE`                                                           | 400  | In the future, or before the purchase date                               |
+| `SELF_ALLOCATION`, `SELF_APPROVAL`                                                  | 403  | Separation of duties (SOD-1, SOD-2)                                      |
 | `TOO_MANY_DOCUMENTS`                                                                | 409  | The asset already has 50 documents                                       |
 | `DOCUMENT_NOT_AVAILABLE`                                                            | 409  | The document has not been cleared by the malware scan                    |
 | `FILE_REQUIRED`                                                                     | 400  | No file part was sent                                                    |
@@ -182,13 +206,13 @@ Codes are stable: clients may depend on them; messages may change.
 
 Named now so the shape stays consistent; details are fixed when each module is designed.
 
-| Week | Module                  | Endpoints                                                                         |
-| ---- | ----------------------- | --------------------------------------------------------------------------------- |
-| 2    | Allocation, returns     | `/assignments` (create, acknowledge, list), `/returns` (create, inspect, approve) |
-| 3    | Transfers               | `/transfers` (create, acknowledge, approve, list)                                 |
-| 3    | Maintenance             | `/maintenance-requests` (create, assign, update status, attachments)              |
-| 3    | Warranty and AMC        | `/assets/:id/warranties`, `/assets/:id/amc`, `/warranties/expiring`               |
-| 3    | Lifecycle, depreciation | `/assets/:id/lifecycle`, `/assets/:id/retire`, `/assets/:id/depreciation`         |
-| 3    | Notifications           | `/notifications` (list, mark read)                                                |
-| 4    | Dashboard, reports      | `/dashboard/summary`, `/reports/:reportId` (+ CSV and Excel export)               |
-| 4    | Audit, settings         | `/audit-logs` (Super Admin), `/settings`                                          |
+| Week | Module                  | Endpoints                                                                 |
+| ---- | ----------------------- | ------------------------------------------------------------------------- |
+| 2    | Returns                 | `/returns` (create, inspect, acknowledge)                                 |
+| 3    | Transfers               | `/transfers` (create, acknowledge, approve, list)                         |
+| 3    | Maintenance             | `/maintenance-requests` (create, assign, update status, attachments)      |
+| 3    | Warranty and AMC        | `/assets/:id/warranties`, `/assets/:id/amc`, `/warranties/expiring`       |
+| 3    | Lifecycle, depreciation | `/assets/:id/lifecycle`, `/assets/:id/retire`, `/assets/:id/depreciation` |
+| 3    | Notifications           | `/notifications` (list, mark read)                                        |
+| 4    | Dashboard, reports      | `/dashboard/summary`, `/reports/:reportId` (+ CSV and Excel export)       |
+| 4    | Audit, settings         | `/audit-logs` (Super Admin), `/settings`                                  |

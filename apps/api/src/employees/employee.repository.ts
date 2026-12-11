@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { OPEN_ASSIGNMENT_STATUSES } from '../assignments/assignment-rules';
 import type { SortDirection } from '../common/master-data';
 import { toSkipTake } from '../common/pagination';
 import type { PageRequest, PageResult } from '../common/pagination';
@@ -142,6 +143,14 @@ export class EmployeeRepository {
 
   update(database: DatabaseClient, id: string, data: EmployeeData): Promise<EmployeeRecord> {
     return database.employee.update({ where: { id }, data, select: EMPLOYEE_SELECT });
+  }
+
+  /** FUN-21: whether the employee holds, or is about to receive, an asset. */
+  async holdsAssets(database: DatabaseClient, id: string): Promise<boolean> {
+    const count = await database.assetAssignment.count({
+      where: { employeeId: id, status: { in: OPEN_ASSIGNMENT_STATUSES } },
+    });
+    return count > 0;
   }
 
   setActive(database: DatabaseClient, id: string, isActive: boolean): Promise<EmployeeRecord> {

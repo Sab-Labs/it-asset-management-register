@@ -607,5 +607,132 @@ describe('database schema constraints', () => {
         await createDocument({ removedAt: new Date(), removedById: creatorId });
       });
     });
+
+    describe('asset assignments', () => {
+      let assetId: string;
+      let employeeId: string;
+
+      beforeEach(async () => {
+        assetId = (await createAsset()).id;
+        employeeId = (
+          await prisma.employee.create({
+            data: { employeeCode: 'E-DB', fullName: 'Synthetic holder', email: 'db@example.test' },
+            select: { id: true },
+          })
+        ).id;
+      });
+
+      function createAssignment(data: Partial<Prisma.AssetAssignmentUncheckedCreateInput> = {}) {
+        return prisma.assetAssignment.create({
+          data: {
+            assetId,
+            employeeId,
+            status: 'PENDING_ACKNOWLEDGEMENT',
+            allocatedOn: new Date('2026-12-01'),
+            conditionAtAllocation: 'GOOD',
+            allocatedById: creatorId,
+            ...data,
+          },
+          select: { id: true },
+        });
+      }
+
+      it('rejects an unknown asset, employee or allocator (ALC-D01)', async () => {
+        await expect(createAssignment({ assetId: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_assignments_asset_id|Foreign key/,
+        );
+        await expect(createAssignment({ employeeId: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_assignments_employee_id|Foreign key/,
+        );
+        await expect(createAssignment({ allocatedById: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_assignments_allocated_by_id|Foreign key/,
+        );
+      });
+
+      it('allows one open assignment per asset (ALC-D02, BR-14)', async () => {
+        await createAssignment();
+        for (const status of ['PENDING_APPROVAL', 'PENDING_ACKNOWLEDGEMENT'] as const) {
+          await expect(createAssignment({ status })).rejects.toThrow(
+            /uq_asset_assignments_open_asset|Unique constraint/,
+          );
+        }
+        await expect(
+          createAssignment({ status: 'ACTIVE', acknowledgedAt: new Date() }),
+        ).rejects.toThrow(/uq_asset_assignments_open_asset|Unique constraint/);
+      });
+
+      it('lets closed assignments sit beside an open one (ALC-D03)', async () => {
+        await createAssignment({
+          status: 'CANCELLED',
+          cancelledAt: new Date(),
+          cancelledById: creatorId,
+          cancelReason: 'Synthetic',
+        });
+        await createAssignment({
+          status: 'REJECTED',
+          decidedAt: new Date(),
+          decidedById: creatorId,
+          decisionReason: 'Synthetic',
+        });
+        await createAssignment();
+        expect(await prisma.assetAssignment.count({ where: { assetId } })).toBe(3);
+      });
+
+      it('needs the decision fields together, and a reason to reject (ALC-D04)', async () => {
+        await expect(createAssignment({ decidedAt: new Date() })).rejects.toThrow(
+          /ck_asset_assignments_decision/,
+        );
+        await expect(createAssignment({ decisionReason: 'Why' })).rejects.toThrow(
+          /ck_asset_assignments_decision/,
+        );
+        await expect(
+          createAssignment({ status: 'REJECTED', decidedAt: new Date(), decidedById: creatorId }),
+        ).rejects.toThrow(/ck_asset_assignments_decision/);
+      });
+
+      it('needs the cancellation fields together and only when cancelled (ALC-D05)', async () => {
+        await expect(
+          createAssignment({
+            cancelledAt: new Date(),
+            cancelledById: creatorId,
+            cancelReason: 'x',
+          }),
+        ).rejects.toThrow(/ck_asset_assignments_cancellation/);
+        await expect(
+          createAssignment({
+            status: 'CANCELLED',
+            cancelledAt: new Date(),
+            cancelledById: creatorId,
+          }),
+        ).rejects.toThrow(/ck_asset_assignments_cancellation/);
+        await expect(createAssignment({ status: 'CANCELLED' })).rejects.toThrow(
+          /ck_asset_assignments_cancellation/,
+        );
+      });
+
+      it('has an acknowledgement time exactly when active or returned (ALC-D06)', async () => {
+        await expect(createAssignment({ status: 'ACTIVE' })).rejects.toThrow(
+          /ck_asset_assignments_acknowledgement/,
+        );
+        await expect(createAssignment({ acknowledgedAt: new Date() })).rejects.toThrow(
+          /ck_asset_assignments_acknowledgement/,
+        );
+        await createAssignment({ status: 'RETURNED', acknowledgedAt: new Date() });
+      });
+
+      it('rejects blank remarks and reasons (ALC-D07)', async () => {
+        await expect(createAssignment({ remarks: ' ' })).rejects.toThrow(
+          /ck_asset_assignments_text_not_blank/,
+        );
+        await expect(
+          createAssignment({
+            status: 'CANCELLED',
+            cancelledAt: new Date(),
+            cancelledById: creatorId,
+            cancelReason: '  ',
+          }),
+        ).rejects.toThrow(/ck_asset_assignments_text_not_blank/);
+      });
+    });
   });
 });

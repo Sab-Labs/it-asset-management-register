@@ -1,6 +1,7 @@
 import { AuditService } from '../../audit/audit.service';
 import type { AuthContext, RequestOrigin } from '../../common/app-request';
 import type { PrismaService } from '../../database/prisma.service';
+import type { AssetScope } from '../asset-scope';
 import type { AssetExportFilter, AssetRecord, AssetRepository } from '../asset.repository';
 import { EXPORT_LIMIT, ExportAssetsUseCase } from './export-assets.use-case';
 
@@ -54,6 +55,7 @@ function row(tag: string): AssetRecord {
     category: { id: 'c-1', code: 'MONITOR', name: 'Monitor', customFieldDefinitions: [] },
     location: null,
     department: null,
+    assignments: [],
   };
 }
 
@@ -69,7 +71,7 @@ async function failure(work: Promise<unknown>): Promise<unknown> {
 function setup(rows: AssetRecord[]) {
   const repository = {
     exportRows: jest
-      .fn<Promise<AssetRecord[]>, [AssetExportFilter, number]>()
+      .fn<Promise<AssetRecord[]>, [AssetExportFilter, AssetScope, number]>()
       .mockResolvedValue(rows),
   };
   const audit = new AuditService();
@@ -98,6 +100,7 @@ describe('ExportAssetsUseCase', () => {
     expect(csv).toBe('\uFEFFAsset tag\r\nAST-1\r\nAST-2\r\n');
     expect(repository.exportRows).toHaveBeenCalledWith(
       { ...FILTER, status: 'AVAILABLE', search: 'syn' },
+      { kind: 'all' },
       EXPORT_LIMIT + 1,
     );
     expect(record).toHaveBeenCalledTimes(1);
@@ -136,19 +139,20 @@ describe('ExportAssetsUseCase', () => {
     expect(record).not.toHaveBeenCalled();
   });
 
-  it('forces a department reader onto their own department', async () => {
+  it("limits a department reader's query to their own department scope (ALC-6)", async () => {
     const { useCase, repository } = setup([]);
 
     await useCase.export(auth(['assets.read.department'], 'd-1'), FILTER, ['assetTag'], ORIGIN);
 
     expect(repository.exportRows).toHaveBeenCalledWith(
-      { ...FILTER, departmentId: 'd-1' },
+      FILTER,
+      { kind: 'department', departmentId: 'd-1' },
       EXPORT_LIMIT + 1,
     );
   });
 
-  it('gives a department reader asking for another department an empty file', async () => {
-    const { useCase, repository, record } = setup([row('AST-1')]);
+  it('keeps the scope when a department reader filters by another department', async () => {
+    const { useCase, repository, record } = setup([]);
 
     const csv = await useCase.export(
       auth(['assets.read.department'], 'd-1'),
@@ -158,7 +162,11 @@ describe('ExportAssetsUseCase', () => {
     );
 
     expect(csv).toBe('\uFEFFAsset tag\r\n');
-    expect(repository.exportRows).not.toHaveBeenCalled();
+    expect(repository.exportRows).toHaveBeenCalledWith(
+      { ...FILTER, departmentId: 'd-2' },
+      { kind: 'department', departmentId: 'd-1' },
+      EXPORT_LIMIT + 1,
+    );
     expect(record).toHaveBeenCalledWith(
       expectAnything(),
       expectMetadata({ rowCount: 0, columns: ['assetTag'], filters: ['departmentId'] }),

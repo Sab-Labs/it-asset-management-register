@@ -21,6 +21,11 @@ import {
   Trim,
   TrimOrNull,
 } from '../../common/master-data';
+import {
+  ASSIGNMENT_STATUS_CODES,
+  fromDbAssignmentStatus,
+} from '../../assignments/assignment-rules';
+import type { AssignmentStatusCode } from '../../assignments/assignment-rules';
 import type { SortDirection } from '../../common/master-data';
 import { PageMetaDto, PageQueryDto } from '../../common/pagination';
 import type { PageRequest, PageResult } from '../../common/pagination';
@@ -267,6 +272,19 @@ function dateOnly(value: Date | null): string | null {
   return value === null ? null : value.toISOString().slice(0, 10);
 }
 
+/** An employee as other records show them: id, code and name only. */
+export class EmployeeReferenceDto {
+  @ApiProperty({ format: 'uuid' }) readonly id: string;
+  @ApiProperty() readonly employeeCode: string;
+  @ApiProperty() readonly fullName: string;
+
+  constructor(employee: { id: string; employeeCode: string; fullName: string }) {
+    this.id = employee.id;
+    this.employeeCode = employee.employeeCode;
+    this.fullName = employee.fullName;
+  }
+}
+
 class ReferenceDto {
   @ApiProperty({ format: 'uuid' })
   readonly id: string;
@@ -287,6 +305,19 @@ class CategoryReferenceDto extends ReferenceDto {
   constructor(category: { id: string; code: string; name: string }) {
     super(category);
     this.code = category.code;
+  }
+}
+
+/** The open assignment of an asset: who holds it and at what stage (M4). */
+export class CurrentAssignmentDto {
+  @ApiProperty({ format: 'uuid' }) readonly id: string;
+  @ApiProperty({ enum: ASSIGNMENT_STATUS_CODES }) readonly status: AssignmentStatusCode;
+  @ApiProperty({ type: EmployeeReferenceDto }) readonly employee: EmployeeReferenceDto;
+
+  constructor(assignment: AssetRecord['assignments'][number]) {
+    this.id = assignment.id;
+    this.status = fromDbAssignmentStatus(assignment.status);
+    this.employee = new EmployeeReferenceDto(assignment.employee);
   }
 }
 
@@ -319,6 +350,8 @@ export class AssetResponseDto {
     string,
     string | number | boolean
   >;
+  @ApiProperty({ type: CurrentAssignmentDto, nullable: true })
+  readonly currentAssignment: CurrentAssignmentDto | null;
   @ApiProperty({ format: 'date-time' }) readonly createdAt: string;
   @ApiProperty({ format: 'date-time', description: 'Send back as expectedUpdatedAt on edits.' })
   readonly updatedAt: string;
@@ -345,6 +378,8 @@ export class AssetResponseDto {
     this.status = fromDbStatus(asset.status);
     this.remarks = asset.remarks;
     this.customValues = readCustomValues(asset.customValues);
+    const open = asset.assignments[0];
+    this.currentAssignment = open === undefined ? null : new CurrentAssignmentDto(open);
     this.createdAt = asset.createdAt.toISOString();
     this.updatedAt = asset.updatedAt.toISOString();
   }

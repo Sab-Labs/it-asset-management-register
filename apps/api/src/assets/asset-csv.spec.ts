@@ -30,6 +30,7 @@ function asset(changes: Partial<AssetRecord> = {}): AssetRecord {
     category: { id: 'c-1', code: 'LAPTOP', name: 'Laptop', customFieldDefinitions: [] },
     location: { id: 'l-1', name: 'Head office' },
     department: { id: 'd-1', name: 'IT' },
+    assignments: [],
     ...changes,
   };
 }

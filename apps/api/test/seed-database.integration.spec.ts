@@ -152,6 +152,8 @@ describe('seedDatabase', () => {
 
     const grants = await readGrants();
     expect(grants['employee']).toEqual([
+      'assets.read.own',
+      'assignments.acknowledge',
       'categories.read',
       'departments.read',
       'locations.read',

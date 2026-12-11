@@ -18,7 +18,7 @@ import {
 } from '../asset-rules';
 import type { AssetConditionCode, AssetStatusCode } from '../asset-rules';
 import { isAssetVisible, resolveAssetScope } from '../asset-scope';
-import { AssetRepository } from '../asset.repository';
+import { AssetRepository, holderOf } from '../asset.repository';
 import type {
   AssetEditableData,
   AssetEventRecord,
@@ -158,16 +158,9 @@ export class AssetQueriesUseCase {
 
   constructor(private readonly assets: AssetRepository) {}
 
+  /** The scope is applied by the query, on top of whatever filters the caller sent. */
   list(auth: AuthContext, filter: AssetListFilter): Promise<PageResult<AssetRecord>> {
-    const scope = resolveAssetScope(auth);
-    if (scope.kind === 'all') {
-      return this.assets.list(filter);
-    }
-    // A department reader's own department is forced; asking for another one finds nothing.
-    if (filter.departmentId !== undefined && filter.departmentId !== scope.departmentId) {
-      return Promise.resolve({ items: [], totalItems: 0 });
-    }
-    return this.assets.list({ ...filter, departmentId: scope.departmentId });
+    return this.assets.list(filter, resolveAssetScope(auth));
   }
 
   /** Out-of-scope assets are reported as not found, and the attempt is logged (T59, T66). */
@@ -177,7 +170,7 @@ export class AssetQueriesUseCase {
     if (asset === null) {
       throw notFound('Asset not found');
     }
-    if (!isAssetVisible(scope, asset)) {
+    if (!isAssetVisible(scope, { departmentId: asset.departmentId, holder: holderOf(asset) })) {
       this.logger.warn({
         event: 'authz.denied',
         traceId: origin.traceId,

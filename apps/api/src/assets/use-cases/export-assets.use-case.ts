@@ -62,18 +62,8 @@ export class ExportAssetsUseCase {
     return csv;
   }
 
-  /** The same scope as the list (T72): a department reader only ever gets their department. */
-  private async rowsInScope(auth: AuthContext, filter: AssetExportFilter): Promise<AssetRecord[]> {
-    const scope = resolveAssetScope(auth);
-    if (scope.kind === 'all') {
-      return this.assets.exportRows(filter, EXPORT_LIMIT + 1);
-    }
-    if (filter.departmentId !== undefined && filter.departmentId !== scope.departmentId) {
-      return [];
-    }
-    return this.assets.exportRows(
-      { ...filter, departmentId: scope.departmentId },
-      EXPORT_LIMIT + 1,
-    );
+  /** The same scope as the list (T72), applied by the database query. */
+  private rowsInScope(auth: AuthContext, filter: AssetExportFilter): Promise<AssetRecord[]> {
+    return this.assets.exportRows(filter, resolveAssetScope(auth), EXPORT_LIMIT + 1);
   }
 }

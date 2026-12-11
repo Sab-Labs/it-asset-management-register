@@ -42,15 +42,18 @@ model User {
   createdAt                  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  userRoles         UserRole[]            @relation("user_roles_user")
-  roleAssignments   UserRole[]            @relation("user_roles_assigned_by")
-  employee          Employee?
-  refreshTokens     RefreshToken[]
-  auditLogs         AuditLog[]
-  assetsCreated     Asset[]               @relation("asset_created_by")
-  assetEvents       AssetLifecycleEvent[]
-  documentsUploaded AssetDocument[]       @relation("asset_document_uploaded_by")
-  documentsRemoved  AssetDocument[]       @relation("asset_document_removed_by")
+  userRoles            UserRole[]            @relation("user_roles_user")
+  roleAssignments      UserRole[]            @relation("user_roles_assigned_by")
+  employee             Employee?
+  refreshTokens        RefreshToken[]
+  auditLogs            AuditLog[]
+  assetsCreated        Asset[]               @relation("asset_created_by")
+  assetEvents          AssetLifecycleEvent[]
+  documentsUploaded    AssetDocument[]       @relation("asset_document_uploaded_by")
+  documentsRemoved     AssetDocument[]       @relation("asset_document_removed_by")
+  assignmentsAllocated AssetAssignment[]     @relation("assignment_allocated_by")
+  assignmentsDecided   AssetAssignment[]     @relation("assignment_decided_by")
+  assignmentsCancelled AssetAssignment[]     @relation("assignment_cancelled_by")
 
   @@map("users")
 }
@@ -176,12 +179,13 @@ model Employee {
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user               User?        @relation(fields: [userId], references: [id], onDelete: Restrict, map: "fk_employees_user_id")
-  department         Department?  @relation("employee_department", fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_employees_department_id")
-  location           Location?    @relation(fields: [locationId], references: [id], onDelete: Restrict, map: "fk_employees_location_id")
-  managedDepartments Department[] @relation("department_manager")
-  reportingManager   Employee?    @relation("employee_reporting_manager", fields: [reportingManagerId], references: [id], onDelete: Restrict, map: "fk_employees_reporting_manager_id")
-  directReports      Employee[]   @relation("employee_reporting_manager")
+  user               User?             @relation(fields: [userId], references: [id], onDelete: Restrict, map: "fk_employees_user_id")
+  department         Department?       @relation("employee_department", fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_employees_department_id")
+  location           Location?         @relation(fields: [locationId], references: [id], onDelete: Restrict, map: "fk_employees_location_id")
+  managedDepartments Department[]      @relation("department_manager")
+  reportingManager   Employee?         @relation("employee_reporting_manager", fields: [reportingManagerId], references: [id], onDelete: Restrict, map: "fk_employees_reporting_manager_id")
+  directReports      Employee[]        @relation("employee_reporting_manager")
+  assignments        AssetAssignment[]
 
   @@index([departmentId], map: "idx_employees_department_id")
   @@index([reportingManagerId], map: "idx_employees_reporting_manager_id")
@@ -303,12 +307,13 @@ model Asset {
   createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  category   AssetCategory         @relation(fields: [categoryId], references: [id], onDelete: Restrict, map: "fk_assets_category_id")
-  location   Location?             @relation(fields: [locationId], references: [id], onDelete: Restrict, map: "fk_assets_location_id")
-  department Department?           @relation(fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_assets_department_id")
-  createdBy  User                  @relation("asset_created_by", fields: [createdById], references: [id], onDelete: Restrict, map: "fk_assets_created_by_id")
-  events     AssetLifecycleEvent[]
-  documents  AssetDocument[]
+  category    AssetCategory         @relation(fields: [categoryId], references: [id], onDelete: Restrict, map: "fk_assets_category_id")
+  location    Location?             @relation(fields: [locationId], references: [id], onDelete: Restrict, map: "fk_assets_location_id")
+  department  Department?           @relation(fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_assets_department_id")
+  createdBy   User                  @relation("asset_created_by", fields: [createdById], references: [id], onDelete: Restrict, map: "fk_assets_created_by_id")
+  events      AssetLifecycleEvent[]
+  documents   AssetDocument[]
+  assignments AssetAssignment[]
 
   @@index([categoryId], map: "idx_assets_category_id")
   @@index([locationId], map: "idx_assets_location_id")
@@ -388,4 +393,54 @@ model AssetDocument {
   @@index([uploadedById], map: "idx_asset_documents_uploaded_by_id")
   @@index([removedById], map: "idx_asset_documents_removed_by_id")
   @@map("asset_documents")
+}
+
+// ALC-1: pending approval and pending acknowledgement keep the asset Reserved; active means
+// Assigned. Rejected, cancelled and returned (M5) are closed.
+enum AssignmentStatus {
+  PENDING_APPROVAL        @map("pending_approval")
+  PENDING_ACKNOWLEDGEMENT @map("pending_acknowledgement")
+  ACTIVE                  @map("active")
+  REJECTED                @map("rejected")
+  CANCELLED               @map("cancelled")
+  RETURNED                @map("returned")
+
+  @@map("assignment_status")
+}
+
+// One allocation of an asset to an employee (REQ Module 6). At most one open assignment per
+// asset, enforced by the partial unique index uq_asset_assignments_open_asset (BR-14).
+model AssetAssignment {
+  id                    String           @id(map: "pk_asset_assignments") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId               String           @map("asset_id") @db.Uuid
+  employeeId            String           @map("employee_id") @db.Uuid
+  status                AssignmentStatus
+  allocatedOn           DateTime         @map("allocated_on") @db.Date
+  conditionAtAllocation AssetCondition   @map("condition_at_allocation")
+  remarks               String?          @db.VarChar(1000)
+  allocatedById         String           @map("allocated_by_id") @db.Uuid
+  allocatedAt           DateTime         @default(now()) @map("allocated_at") @db.Timestamptz(3)
+  // The Department Manager's approval or rejection (FUN-13).
+  decidedById           String?          @map("decided_by_id") @db.Uuid
+  decidedAt             DateTime?        @map("decided_at") @db.Timestamptz(3)
+  decisionReason        String?          @map("decision_reason") @db.VarChar(500)
+  acknowledgedAt        DateTime?        @map("acknowledged_at") @db.Timestamptz(3)
+  cancelledById         String?          @map("cancelled_by_id") @db.Uuid
+  cancelledAt           DateTime?        @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason          String?          @map("cancel_reason") @db.VarChar(500)
+  updatedAt             DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  asset       Asset    @relation(fields: [assetId], references: [id], onDelete: Restrict, map: "fk_asset_assignments_asset_id")
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict, map: "fk_asset_assignments_employee_id")
+  allocatedBy User     @relation("assignment_allocated_by", fields: [allocatedById], references: [id], onDelete: Restrict, map: "fk_asset_assignments_allocated_by_id")
+  decidedBy   User?    @relation("assignment_decided_by", fields: [decidedById], references: [id], onDelete: Restrict, map: "fk_asset_assignments_decided_by_id")
+  cancelledBy User?    @relation("assignment_cancelled_by", fields: [cancelledById], references: [id], onDelete: Restrict, map: "fk_asset_assignments_cancelled_by_id")
+
+  @@index([assetId, allocatedAt], map: "idx_asset_assignments_asset_allocated_at")
+  @@index([employeeId, allocatedAt], map: "idx_asset_assignments_employee_allocated_at")
+  @@index([status], map: "idx_asset_assignments_status")
+  @@index([allocatedById], map: "idx_asset_assignments_allocated_by_id")
+  @@index([decidedById], map: "idx_asset_assignments_decided_by_id")
+  @@index([cancelledById], map: "idx_asset_assignments_cancelled_by_id")
+  @@map("asset_assignments")
 }

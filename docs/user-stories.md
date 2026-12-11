@@ -60,17 +60,17 @@ Roles: **SA** Super Admin, **AM** Asset Manager, **IT** IT Support, **DM** Depar
 
 ## Modules 3 and 5: master data
 
-| Id    | Story                                                                                                                     | Priority | Status           |
-| ----- | ------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------- |
-| US-20 | As SA, I want to create, edit and deactivate departments with an optional head, so that assets and people can be grouped. | P1       | Built, Web       |
-| US-21 | As SA, I want to manage office locations, so that assets and people have a place.                                         | P1       | Built, Web       |
-| US-22 | As SA, I want to manage asset categories, including custom fields, so that assets are classified.                         | P1       | Built, Web       |
-| US-23 | As SA, I want the 15 standard categories to exist from the start.                                                         | P1       | Built            |
-| US-24 | As SA, I want to manage employees: department, location, reporting manager, linked user.                                  | P1       | Built, Web       |
-| US-25 | As AM or IT, I want to see every employee, so that I can allocate and support assets.                                     | P1       | Built, Web       |
-| US-26 | As DM, I want to see the employees of my department only.                                                                 | P1       | Built, Web       |
-| US-27 | As any user, I want to read departments, locations and categories, so that forms can offer them.                          | P1       | Built            |
-| US-28 | As SA, I want to view an employee's current and past assets.                                                              | P2       | Planned (Week 2) |
+| Id    | Story                                                                                                                     | Priority | Status                                                                                   |
+| ----- | ------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| US-20 | As SA, I want to create, edit and deactivate departments with an optional head, so that assets and people can be grouped. | P1       | Built, Web                                                                               |
+| US-21 | As SA, I want to manage office locations, so that assets and people have a place.                                         | P1       | Built, Web                                                                               |
+| US-22 | As SA, I want to manage asset categories, including custom fields, so that assets are classified.                         | P1       | Built, Web                                                                               |
+| US-23 | As SA, I want the 15 standard categories to exist from the start.                                                         | P1       | Built                                                                                    |
+| US-24 | As SA, I want to manage employees: department, location, reporting manager, linked user.                                  | P1       | Built, Web                                                                               |
+| US-25 | As AM or IT, I want to see every employee, so that I can allocate and support assets.                                     | P1       | Built, Web                                                                               |
+| US-26 | As DM, I want to see the employees of my department only.                                                                 | P1       | Built, Web                                                                               |
+| US-27 | As any user, I want to read departments, locations and categories, so that forms can offer them.                          | P1       | Built                                                                                    |
+| US-28 | As SA, I want to view an employee's current and past assets.                                                              | P2       | Built, Web (M4): employee page lists allocations; `GET /assignments?employeeId=` (ALC-5) |
 
 **Acceptance criteria (Week 1):**
 
@@ -93,23 +93,23 @@ Tests: `apps/api/test/master-data.integration.spec.ts`, `apps/api/src/employees/
 
 ## Module 4: Asset registration (Week 2)
 
-| Id    | Story                                                                       | Priority | Acceptance criteria to refine                                                                                                        |
-| ----- | --------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| US-30 | As AM, I want to register an asset with its details, so that it is tracked. | P2       | Built, Web (M2a): tag generated and unique; serial unique when present (BR-08, BR-09)                                                |
-| US-31 | As AM, I want to upload invoices, documents and images.                     | P2       | Built, Web (M3): allow-listed types and sizes; download only after a malware scan (BR-11, FUN-15, DOC-1); not mergeable until SEC-12 |
-| US-32 | As AM, I want to search, filter and export the register.                    | P2       | Built, Web (M2b): export rows match the filter; formula injection neutralized (BR-42)                                                |
-| US-33 | As DM, I want to see my department's assets; as EMP, my own.                | P2       | DM part built (M2a); EMP part comes with M4 (AST-3). Scope enforced on the server (BR-04)                                            |
+| Id    | Story                                                                       | Priority | Acceptance criteria to refine                                                                                                                           |
+| ----- | --------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| US-30 | As AM, I want to register an asset with its details, so that it is tracked. | P2       | Built, Web (M2a): tag generated and unique; serial unique when present (BR-08, BR-09)                                                                   |
+| US-31 | As AM, I want to upload invoices, documents and images.                     | P2       | Built, Web (M3): allow-listed types and sizes; download only after a malware scan (BR-11, FUN-15, DOC-1); not mergeable until SEC-12                    |
+| US-32 | As AM, I want to search, filter and export the register.                    | P2       | Built, Web (M2b): export rows match the filter; formula injection neutralized (BR-42)                                                                   |
+| US-33 | As DM, I want to see my department's assets; as EMP, my own.                | P2       | Built (M2a, M4): DM own department plus assets its employees hold; EMP the assets they hold (AST-3, ALC-4, ALC-6). Scope enforced on the server (BR-04) |
 
 ## Modules 6–8: Allocation, returns, transfers (Weeks 2–3)
 
-| Id    | Story                                                                                          | Priority | Acceptance criteria to refine                                                      |
-| ----- | ---------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------- |
-| US-40 | As AM, I want to allocate an available asset to an employee.                                   | P3       | Only Available assets; one active assignment even under concurrency (BR-13, BR-14) |
-| US-41 | As EMP, I want to acknowledge an asset given to me.                                            | P3       | Only the assignee; status rule per FUN-12                                          |
-| US-42 | As AM, I want to process a return and record its condition.                                    | P3       | Only assigned assets; missing parts recorded (BR-18, BR-21)                        |
-| US-43 | As AM, I want to inspect and approve a returned asset before it is available again.            | P3       | Not allocatable before approval (BR-19)                                            |
-| US-44 | As AM, I want to transfer an asset between employees, departments or locations.                | P4       | Atomic; history kept; receiver acknowledges (BR-22–BR-24)                          |
-| US-45 | As DM, I want to approve allocations and transfers for my department when approval is enabled. | P4       | Own department only (FUN-13)                                                       |
+| Id    | Story                                                                                          | Priority | Acceptance criteria to refine                                                                            |
+| ----- | ---------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
+| US-40 | As AM, I want to allocate an available asset to an employee.                                   | P3       | Built, Web (M4): only Available assets; one open assignment even under concurrency (BR-13, BR-14); SOD-1 |
+| US-41 | As EMP, I want to acknowledge an asset given to me.                                            | P3       | Built, Web (M4): only the assignee, on My assets; Reserved until acknowledged (FUN-12)                   |
+| US-42 | As AM, I want to process a return and record its condition.                                    | P3       | Only assigned assets; missing parts recorded (BR-18, BR-21)                                              |
+| US-43 | As AM, I want to inspect and approve a returned asset before it is available again.            | P3       | Not allocatable before approval (BR-19)                                                                  |
+| US-44 | As AM, I want to transfer an asset between employees, departments or locations.                | P4       | Atomic; history kept; receiver acknowledges (BR-22–BR-24)                                                |
+| US-45 | As DM, I want to approve allocations and transfers for my department when approval is enabled. | P4       | Own department only (FUN-13)                                                                             |
 
 ## Modules 9–12: Warranty, maintenance, lifecycle, depreciation (Week 3)
 

@@ -89,7 +89,7 @@ export class AssetsController {
   ) {}
 
   @Get()
-  @RequireAnyPermission('assets.read', 'assets.read.department')
+  @RequireAnyPermission('assets.read', 'assets.read.department', 'assets.read.own')
   @ApiOperation({ summary: 'The asset register, with search, filters, sorting and paging.' })
   @ApiOkResponse({ type: AssetListResponseDto })
   @ApiBadRequestResponse({ type: ErrorResponseDto })
@@ -152,7 +152,7 @@ export class AssetsController {
   }
 
   @Get(':assetId')
-  @RequireAnyPermission('assets.read', 'assets.read.department')
+  @RequireAnyPermission('assets.read', 'assets.read.department', 'assets.read.own')
   @ApiOperation({ summary: 'One asset. Outside your scope it is reported as not found.' })
   @ApiOkResponse({ type: AssetResponseDto })
   @ApiNotFoundResponse({ type: ErrorResponseDto })
@@ -165,7 +165,7 @@ export class AssetsController {
   }
 
   @Get(':assetId/history')
-  @RequireAnyPermission('assets.read', 'assets.read.department')
+  @RequireAnyPermission('assets.read', 'assets.read.department', 'assets.read.own')
   @ApiOperation({ summary: 'Status changes of an asset, newest first.' })
   @ApiOkResponse({ type: [AssetHistoryEntryDto] })
   @ApiNotFoundResponse({ type: ErrorResponseDto })

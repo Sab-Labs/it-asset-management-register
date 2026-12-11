@@ -7,7 +7,9 @@ import type { PageRequest, PageResult } from '../common/pagination';
 import { PrismaService } from '../database/prisma.service';
 import type { DatabaseClient } from '../database/prisma.service';
 import type { Prisma } from '../generated/prisma/client';
+import { OPEN_ASSIGNMENT_STATUSES } from '../assignments/assignment-rules';
 import type { AssetCondition, AssetStatus } from '../generated/prisma/enums';
+import type { AssetHolder, AssetScope } from './asset-scope';
 
 const ASSET_SELECT = {
   id: true,
@@ -34,9 +36,50 @@ const ASSET_SELECT = {
   category: { select: { id: true, code: true, name: true, customFieldDefinitions: true } },
   location: { select: { id: true, name: true } },
   department: { select: { id: true, name: true } },
+  // The open assignment, if any: at most one exists (uq_asset_assignments_open_asset).
+  assignments: {
+    where: { status: { in: OPEN_ASSIGNMENT_STATUSES } },
+    select: {
+      id: true,
+      status: true,
+      employee: { select: { id: true, employeeCode: true, fullName: true, departmentId: true } },
+    },
+    take: 1,
+  },
 } satisfies Prisma.AssetSelect;
 
 export type AssetRecord = Prisma.AssetGetPayload<{ select: typeof ASSET_SELECT }>;
+
+/** Who holds the asset through its open assignment, for scope checks. */
+export function holderOf(asset: AssetRecord): AssetHolder | null {
+  const employee = asset.assignments[0]?.employee;
+  return employee === undefined
+    ? null
+    : { employeeId: employee.id, departmentId: employee.departmentId };
+}
+
+const OPEN_ASSIGNMENT = { status: { in: OPEN_ASSIGNMENT_STATUSES } };
+
+/** The scope as a query: the same rule as isAssetVisible, applied by the database. */
+function scopeWhere(scope: AssetScope): Prisma.AssetWhereInput {
+  switch (scope.kind) {
+    case 'all':
+      return {};
+    case 'department':
+      return {
+        OR: [
+          { departmentId: scope.departmentId },
+          {
+            assignments: {
+              some: { ...OPEN_ASSIGNMENT, employee: { departmentId: scope.departmentId } },
+            },
+          },
+        ],
+      };
+    case 'own':
+      return { assignments: { some: { ...OPEN_ASSIGNMENT, employeeId: scope.employeeId } } };
+  }
+}
 
 export const ASSET_SORT_FIELDS = ['assetTag', 'name', 'purchaseDate', 'createdAt'] as const;
 export type AssetSortField = (typeof ASSET_SORT_FIELDS)[number];
@@ -55,9 +98,10 @@ export interface AssetListFilter extends PageRequest {
 /** The filters and sort of a list, without paging: what an export takes. */
 export type AssetExportFilter = Omit<AssetListFilter, 'page' | 'pageSize'>;
 
-function whereFor(filter: AssetExportFilter): Prisma.AssetWhereInput {
+function whereFor(filter: AssetExportFilter, scope: AssetScope): Prisma.AssetWhereInput {
   const search = filter.search;
   return {
+    AND: [scopeWhere(scope)],
     ...(filter.status === undefined ? {} : { status: filter.status }),
     ...(filter.condition === undefined ? {} : { condition: filter.condition }),
     ...(filter.categoryId === undefined ? {} : { categoryId: filter.categoryId }),
@@ -127,8 +171,8 @@ export type AssetEventRecord = Prisma.AssetLifecycleEventGetPayload<{
 export class AssetRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(filter: AssetListFilter): Promise<PageResult<AssetRecord>> {
-    const where = whereFor(filter);
+  async list(filter: AssetListFilter, scope: AssetScope): Promise<PageResult<AssetRecord>> {
+    const where = whereFor(filter, scope);
     const [items, totalItems] = await this.prisma.$transaction([
       this.prisma.asset.findMany({
         where,
@@ -142,9 +186,9 @@ export class AssetRepository {
   }
 
   /** Rows for an export, in list order. The caller asks for one more than it accepts. */
-  exportRows(filter: AssetExportFilter, take: number): Promise<AssetRecord[]> {
+  exportRows(filter: AssetExportFilter, scope: AssetScope, take: number): Promise<AssetRecord[]> {
     return this.prisma.asset.findMany({
-      where: whereFor(filter),
+      where: whereFor(filter, scope),
       select: ASSET_SELECT,
       orderBy: orderFor(filter),
       take,

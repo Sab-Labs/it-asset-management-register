@@ -101,6 +101,13 @@ export class ManageEmployeeUseCase {
             'Choose another manager for the departments this employee heads first',
           );
         }
+        // FUN-21, BR-07: assets are returned or transferred before the holder leaves (T84).
+        if (!isActive && (await this.employees.holdsAssets(transaction, id))) {
+          throw conflict(
+            'EMPLOYEE_HOLDS_ASSETS',
+            'This employee holds or is about to receive assets. Return or cancel them first',
+          );
+        }
         const updated = await this.employees.setActive(transaction, id, isActive);
         const action = isActive ? 'employee.activate' : 'employee.deactivate';
         await this.record(transaction, auth, action, id, origin);

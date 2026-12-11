@@ -46,9 +46,48 @@ describe('asset access (plan B.1)', () => {
     expect(holders('assets.export')).toEqual(['asset_manager', 'super_admin']);
   });
 
-  it('gives the Employee role no asset permission until assignments exist (AST-3)', () => {
+  it('gives the Employee role only the assets they hold (AST-3)', () => {
     const employee = ROLE_DEFINITIONS.find((role) => role.code === 'employee');
-    expect(employee?.permissionCodes.filter((code) => code.startsWith('assets.'))).toEqual([]);
+    expect(employee?.permissionCodes.filter((code) => code.startsWith('assets.'))).toEqual([
+      'assets.read.own',
+    ]);
+  });
+
+  it('lets every role see the assets it holds, because anyone can hold one (plan B.1)', () => {
+    expect(holders('assets.read.own')).toEqual([
+      'asset_manager',
+      'department_manager',
+      'employee',
+      'it_support',
+      'super_admin',
+    ]);
+  });
+});
+
+describe('assignment access (plan B.1)', () => {
+  const holders = (permission: string): string[] =>
+    ROLE_DEFINITIONS.filter((role) => role.permissionCodes.some((code) => code === permission))
+      .map((role) => role.code)
+      .sort();
+
+  it('lets Super Admin, Asset Manager and IT Support read every assignment', () => {
+    expect(holders('assignments.read')).toEqual(['asset_manager', 'it_support', 'super_admin']);
+  });
+
+  it("gives a Department Manager their department's assignments", () => {
+    expect(holders('assignments.read.department')).toEqual(['department_manager', 'super_admin']);
+  });
+
+  it('lets only Super Admin and Asset Manager allocate and cancel', () => {
+    expect(holders('assignments.manage')).toEqual(['asset_manager', 'super_admin']);
+  });
+
+  it('lets Department Managers approve; the Super Admin holds it only as the full catalogue', () => {
+    expect(holders('assignments.approve')).toEqual(['department_manager', 'super_admin']);
+  });
+
+  it('lets every role acknowledge an allocation made to them', () => {
+    expect(holders('assignments.acknowledge')).toHaveLength(5);
   });
 });
 

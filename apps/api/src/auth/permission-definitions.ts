@@ -79,6 +79,30 @@ export const PERMISSION_DEFINITIONS = [
     code: 'assets.export',
     description: 'Export the asset register as a CSV file',
   },
+  {
+    code: 'assets.read.own',
+    description: 'View the assets you currently hold',
+  },
+  {
+    code: 'assignments.read',
+    description: 'View every asset assignment',
+  },
+  {
+    code: 'assignments.read.department',
+    description: "View the assignments of your own department's employees",
+  },
+  {
+    code: 'assignments.manage',
+    description: 'Allocate assets and cancel pending allocations',
+  },
+  {
+    code: 'assignments.approve',
+    description: "Approve or reject allocations to your department's employees",
+  },
+  {
+    code: 'assignments.acknowledge',
+    description: 'Acknowledge allocations made to you',
+  },
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_DEFINITIONS)[number]['code'];

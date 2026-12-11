@@ -99,6 +99,10 @@
       "./src/assets/": {
         "lines": 90,
         "branches": 90
+      },
+      "./src/assignments/": {
+        "lines": 90,
+        "branches": 90
       }
     },
     "globalSetup": "<rootDir>/test/support/global-setup.ts",
