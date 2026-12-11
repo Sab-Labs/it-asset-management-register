@@ -33,6 +33,25 @@ describe('apiRequest', () => {
     expect(init?.body).toBe('{"email":"a@example.test"}');
   });
 
+  it('sends a form as multipart, letting the browser set the boundary', async () => {
+    const fetchMock = mockFetch(jsonResponse(201, { id: 'd1' }));
+    const form = new FormData();
+    form.append('kind', 'invoice');
+
+    await apiRequest('POST', '/assets/a1/documents', form);
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(init?.body).toBe(form);
+    expect(init?.headers).toEqual({ accept: 'application/json' });
+  });
+
+  it('sends DELETE and accepts an empty 204', async () => {
+    const fetchMock = mockFetch(new Response(null, { status: 204 }));
+
+    await expect(apiRequest('DELETE', '/assets/a1/documents/d1')).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('DELETE');
+  });
+
   it('returns undefined for an empty response', async () => {
     mockFetch(jsonResponse(204));
     await expect(apiRequest('POST', '/auth/logout')).resolves.toBeUndefined();

@@ -181,3 +181,14 @@ export interface AssetHistoryEntry {
   readonly actorEmail: string | null;
   readonly createdAt: string;
 }
+
+export interface AssetDocument {
+  readonly id: string;
+  readonly kind: 'invoice' | 'document' | 'image';
+  readonly name: string;
+  readonly contentType: string;
+  readonly sizeBytes: number;
+  readonly scanStatus: 'quarantined' | 'clean';
+  readonly uploadedBy: string | null;
+  readonly uploadedAt: string;
+}

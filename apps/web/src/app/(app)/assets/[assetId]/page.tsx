@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Card, DataTable, DetailList, EmptyState, Stack } from '@/design-system';
+import { AssetDocuments } from '@/features/assets/asset-documents';
 import { AssetForm } from '@/features/assets/asset-form';
 import {
   CONDITION_LABELS,
@@ -16,6 +17,7 @@ import { AccessDenied } from '@/features/shared/access-denied';
 import type {
   Asset,
   AssetCategory,
+  AssetDocument,
   AssetHistoryEntry,
   OrganizationSettings,
 } from '@/lib/api-types';
@@ -42,9 +44,10 @@ export default async function AssetPage({
   // An asset outside a Department Manager's scope comes back as 404, like a missing one.
   const asset = pageData(await serverGet<Asset>(apiPath));
   if (asset === null) return <AccessDenied />;
-  const [history, settings] = await Promise.all([
+  const [history, settings, documents] = await Promise.all([
     serverGet<AssetHistoryEntry[]>(`${apiPath}/history`),
     serverGet<OrganizationSettings>('/settings'),
+    serverGet<AssetDocument[]>(`${apiPath}/documents`),
   ]);
   const currency = settings.ok ? settings.data.currency : 'USD';
   const canManage = hasAnyPermission(user.permissions, ['assets.manage']);
@@ -101,6 +104,16 @@ export default async function AssetPage({
           </Card>
         </Stack>
       ) : null}
+      <Card
+        title="Documents"
+        description="Files stay quarantined, and cannot be downloaded, until they pass a malware scan."
+      >
+        <AssetDocuments
+          assetId={asset.id}
+          documents={documents.ok ? documents.data : []}
+          canManage={canManage}
+        />
+      </Card>
       <Card title="History">
         {!history.ok || history.data.length === 0 ? (
           <EmptyState title="No history" description="Status changes appear here." />

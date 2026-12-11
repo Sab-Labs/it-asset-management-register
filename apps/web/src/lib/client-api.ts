@@ -1,6 +1,6 @@
 import { ApiError, parseErrorBody } from './api-error';
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'PUT';
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
 let refreshInFlight: Promise<boolean> | undefined;
 
@@ -19,6 +19,15 @@ export function refreshSession(): Promise<boolean> {
 }
 
 function send(method: Method, path: string, body: unknown): Promise<Response> {
+  // A form (file upload) goes as multipart; the browser sets its content type and boundary.
+  if (body instanceof FormData) {
+    return fetch(`/api/v1${path}`, {
+      method,
+      credentials: 'same-origin',
+      headers: { accept: 'application/json' },
+      body,
+    });
+  }
   return fetch(`/api/v1${path}`, {
     method,
     credentials: 'same-origin',

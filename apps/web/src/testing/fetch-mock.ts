@@ -4,6 +4,8 @@ export interface RecordedCall {
   readonly url: string;
   readonly method: string;
   readonly body: unknown;
+  /** A multipart form, when one was sent instead of JSON. */
+  readonly form?: FormData;
 }
 
 /** Replaces fetch with one that answers with the given responses in order and records calls. */
@@ -18,6 +20,7 @@ export function mockFetchSequence(
       url: String(input),
       method: init?.method ?? 'GET',
       body: text === undefined ? undefined : JSON.parse(text),
+      ...(init?.body instanceof FormData ? { form: init.body } : {}),
     });
     const next = responses[Math.min(index, responses.length - 1)] ?? { status: 500 };
     index += 1;

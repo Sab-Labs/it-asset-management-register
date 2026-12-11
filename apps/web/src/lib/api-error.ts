@@ -18,6 +18,13 @@ const MESSAGES: Readonly<Record<string, string>> = {
   INVALID_TIME_ZONE: 'Choose a time zone from the list.',
   INVALID_REMINDER_DAYS: 'Each warranty reminder day may appear only once.',
   CURRENCY_IN_USE: 'The currency cannot change once assets have purchase costs recorded in it.',
+  FILE_REQUIRED: 'Choose a file to upload.',
+  UNSUPPORTED_FILE: 'Upload a PDF, PNG or JPEG file: PDFs up to 10 MB, images up to 5 MB.',
+  TOO_MANY_DOCUMENTS: 'This asset already has 50 documents. Remove one before adding another.',
+  FILE_REJECTED: 'The file was rejected by the malware scan and was not stored.',
+  DOCUMENT_NOT_AVAILABLE:
+    'This document is waiting for its malware scan and cannot be downloaded yet.',
+  PAYLOAD_TOO_LARGE: 'The file is too large. Files may be at most 10 MB.',
   EXPORT_TOO_LARGE: 'Too many assets to export at once. Narrow the filters and try again.',
   SERIAL_TAKEN: 'Another asset already has this serial number.',
   INVALID_CATEGORY: 'Choose an active asset category.',

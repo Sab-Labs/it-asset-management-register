@@ -74,6 +74,8 @@ export function TextLink({ href, children }: TextLinkProps): ReactNode {
 export interface DownloadLinkProps {
   readonly href: string;
   readonly variant?: ButtonVariant;
+  /** A fuller accessible name, when the visible text repeats on every row. */
+  readonly label?: string;
   readonly children: ReactNode;
 }
 
@@ -81,10 +83,11 @@ export interface DownloadLinkProps {
 export function DownloadLink({
   href,
   variant = 'secondary',
+  label,
   children,
 }: DownloadLinkProps): ReactNode {
   return (
-    <a href={href} download className={cn(BASE, VARIANTS[variant])}>
+    <a href={href} download aria-label={label} className={cn(BASE, VARIANTS[variant])}>
       {children}
     </a>
   );
