@@ -9,7 +9,9 @@ import {
   Post,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -19,6 +21,7 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -26,6 +29,7 @@ import { CurrentUser, RequireAnyPermission, RequirePermissions } from '../auth/a
 import { getRequestOrigin } from '../common/app-request';
 import type { AppRequest, AuthContext } from '../common/app-request';
 import { ErrorResponseDto } from '../common/error-response.dto';
+import { EXPORT_COLUMNS, parseExportColumns } from './asset-csv';
 import { toDbCondition, toDbStatus } from './asset-rules';
 import { AssetRepository } from './asset.repository';
 import {
@@ -34,9 +38,11 @@ import {
   AssetResponseDto,
   ChangeAssetStatusDto,
   CreateAssetDto,
+  ExportAssetsQueryDto,
   ListAssetsQueryDto,
   UpdateAssetDto,
 } from './dto/asset.dto';
+import { ExportAssetsUseCase } from './use-cases/export-assets.use-case';
 import { AssetQueriesUseCase, ManageAssetUseCase } from './use-cases/manage-asset.use-case';
 import type { AssetInput } from './use-cases/manage-asset.use-case';
 
@@ -74,6 +80,7 @@ export class AssetsController {
   constructor(
     private readonly queries: AssetQueriesUseCase,
     private readonly manage: ManageAssetUseCase,
+    private readonly exporter: ExportAssetsUseCase,
   ) {}
 
   @Get()
@@ -98,6 +105,45 @@ export class AssetsController {
       sortDirection: query.sortDirection,
     });
     return new AssetListResponseDto(query, result);
+  }
+
+  // Declared before ':assetId' so 'export' is never read as an asset id.
+  @Get('export')
+  @RequirePermissions('assets.export')
+  @ApiOperation({
+    summary: 'The register as a CSV download, with the list filters. At most 5,000 rows.',
+  })
+  @ApiProduces('text/csv')
+  @ApiOkResponse({ description: 'CSV file, UTF-8 with a byte-order mark.' })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({ type: ErrorResponseDto, description: 'EXPORT_TOO_LARGE' })
+  async export(
+    @CurrentUser() auth: AuthContext,
+    @Query() query: ExportAssetsQueryDto,
+    @Req() request: AppRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<string> {
+    const csv = await this.exporter.export(
+      auth,
+      {
+        search: query.search,
+        status: query.status === undefined ? undefined : toDbStatus(query.status),
+        condition: query.condition === undefined ? undefined : toDbCondition(query.condition),
+        categoryId: query.categoryId,
+        departmentId: query.departmentId,
+        locationId: query.locationId,
+        sortBy: query.sortBy,
+        sortDirection: query.sortDirection,
+      },
+      // The DTO has already refused a bad choice; the fallback only satisfies the type.
+      parseExportColumns(query.columns) ?? EXPORT_COLUMNS,
+      getRequestOrigin(request),
+    );
+    const day = new Date().toISOString().slice(0, 10);
+    response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    response.setHeader('Content-Disposition', `attachment; filename="assets-${day}.csv"`);
+    response.setHeader('Cache-Control', 'no-store');
+    return csv;
   }
 
   @Get(':assetId')
@@ -203,6 +249,6 @@ export class AssetsController {
 
 @Module({
   controllers: [AssetsController],
-  providers: [AssetRepository, AssetQueriesUseCase, ManageAssetUseCase],
+  providers: [AssetRepository, AssetQueriesUseCase, ManageAssetUseCase, ExportAssetsUseCase],
 })
 export class AssetsModule {}

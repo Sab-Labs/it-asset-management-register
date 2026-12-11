@@ -855,6 +855,7 @@ describe('user management endpoints', () => {
       ]);
       const assetManager = roles.find((role) => role.code === 'asset_manager');
       expect(assetManager?.permissions.map((permission) => permission.code)).toEqual([
+        'assets.export',
         'assets.manage',
         'assets.read',
         'categories.read',
@@ -865,7 +866,7 @@ describe('user management endpoints', () => {
         'users.read',
       ]);
       expect(assetManager?.permissions[0]?.description).toBe(
-        'Register assets, edit them and mark them lost or found',
+        'Export the asset register as a CSV file',
       );
     });
   });

@@ -28,6 +28,7 @@ Who may do what. Sections 1–3 describe what the code enforces today; section 4
 | `assets.read`               | View every asset                                               |      ✔      |       ✔       |     ✔      |                    |          |
 | `assets.read.department`    | View the assets of your own department only                    |             |               |            |         ✔          |          |
 | `assets.manage`             | Register assets, edit them and mark them lost or found         |      ✔      |       ✔       |            |                    |          |
+| `assets.export`             | Export the asset register as a CSV file                        |      ✔      |       ✔       |            |                    |          |
 
 Every signed-in user, whatever their roles, may also:
 
@@ -58,6 +59,7 @@ Every signed-in user, whatever their roles, may also:
 | `PATCH /settings`                                                                              | `admin.settings.manage`                              |
 | `GET /assets`, `/assets/:id`, `/assets/:id/history`                                            | `assets.read` **or** `assets.read.department`        |
 | `POST /assets`, `PATCH /assets/:id`, `PATCH /assets/:id/status`                                | `assets.manage`                                      |
+| `GET /assets/export`                                                                           | `assets.export`, then the asset read scope           |
 
 ## 3. Object-level and business rules
 

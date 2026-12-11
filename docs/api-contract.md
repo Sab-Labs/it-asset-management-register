@@ -90,6 +90,9 @@ The PATCH body holds every field plus `expectedUpdatedAt`; a missing or null fie
 | POST   | `/assets`             | `assets.manage`                           | 201 asset                        | 400 `VALIDATION_FAILED`, `INVALID_CATEGORY`, `INVALID_LOCATION`, `INVALID_DEPARTMENT`, `INVALID_WARRANTY_DATES`, `INVALID_CUSTOM_VALUES`; 409 `SERIAL_TAKEN`; 401, 403 |
 | PATCH  | `/assets/:id`         | `assets.manage`                           | 200 asset                        | as POST, plus 404 and 409 `STALE_UPDATE`                                                                                                                               |
 | PATCH  | `/assets/:id/status`  | `assets.manage`                           | 200 asset                        | 400; 404; 409 `INVALID_STATUS_TRANSITION`, `STALE_UPDATE`; 401, 403                                                                                                    |
+| GET    | `/assets/export`      | `assets.export` plus the read scope       | 200 CSV download                 | 400 `VALIDATION_FAILED`; 409 `EXPORT_TOO_LARGE`; 401, 403                                                                                                              |
+
+The export takes the list filters (no paging) and an optional `columns` list. It sends UTF-8 CSV with a byte-order mark, CRLF line ends, `Content-Disposition: attachment` and `Cache-Control: no-store`. A cell that could run as a spreadsheet formula is prefixed with `'`. More than 5,000 matching rows is refused (EXP-1). Each export writes one `asset.export` audit row with the count, columns and filter names.
 
 The list filters are `search` (tag, name, serial, manufacturer, model), `status`, `condition`, `categoryId`, `departmentId`, `locationId`, with `sortBy` `assetTag`, `name`, `purchaseDate` or `createdAt`. A Department Manager always gets their own department, whatever `departmentId` says. The tag (`PREFIX-CATEGORY-000001`), status and creator are never accepted from the client. The cost is a decimal string with at most 2 decimals; dates are `YYYY-MM-DD`. PATCH needs every editable field plus `customValues` and `expectedUpdatedAt`; the category cannot change (AST-1). The status endpoint allows only Available ↔ Lost, with a reason. A settings PATCH that changes the currency once any asset has a cost is refused with 409 `CURRENCY_IN_USE`.
 
@@ -147,6 +150,7 @@ Employee lists also accept `departmentId` and `locationId` filters.
 | `CODE_TAKEN`, `NAME_TAKEN`, `EMAIL_TAKEN`                                           | 409  | Unique value already used                                                |
 | `STALE_UPDATE`                                                                      | 409  | `expectedUpdatedAt` does not match                                       |
 | `SERIAL_TAKEN`                                                                      | 409  | Another asset has this serial number (case-insensitive)                  |
+| `EXPORT_TOO_LARGE`                                                                  | 409  | More than 5,000 assets match; narrow the filters                         |
 | `INVALID_STATUS_TRANSITION`                                                         | 409  | The asset cannot move to that status from its current one                |
 | `CURRENCY_IN_USE`                                                                   | 409  | The currency cannot change while assets have costs                       |
 | `LAST_SUPER_ADMIN`                                                                  | 409  | Would leave no active Super Admin                                        |
@@ -168,7 +172,7 @@ Named now so the shape stays consistent; details are fixed when each module is d
 
 | Week | Module                  | Endpoints                                                                         |
 | ---- | ----------------------- | --------------------------------------------------------------------------------- |
-| 2    | Asset documents, export | `/assets/:id/documents` (upload, list, download), `/assets/export`                |
+| 2    | Asset documents         | `/assets/:id/documents` (upload, list, download)                                  |
 | 2    | Allocation, returns     | `/assignments` (create, acknowledge, list), `/returns` (create, inspect, approve) |
 | 3    | Transfers               | `/transfers` (create, acknowledge, approve, list)                                 |
 | 3    | Maintenance             | `/maintenance-requests` (create, assign, update status, attachments)              |

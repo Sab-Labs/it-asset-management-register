@@ -43,6 +43,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'assets.read',
       'assets.read.department',
       'assets.manage',
+      'assets.export',
     ],
   },
   {
@@ -54,6 +55,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'employees.read',
       'assets.read',
       'assets.manage',
+      'assets.export',
     ],
   },
   {

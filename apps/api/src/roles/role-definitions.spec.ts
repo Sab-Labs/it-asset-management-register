@@ -42,6 +42,10 @@ describe('asset access (plan B.1)', () => {
     expect(holders('assets.manage')).toEqual(['asset_manager', 'super_admin']);
   });
 
+  it('lets only Super Admin and Asset Manager export the register (T72)', () => {
+    expect(holders('assets.export')).toEqual(['asset_manager', 'super_admin']);
+  });
+
   it('gives the Employee role no asset permission until assignments exist (AST-3)', () => {
     const employee = ROLE_DEFINITIONS.find((role) => role.code === 'employee');
     expect(employee?.permissionCodes.filter((code) => code.startsWith('assets.'))).toEqual([]);

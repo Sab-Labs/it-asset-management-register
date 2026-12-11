@@ -52,6 +52,32 @@ export interface AssetListFilter extends PageRequest {
   readonly sortDirection: SortDirection;
 }
 
+/** The filters and sort of a list, without paging: what an export takes. */
+export type AssetExportFilter = Omit<AssetListFilter, 'page' | 'pageSize'>;
+
+function whereFor(filter: AssetExportFilter): Prisma.AssetWhereInput {
+  const search = filter.search;
+  return {
+    ...(filter.status === undefined ? {} : { status: filter.status }),
+    ...(filter.condition === undefined ? {} : { condition: filter.condition }),
+    ...(filter.categoryId === undefined ? {} : { categoryId: filter.categoryId }),
+    ...(filter.departmentId === undefined ? {} : { departmentId: filter.departmentId }),
+    ...(filter.locationId === undefined ? {} : { locationId: filter.locationId }),
+    ...(search === undefined
+      ? {}
+      : {
+          OR: (['assetTag', 'name', 'serialNumber', 'manufacturer', 'model'] as const).map(
+            (field) => ({ [field]: { contains: search, mode: 'insensitive' } }),
+          ),
+        }),
+  };
+}
+
+/** The sort column comes from an allow-list; the id keeps pages and exports stable. */
+function orderFor(filter: AssetExportFilter): Prisma.AssetOrderByWithRelationInput[] {
+  return [{ [filter.sortBy]: filter.sortDirection }, { id: 'asc' }];
+}
+
 /** The fields an Asset Manager edits. Tag, category, status and creator are not among them. */
 export interface AssetEditableData {
   readonly name: string;
@@ -102,32 +128,27 @@ export class AssetRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(filter: AssetListFilter): Promise<PageResult<AssetRecord>> {
-    const search = filter.search;
-    const where: Prisma.AssetWhereInput = {
-      ...(filter.status === undefined ? {} : { status: filter.status }),
-      ...(filter.condition === undefined ? {} : { condition: filter.condition }),
-      ...(filter.categoryId === undefined ? {} : { categoryId: filter.categoryId }),
-      ...(filter.departmentId === undefined ? {} : { departmentId: filter.departmentId }),
-      ...(filter.locationId === undefined ? {} : { locationId: filter.locationId }),
-      ...(search === undefined
-        ? {}
-        : {
-            OR: (['assetTag', 'name', 'serialNumber', 'manufacturer', 'model'] as const).map(
-              (field) => ({ [field]: { contains: search, mode: 'insensitive' } }),
-            ),
-          }),
-    };
+    const where = whereFor(filter);
     const [items, totalItems] = await this.prisma.$transaction([
       this.prisma.asset.findMany({
         where,
         select: ASSET_SELECT,
-        // Sort column comes from an allow-list; the id keeps pages stable.
-        orderBy: [{ [filter.sortBy]: filter.sortDirection }, { id: 'asc' }],
+        orderBy: orderFor(filter),
         ...toSkipTake(filter),
       }),
       this.prisma.asset.count({ where }),
     ]);
     return { items, totalItems };
+  }
+
+  /** Rows for an export, in list order. The caller asks for one more than it accepts. */
+  exportRows(filter: AssetExportFilter, take: number): Promise<AssetRecord[]> {
+    return this.prisma.asset.findMany({
+      where: whereFor(filter),
+      select: ASSET_SELECT,
+      orderBy: orderFor(filter),
+      take,
+    });
   }
 
   findById(id: string, database: DatabaseClient = this.prisma): Promise<AssetRecord | null> {

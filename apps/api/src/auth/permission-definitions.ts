@@ -75,6 +75,10 @@ export const PERMISSION_DEFINITIONS = [
     code: 'assets.manage',
     description: 'Register assets, edit them and mark them lost or found',
   },
+  {
+    code: 'assets.export',
+    description: 'Export the asset register as a CSV file',
+  },
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_DEFINITIONS)[number]['code'];

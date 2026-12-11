@@ -1,7 +1,8 @@
 import { applyDecorators } from '@nestjs/common';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import {
   IsDefined,
+  ValidateBy,
   IsIn,
   IsISO8601,
   IsNotEmpty,
@@ -31,6 +32,7 @@ import {
   fromDbStatus,
 } from '../asset-rules';
 import type { AssetConditionCode, AssetStatusCode } from '../asset-rules';
+import { EXPORT_COLUMNS, parseExportColumns } from '../asset-csv';
 import { ASSET_SORT_FIELDS } from '../asset.repository';
 import type { AssetEventRecord, AssetRecord, AssetSortField } from '../asset.repository';
 import { readCustomValues } from '../custom-values';
@@ -239,6 +241,26 @@ export class ListAssetsQueryDto extends PageQueryDto {
   @IsOptional()
   @IsIn(SORT_DIRECTIONS)
   sortDirection: SortDirection = 'asc';
+}
+
+/** The list filters and sort, without paging, plus an optional column choice. */
+export class ExportAssetsQueryDto extends OmitType(ListAssetsQueryDto, [
+  'page',
+  'pageSize',
+] as const) {
+  @ApiPropertyOptional({
+    description: `Comma-separated columns, in the order wanted. Default: all. One of: ${EXPORT_COLUMNS.join(', ')}.`,
+    example: 'assetTag,name,purchaseCost',
+  })
+  @IsOptional()
+  @ValidateBy({
+    name: 'isExportColumns',
+    validator: {
+      validate: (value: unknown) => typeof value === 'string' && parseExportColumns(value) !== null,
+      defaultMessage: () => 'columns must be different known column names, separated by commas',
+    },
+  })
+  columns?: string;
 }
 
 function dateOnly(value: Date | null): string | null {
