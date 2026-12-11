@@ -859,6 +859,7 @@ describe('user management endpoints', () => {
         'departments.read',
         'employees.read',
         'locations.read',
+        'settings.read',
         'users.read',
       ]);
       expect(assetManager?.permissions[0]?.description).toBe(

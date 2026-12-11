@@ -71,6 +71,15 @@ Request and response fields, with their limits, are in `input-output.md`; which 
 | GET    | `/profile`                      | session                                 | 200 own user               | —                                                                                                                                   |
 | PATCH  | `/profile`                      | session                                 | 200 own user               | 409 `NO_EMPLOYEE_RECORD`; 400                                                                                                       |
 
+### Organization settings
+
+| Method | Path        | Permission                            | Success                                                                                                      | Errors                                                                                                                  |
+| ------ | ----------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/settings` | `settings.read` (every role)          | 200 `{name, currency, timeZone, assetTagPrefix, allocationApprovalEnabled, warrantyReminderDays, updatedAt}` | 401, 403                                                                                                                |
+| PATCH  | `/settings` | `admin.settings.manage` (Super Admin) | 200, same body                                                                                               | 400 `VALIDATION_FAILED`, `INVALID_CURRENCY`, `INVALID_TIME_ZONE`, `INVALID_REMINDER_DAYS`; 409 `STALE_UPDATE`; 401, 403 |
+
+The PATCH body holds every field plus `expectedUpdatedAt`; a missing or null field is `VALIDATION_FAILED`, and unknown fields are refused. Currency is an ISO 4217 code; the time zone is a canonical IANA name or `UTC`; the tag prefix is 1–10 capital letters or digits; reminder days are 1–6 different whole numbers from 0 to 365, stored furthest first. One `settings.update` audit row names the changed fields, never their values.
+
 ### Master data
 
 Each of the four resources has the same five endpoints.

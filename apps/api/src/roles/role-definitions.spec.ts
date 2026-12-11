@@ -9,6 +9,7 @@ const ADMIN_ONLY_PERMISSIONS = [
   'admin.locations.manage',
   'admin.categories.manage',
   'admin.employees.manage',
+  'admin.settings.manage',
 ];
 
 describe('scoped employee access', () => {
@@ -59,6 +60,20 @@ describe('ROLE_DEFINITIONS', () => {
     const readers = ROLE_DEFINITIONS.filter((role) => role.permissionCodes.includes('users.read'));
 
     expect(readers.map((role) => role.code).sort()).toEqual(['asset_manager', 'super_admin']);
+  });
+
+  it('lets every role read the organization settings', () => {
+    for (const role of ROLE_DEFINITIONS) {
+      expect(role.permissionCodes).toContain('settings.read');
+    }
+  });
+
+  it('lets only the Super Admin change the organization settings', () => {
+    const managers = ROLE_DEFINITIONS.filter((role) =>
+      role.permissionCodes.includes('admin.settings.manage'),
+    );
+
+    expect(managers.map((role) => role.code)).toEqual([SUPER_ADMIN_ROLE_CODE]);
   });
 
   it('never lists the same permission twice for a role', () => {

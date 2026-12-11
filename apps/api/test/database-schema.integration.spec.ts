@@ -1,4 +1,4 @@
-import type { PrismaClient } from '../src/generated/prisma/client';
+import type { Prisma, PrismaClient } from '../src/generated/prisma/client';
 import { clearTestData, createTestPrismaClient } from './support/test-database';
 
 // Synthetic placeholder; the schema only requires a non-empty string here.
@@ -258,6 +258,120 @@ describe('database schema constraints', () => {
       await expect(prisma.user.delete({ where: { id: user.id } })).rejects.toMatchObject({
         code: 'P2003',
       });
+    });
+  });
+
+  describe('organization settings', () => {
+    const DEFAULTS = {
+      id: 1,
+      name: 'My Organization',
+      currency: 'USD',
+      timeZone: 'UTC',
+      assetTagPrefix: 'AST',
+      allocationApprovalEnabled: false,
+      warrantyReminderDays: [90, 60, 30, 0],
+    };
+
+    async function setColumn(data: Prisma.OrganizationSettingsUpdateInput): Promise<void> {
+      await prisma.organizationSettings.update({ where: { id: 1 }, data });
+    }
+
+    it('starts with exactly one row holding the agreed defaults', async () => {
+      const rows = await prisma.organizationSettings.findMany();
+
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject(DEFAULTS);
+    });
+
+    it('rejects a second row with another id', async () => {
+      await expect(
+        prisma.$executeRaw`INSERT INTO organization_settings (id) VALUES (2)`,
+      ).rejects.toThrow(/ck_organization_settings_singleton/);
+    });
+
+    it('rejects a second row with the same id', async () => {
+      await expect(
+        prisma.$executeRaw`INSERT INTO organization_settings DEFAULT VALUES`,
+      ).rejects.toThrow(/pk_organization_settings/);
+    });
+
+    it('rejects a blank name', async () => {
+      await expect(setColumn({ name: '   ' })).rejects.toThrow(
+        /ck_organization_settings_name_not_blank/,
+      );
+    });
+
+    it('rejects a name longer than 200 characters', async () => {
+      await expect(setColumn({ name: 'N'.repeat(201) })).rejects.toThrow();
+    });
+
+    it.each(['usd', 'US', 'USDX', 'U1D'])('rejects the currency %p', async (currency) => {
+      await expect(setColumn({ currency })).rejects.toThrow(
+        /ck_organization_settings_currency_format|too long|value too long/i,
+      );
+    });
+
+    it.each(['ab', 'A-B', '', 'ABCDEFGHIJK'])('rejects the tag prefix %p', async (prefix) => {
+      await expect(setColumn({ assetTagPrefix: prefix })).rejects.toThrow(
+        /ck_organization_settings_asset_tag_prefix_format|too long/i,
+      );
+    });
+
+    it('rejects a blank time zone', async () => {
+      await expect(setColumn({ timeZone: '' })).rejects.toThrow(
+        /ck_organization_settings_time_zone_not_blank/,
+      );
+    });
+
+    it.each([
+      ['no days', []],
+      ['seven days', [1, 2, 3, 4, 5, 6, 7]],
+      ['a negative day', [-1]],
+      ['a day over a year', [366]],
+    ])('rejects reminder days with %s', async (_label, days) => {
+      await expect(setColumn({ warrantyReminderDays: days })).rejects.toThrow(
+        /ck_organization_settings_warranty_reminder_days/,
+      );
+    });
+
+    it('rejects a null reminder day', async () => {
+      await expect(
+        prisma.$executeRaw`UPDATE organization_settings SET warranty_reminder_days = '{30,NULL}'`,
+      ).rejects.toThrow(/ck_organization_settings_warranty_reminder_days/);
+    });
+
+    it.each([[[0]], [[365]], [[365, 180, 90, 60, 30, 0]]])(
+      'accepts the boundary reminder days %p',
+      async (days) => {
+        await setColumn({ warrantyReminderDays: days });
+
+        const row = await prisma.organizationSettings.findUniqueOrThrow({ where: { id: 1 } });
+        expect(row.warrantyReminderDays).toEqual(days);
+      },
+    );
+
+    it('rolls back a settings change when a later step in the transaction fails', async () => {
+      await expect(
+        prisma.$transaction(async (transaction) => {
+          await transaction.organizationSettings.update({
+            where: { id: 1 },
+            data: { assetTagPrefix: 'ROLL' },
+          });
+          // An audit row for an actor that does not exist violates its foreign key.
+          await transaction.auditLog.create({
+            data: {
+              actorId: '00000000-0000-4000-8000-000000000000',
+              action: 'settings.update',
+              entityType: 'organization_settings',
+              outcome: 'SUCCESS',
+            },
+          });
+        }),
+      ).rejects.toMatchObject({ code: 'P2003' });
+
+      const row = await prisma.organizationSettings.findUniqueOrThrow({ where: { id: 1 } });
+      expect(row.assetTagPrefix).toBe('AST');
+      expect(await prisma.auditLog.count({ where: { action: 'settings.update' } })).toBe(0);
     });
   });
 });

@@ -8,11 +8,15 @@ export interface RoleDefinition {
   readonly permissionCodes: readonly PermissionCode[];
 }
 
-/** Reference lists every signed-in user needs, for example to fill a form's dropdowns. */
+/**
+ * Reference data every signed-in user needs, for example to fill a form's dropdowns or show
+ * money in the organization's currency.
+ */
 const MASTER_DATA_READ: readonly PermissionCode[] = [
   'departments.read',
   'locations.read',
   'categories.read',
+  'settings.read',
 ];
 
 /**
@@ -35,6 +39,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'admin.locations.manage',
       'admin.categories.manage',
       'admin.employees.manage',
+      'admin.settings.manage',
     ],
   },
   {

@@ -223,3 +223,20 @@ model AuditLog {
   @@index([createdAt], map: "idx_audit_logs_created_at")
   @@map("audit_logs")
 }
+
+// Module 2 settings (FUN-16, FUN-13, SET-1, SET-2). Exactly one row: the singleton CHECK on id
+// and the format checks live in the migration SQL.
+model OrganizationSettings {
+  id                        Int      @id(map: "pk_organization_settings") @default(1) @db.SmallInt
+  name                      String   @default("My Organization") @db.VarChar(200)
+  currency                  String   @default("USD") @db.Char(3)
+  timeZone                  String   @default("UTC") @map("time_zone") @db.VarChar(64)
+  assetTagPrefix            String   @default("AST") @map("asset_tag_prefix") @db.VarChar(10)
+  allocationApprovalEnabled Boolean  @default(false) @map("allocation_approval_enabled")
+  // Days before warranty expiry at which reminders go out; 0 means on the expiry day.
+  warrantyReminderDays      Int[]    @default([90, 60, 30, 0]) @map("warranty_reminder_days") @db.SmallInt
+  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                 DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("organization_settings")
+}

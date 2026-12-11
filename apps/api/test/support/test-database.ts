@@ -14,7 +14,10 @@ export async function clearTestData(prisma: PrismaClient): Promise<void> {
   await prisma.$executeRaw`
     TRUNCATE TABLE
       audit_logs, refresh_tokens, user_roles, role_permissions,
-      departments, employees, locations, asset_categories, users, roles, permissions
+      departments, employees, locations, asset_categories, users, roles, permissions,
+      organization_settings
     RESTART IDENTITY CASCADE
   `;
+  // The migration creates the one settings row; tests start from the same state.
+  await prisma.$executeRaw`INSERT INTO organization_settings DEFAULT VALUES`;
 }

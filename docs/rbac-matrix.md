@@ -23,6 +23,8 @@ Who may do what. Sections 1–3 describe what the code enforces today; section 4
 | `employees.read`            | View every employee                                            |      ✔      |       ✔       |     ✔      |                    |          |
 | `employees.read.department` | View employees in your own department only                     |      ✔      |               |            |         ✔          |          |
 | `admin.employees.manage`    | Create, update, activate and deactivate employees              |      ✔      |               |            |                    |          |
+| `settings.read`             | View the organization settings                                 |      ✔      |       ✔       |     ✔      |         ✔          |    ✔     |
+| `admin.settings.manage`     | Change the organization settings                               |      ✔      |               |            |                    |          |
 
 Every signed-in user, whatever their roles, may also:
 
@@ -49,6 +51,8 @@ Every signed-in user, whatever their roles, may also:
 | `POST`, `PATCH /asset-categories…`                                                             | `admin.categories.manage`                            |
 | `GET /employees`, `/employees/:id`                                                             | `employees.read` **or** `employees.read.department`  |
 | `POST`, `PATCH /employees…`                                                                    | `admin.employees.manage`                             |
+| `GET /settings`                                                                                | `settings.read`                                      |
+| `PATCH /settings`                                                                              | `admin.settings.manage`                              |
 
 ## 3. Object-level and business rules
 

@@ -74,6 +74,10 @@ export async function seedDatabase(
       skipDuplicates: true,
     });
 
+    // The migration creates the one settings row; this restores it if it was ever removed, and
+    // never overwrites values an administrator has set.
+    await transaction.organizationSettings.createMany({ data: [{ id: 1 }], skipDuplicates: true });
+
     // Re-checked inside the transaction in case another seed ran in between.
     if (adminPasswordHash === undefined || (await hasSuperAdmin(transaction))) {
       return { isAdminCreated: false };

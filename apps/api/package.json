@@ -91,6 +91,10 @@
       "./src/employees/": {
         "lines": 90,
         "branches": 90
+      },
+      "./src/settings/": {
+        "lines": 90,
+        "branches": 90
       }
     },
     "globalSetup": "<rootDir>/test/support/global-setup.ts",

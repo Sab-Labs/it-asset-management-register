@@ -55,6 +55,14 @@ export const PERMISSION_DEFINITIONS = [
     code: 'admin.employees.manage',
     description: 'Create, update, activate and deactivate employee records',
   },
+  {
+    code: 'settings.read',
+    description: 'View the organization settings',
+  },
+  {
+    code: 'admin.settings.manage',
+    description: 'Change the organization settings',
+  },
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_DEFINITIONS)[number]['code'];

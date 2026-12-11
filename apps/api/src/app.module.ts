@@ -19,6 +19,7 @@ import { EmployeesModule } from './employees/employees.controller';
 import { LocationsModule } from './locations/locations.controller';
 import { HealthModule } from './health/health.module';
 import { RolesModule } from './roles/roles.controller';
+import { SettingsModule } from './settings/settings.controller';
 import { UsersModule } from './users/users.module';
 
 const ONE_MINUTE_MS = 60_000;
@@ -54,6 +55,7 @@ function isStrictlyRateLimited(context: ExecutionContext): boolean {
     LocationsModule,
     AssetCategoriesModule,
     EmployeesModule,
+    SettingsModule,
   ],
   providers: [
     // Order matters: rate limit first, then who the caller is, then what they may do.

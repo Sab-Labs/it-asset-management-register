@@ -151,7 +151,12 @@ describe('seedDatabase', () => {
     await seedDatabase(prisma, ADMIN);
 
     const grants = await readGrants();
-    expect(grants['employee']).toEqual(['categories.read', 'departments.read', 'locations.read']);
+    expect(grants['employee']).toEqual([
+      'categories.read',
+      'departments.read',
+      'locations.read',
+      'settings.read',
+    ]);
   });
 
   it('creates the 15 default asset categories as system categories', async () => {
@@ -166,6 +171,42 @@ describe('seedDatabase', () => {
     expect(categories.every((category) => Array.isArray(category.customFieldDefinitions))).toBe(
       true,
     );
+  });
+
+  it('restores a missing organization settings row with the defaults', async () => {
+    await prisma.organizationSettings.deleteMany();
+
+    await seedDatabase(prisma, ADMIN);
+
+    const rows = await prisma.organizationSettings.findMany();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      id: 1,
+      name: 'My Organization',
+      currency: 'USD',
+      timeZone: 'UTC',
+      assetTagPrefix: 'AST',
+      allocationApprovalEnabled: false,
+      warrantyReminderDays: [90, 60, 30, 0],
+    });
+  });
+
+  it('keeps an administrator’s organization settings on a re-run', async () => {
+    await seedDatabase(prisma, ADMIN);
+    await prisma.organizationSettings.update({
+      where: { id: 1 },
+      data: { currency: 'INR', assetTagPrefix: 'IT', allocationApprovalEnabled: true },
+    });
+
+    await seedDatabase(prisma, ADMIN);
+
+    const rows = await prisma.organizationSettings.findMany();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      currency: 'INR',
+      assetTagPrefix: 'IT',
+      allocationApprovalEnabled: true,
+    });
   });
 
   it('keeps an administrator’s changes to a default category on a re-run', async () => {
