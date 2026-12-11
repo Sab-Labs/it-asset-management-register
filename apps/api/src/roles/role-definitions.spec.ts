@@ -89,6 +89,14 @@ describe('assignment access (plan B.1)', () => {
   it('lets every role acknowledge an allocation made to them', () => {
     expect(holders('assignments.acknowledge')).toHaveLength(5);
   });
+
+  it('lets only Super Admin and Asset Manager process and inspect returns (RET-5)', () => {
+    expect(holders('returns.manage')).toEqual(['asset_manager', 'super_admin']);
+  });
+
+  it('lets every role acknowledge a return of their own (RET-5)', () => {
+    expect(holders('returns.acknowledge')).toHaveLength(5);
+  });
 });
 
 describe('ROLE_DEFINITIONS', () => {

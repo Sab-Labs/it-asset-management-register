@@ -117,6 +117,19 @@ Document uploads are `multipart/form-data` with one `file` part and a `kind` of 
 
 An allocation takes `assetId`, `employeeId`, `allocatedOn` (YYYY-MM-DD, not in the future in the organization's time zone and not before the purchase date), `condition` and optional `remarks`. It starts `pending_approval` when approval is on, otherwise `pending_acknowledgement`; the asset is Reserved until the employee acknowledges, then Assigned (FUN-12, FUN-13). Rejection and cancellation need a `reason` and make the asset Available. Status, allocator and decision fields are never accepted. List filters: `status`, `employeeId`, `assetId`, with paging. Assets now carry `currentAssignment` (id, status, employee) or null. Deactivating an employee with an open assignment is refused with 409 `EMPLOYEE_HOLDS_ASSETS`.
 
+### Returns
+
+| Method | Path                       | Permission                                          | Success                      | Errors                                                                                                                    |
+| ------ | -------------------------- | --------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/returns`                 | `assignments.read` or `assignments.read.department` | 200 page, newest first       | 400, 401, 403                                                                                                             |
+| GET    | `/returns/:id`             | those, or `assets.read.own` for one's own           | 200 return                   | 404 (missing or outside scope), 401, 403                                                                                  |
+| GET    | `/me/returns`              | `assets.read.own`                                   | 200 page of the caller's own | 401, 403 (no employee record)                                                                                             |
+| POST   | `/returns`                 | `returns.manage`                                    | 201 return                   | 400 `VALIDATION_FAILED`, `INVALID_ASSIGNMENT`, `INVALID_RETURN_DATE`; 403 `SELF_RETURN`; 409 `ASSIGNMENT_NOT_ACTIVE`; 401 |
+| POST   | `/returns/:id/inspect`     | `returns.manage`                                    | 200 return                   | 400 `NOTES_REQUIRED`; 403 `SELF_RETURN`; 404; 409 `INVALID_RETURN_STATE`; 401                                             |
+| POST   | `/returns/:id/acknowledge` | `returns.acknowledge`                               | 200 return                   | 403 (no employee record); 404 (not the returning employee); 409 `ALREADY_ACKNOWLEDGED`; 401                               |
+
+A return takes `assignmentId`, `returnedOn` (YYYY-MM-DD, not in the future in the organization's time zone and not before the allocation date), `condition` and optional `missingItems`, `damageNotes` and `remarks`. The assignment becomes `returned` and the asset Pending inspection (BR-19). Inspection takes `outcome` (`available`, `maintenance`, `lost`), `condition` and `notes` (required for `lost`); the asset takes that status and condition (BR-20). The employee's acknowledgement is optional and never blocks inspection (RET-3). List filters: `status`, `employeeId`, `assetId`, with paging.
+
 ### Master data
 
 Each of the four resources has the same five endpoints.
@@ -149,56 +162,61 @@ Employee lists also accept `departmentId` and `locationId` filters.
 
 ## 3. Error-code catalogue
 
-| Code                                                                                | HTTP | Meaning                                                                  |
-| ----------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------ |
-| `VALIDATION_FAILED`                                                                 | 400  | Input failed DTO validation, or had unknown fields; see `details`        |
-| `BAD_REQUEST`                                                                       | 400  | Malformed request (for example invalid JSON)                             |
-| `INVALID_CURRENT_PASSWORD`                                                          | 400  | Current password wrong on change-password                                |
-| `WEAK_PASSWORD`                                                                     | 400  | New password fails the policy                                            |
-| `PASSWORD_UNCHANGED`                                                                | 400  | New password equals the current one                                      |
-| `UNKNOWN_ROLE`                                                                      | 400  | A role code does not exist                                               |
-| `INVALID_MANAGER`, `INVALID_DEPARTMENT`, `INVALID_LOCATION`, `INVALID_USER`         | 400  | A linked record does not exist or is inactive                            |
-| `REPORTING_CYCLE`                                                                   | 400  | The reporting manager would create a loop                                |
-| `DUPLICATE_FIELD_KEY`                                                               | 400  | Two custom fields share a key                                            |
-| `INVALID_CREDENTIALS`                                                               | 401  | Sign-in refused                                                          |
-| `UNAUTHENTICATED`                                                                   | 401  | No valid session                                                         |
-| `SESSION_EXPIRED`                                                                   | 401  | Refresh refused                                                          |
-| `FORBIDDEN`                                                                         | 403  | Missing permission                                                       |
-| `PASSWORD_CHANGE_REQUIRED`                                                          | 403  | The user must change their password first                                |
-| `ORIGIN_NOT_ALLOWED`                                                                | 403  | Cross-origin write                                                       |
-| `NOT_FOUND`                                                                         | 404  | Missing or out of scope                                                  |
-| `METHOD_NOT_ALLOWED`                                                                | 405  |                                                                          |
-| `CODE_TAKEN`, `NAME_TAKEN`, `EMAIL_TAKEN`                                           | 409  | Unique value already used                                                |
-| `STALE_UPDATE`                                                                      | 409  | `expectedUpdatedAt` does not match                                       |
-| `SERIAL_TAKEN`                                                                      | 409  | Another asset has this serial number (case-insensitive)                  |
-| `EXPORT_TOO_LARGE`                                                                  | 409  | More than 5,000 assets match; narrow the filters                         |
-| `ASSET_NOT_AVAILABLE`                                                               | 409  | Only an Available asset can be allocated                                 |
-| `EMPLOYEE_INACTIVE`                                                                 | 409  | Only an active employee can receive an asset                             |
-| `CATEGORY_INACTIVE`                                                                 | 409  | The asset's category is inactive                                         |
-| `NO_APPROVER`                                                                       | 409  | Approval is on and the employee has no department                        |
-| `INVALID_ASSIGNMENT_STATE`                                                          | 409  | The assignment is not in a state that allows this step                   |
-| `EMPLOYEE_HOLDS_ASSETS`                                                             | 409  | The employee holds or is about to receive assets                         |
-| `INVALID_ASSET`, `INVALID_EMPLOYEE`                                                 | 400  | The asset or employee does not exist                                     |
-| `INVALID_ALLOCATION_DATE`                                                           | 400  | In the future, or before the purchase date                               |
-| `SELF_ALLOCATION`, `SELF_APPROVAL`                                                  | 403  | Separation of duties (SOD-1, SOD-2)                                      |
-| `TOO_MANY_DOCUMENTS`                                                                | 409  | The asset already has 50 documents                                       |
-| `DOCUMENT_NOT_AVAILABLE`                                                            | 409  | The document has not been cleared by the malware scan                    |
-| `FILE_REQUIRED`                                                                     | 400  | No file part was sent                                                    |
-| `UNSUPPORTED_FILE`                                                                  | 400  | Not a PDF, PNG or JPEG within the size limit, or empty                   |
-| `FILE_REJECTED`                                                                     | 422  | The malware scan rejected the file                                       |
-| `PAYLOAD_TOO_LARGE`                                                                 | 413  | The request body is over the size limit                                  |
-| `INVALID_STATUS_TRANSITION`                                                         | 409  | The asset cannot move to that status from its current one                |
-| `CURRENCY_IN_USE`                                                                   | 409  | The currency cannot change while assets have costs                       |
-| `LAST_SUPER_ADMIN`                                                                  | 409  | Would leave no active Super Admin                                        |
-| `CANNOT_CHANGE_OWN_STATUS`, `CANNOT_CHANGE_OWN_ROLES`                               | 409  | Self-action refused                                                      |
-| `USE_CHANGE_PASSWORD`                                                               | 409  | An administrator tried to reset their own password; use change-password  |
-| `USER_ALREADY_LINKED`                                                               | 409  | The user account belongs to another employee                             |
-| `NO_EMPLOYEE_RECORD`                                                                | 409  | Profile edit for a user without an employee record                       |
-| `DEPARTMENT_HAS_EMPLOYEES`, `LOCATION_HAS_EMPLOYEES`, `EMPLOYEE_MANAGES_DEPARTMENT` | 409  | Deactivation blocked by active links                                     |
-| `PAYLOAD_TOO_LARGE`                                                                 | 413  | Body over 100 kB                                                         |
-| `UNSUPPORTED_MEDIA_TYPE`                                                            | 415  |                                                                          |
-| `RATE_LIMITED`                                                                      | 429  |                                                                          |
-| `INTERNAL_ERROR`                                                                    | 500  | Unexpected failure; only the `traceId` helps support find it in the logs |
+| Code                                                                                | HTTP | Meaning                                                                                 |
+| ----------------------------------------------------------------------------------- | ---- | --------------------------------------------------------------------------------------- |
+| `VALIDATION_FAILED`                                                                 | 400  | Input failed DTO validation, or had unknown fields; see `details`                       |
+| `BAD_REQUEST`                                                                       | 400  | Malformed request (for example invalid JSON)                                            |
+| `INVALID_CURRENT_PASSWORD`                                                          | 400  | Current password wrong on change-password                                               |
+| `WEAK_PASSWORD`                                                                     | 400  | New password fails the policy                                                           |
+| `PASSWORD_UNCHANGED`                                                                | 400  | New password equals the current one                                                     |
+| `UNKNOWN_ROLE`                                                                      | 400  | A role code does not exist                                                              |
+| `INVALID_MANAGER`, `INVALID_DEPARTMENT`, `INVALID_LOCATION`, `INVALID_USER`         | 400  | A linked record does not exist or is inactive                                           |
+| `REPORTING_CYCLE`                                                                   | 400  | The reporting manager would create a loop                                               |
+| `DUPLICATE_FIELD_KEY`                                                               | 400  | Two custom fields share a key                                                           |
+| `INVALID_CREDENTIALS`                                                               | 401  | Sign-in refused                                                                         |
+| `UNAUTHENTICATED`                                                                   | 401  | No valid session                                                                        |
+| `SESSION_EXPIRED`                                                                   | 401  | Refresh refused                                                                         |
+| `FORBIDDEN`                                                                         | 403  | Missing permission                                                                      |
+| `PASSWORD_CHANGE_REQUIRED`                                                          | 403  | The user must change their password first                                               |
+| `ORIGIN_NOT_ALLOWED`                                                                | 403  | Cross-origin write                                                                      |
+| `NOT_FOUND`                                                                         | 404  | Missing or out of scope                                                                 |
+| `METHOD_NOT_ALLOWED`                                                                | 405  |                                                                                         |
+| `CODE_TAKEN`, `NAME_TAKEN`, `EMAIL_TAKEN`                                           | 409  | Unique value already used                                                               |
+| `STALE_UPDATE`                                                                      | 409  | `expectedUpdatedAt` does not match                                                      |
+| `SERIAL_TAKEN`                                                                      | 409  | Another asset has this serial number (case-insensitive)                                 |
+| `EXPORT_TOO_LARGE`                                                                  | 409  | More than 5,000 assets match; narrow the filters                                        |
+| `ASSET_NOT_AVAILABLE`                                                               | 409  | Only an Available asset can be allocated                                                |
+| `EMPLOYEE_INACTIVE`                                                                 | 409  | Only an active employee can receive an asset                                            |
+| `CATEGORY_INACTIVE`                                                                 | 409  | The asset's category is inactive                                                        |
+| `NO_APPROVER`                                                                       | 409  | Approval is on and the employee has no department                                       |
+| `INVALID_ASSIGNMENT_STATE`                                                          | 409  | The assignment is not in a state that allows this step                                  |
+| `EMPLOYEE_HOLDS_ASSETS`                                                             | 409  | The employee holds or is about to receive assets                                        |
+| `INVALID_ASSET`, `INVALID_EMPLOYEE`                                                 | 400  | The asset or employee does not exist                                                    |
+| `INVALID_ALLOCATION_DATE`                                                           | 400  | In the future, or before the purchase date                                              |
+| `SELF_ALLOCATION`, `SELF_APPROVAL`                                                  | 403  | Separation of duties (SOD-1, SOD-2)                                                     |
+| `ASSIGNMENT_NOT_ACTIVE`                                                             | 409  | Only an active assignment can be returned                                               |
+| `INVALID_RETURN_STATE`                                                              | 409  | The return has already been inspected                                                   |
+| `ALREADY_ACKNOWLEDGED`                                                              | 409  | The return was already acknowledged                                                     |
+| `INVALID_ASSIGNMENT`, `INVALID_RETURN_DATE`, `NOTES_REQUIRED`                       | 400  | Unknown assignment; date in the future or before allocation; a lost asset without notes |
+| `SELF_RETURN`                                                                       | 403  | Separation of duties (SOD-3, RET-4)                                                     |
+| `TOO_MANY_DOCUMENTS`                                                                | 409  | The asset already has 50 documents                                                      |
+| `DOCUMENT_NOT_AVAILABLE`                                                            | 409  | The document has not been cleared by the malware scan                                   |
+| `FILE_REQUIRED`                                                                     | 400  | No file part was sent                                                                   |
+| `UNSUPPORTED_FILE`                                                                  | 400  | Not a PDF, PNG or JPEG within the size limit, or empty                                  |
+| `FILE_REJECTED`                                                                     | 422  | The malware scan rejected the file                                                      |
+| `PAYLOAD_TOO_LARGE`                                                                 | 413  | The request body is over the size limit                                                 |
+| `INVALID_STATUS_TRANSITION`                                                         | 409  | The asset cannot move to that status from its current one                               |
+| `CURRENCY_IN_USE`                                                                   | 409  | The currency cannot change while assets have costs                                      |
+| `LAST_SUPER_ADMIN`                                                                  | 409  | Would leave no active Super Admin                                                       |
+| `CANNOT_CHANGE_OWN_STATUS`, `CANNOT_CHANGE_OWN_ROLES`                               | 409  | Self-action refused                                                                     |
+| `USE_CHANGE_PASSWORD`                                                               | 409  | An administrator tried to reset their own password; use change-password                 |
+| `USER_ALREADY_LINKED`                                                               | 409  | The user account belongs to another employee                                            |
+| `NO_EMPLOYEE_RECORD`                                                                | 409  | Profile edit for a user without an employee record                                      |
+| `DEPARTMENT_HAS_EMPLOYEES`, `LOCATION_HAS_EMPLOYEES`, `EMPLOYEE_MANAGES_DEPARTMENT` | 409  | Deactivation blocked by active links                                                    |
+| `PAYLOAD_TOO_LARGE`                                                                 | 413  | Body over 100 kB                                                                        |
+| `UNSUPPORTED_MEDIA_TYPE`                                                            | 415  |                                                                                         |
+| `RATE_LIMITED`                                                                      | 429  |                                                                                         |
+| `INTERNAL_ERROR`                                                                    | 500  | Unexpected failure; only the `traceId` helps support find it in the logs                |
 
 Codes are stable: clients may depend on them; messages may change.
 
@@ -208,7 +226,6 @@ Named now so the shape stays consistent; details are fixed when each module is d
 
 | Week | Module                  | Endpoints                                                                 |
 | ---- | ----------------------- | ------------------------------------------------------------------------- |
-| 2    | Returns                 | `/returns` (create, inspect, acknowledge)                                 |
 | 3    | Transfers               | `/transfers` (create, acknowledge, approve, list)                         |
 | 3    | Maintenance             | `/maintenance-requests` (create, assign, update status, attachments)      |
 | 3    | Warranty and AMC        | `/assets/:id/warranties`, `/assets/:id/amc`, `/warranties/expiring`       |

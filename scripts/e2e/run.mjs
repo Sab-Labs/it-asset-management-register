@@ -17,6 +17,7 @@ import { runSignOut, runWeek1 } from './week-1.mjs';
 import { runAssets } from './week-2-assets.mjs';
 import { runAllocation } from './week-2-allocation.mjs';
 import { runDocuments } from './week-2-documents.mjs';
+import { runReturns } from './week-2-returns.mjs';
 import { runSettings } from './week-2-settings.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -146,6 +147,12 @@ async function checkAuditRows(results, databaseUrl, initialPassword) {
         byAction.get('assignment.acknowledge SUCCESS') === 1,
     );
     results.check(
+      'the return, its acknowledgement and inspection are each audited once',
+      byAction.get('return.create SUCCESS') === 1 &&
+        byAction.get('return.acknowledge SUCCESS') === 1 &&
+        byAction.get('return.inspect SUCCESS') === 1,
+    );
+    results.check(
       'the upload is audited exactly once',
       byAction.get('asset.document.upload SUCCESS') === 1,
     );
@@ -205,6 +212,7 @@ async function main() {
     await runAssets({ results, admin: state.admin, roleClients: state.roleClients });
     await runDocuments({ results, roleClients: state.roleClients });
     await runAllocation({ results, admin: state.admin, roleClients: state.roleClients });
+    await runReturns({ results, admin: state.admin, roleClients: state.roleClients });
     await runSignOut({ results, admin: state.admin });
     await checkAuditRows(results, databaseUrl, initialPassword);
   } catch (error) {

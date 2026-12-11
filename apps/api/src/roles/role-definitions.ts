@@ -50,6 +50,8 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'assignments.manage',
       'assignments.approve',
       'assignments.acknowledge',
+      'returns.manage',
+      'returns.acknowledge',
     ],
   },
   {
@@ -66,6 +68,8 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'assignments.read',
       'assignments.manage',
       'assignments.acknowledge',
+      'returns.manage',
+      'returns.acknowledge',
     ],
   },
   {
@@ -78,6 +82,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'assets.read.own',
       'assignments.read',
       'assignments.acknowledge',
+      'returns.acknowledge',
     ],
   },
   {
@@ -91,12 +96,18 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'assignments.read.department',
       'assignments.approve',
       'assignments.acknowledge',
+      'returns.acknowledge',
     ],
   },
   {
     code: 'employee',
     name: 'Employee',
     // Anyone can hold an asset, so every role sees and acknowledges what it holds (plan B.1).
-    permissionCodes: [...MASTER_DATA_READ, 'assets.read.own', 'assignments.acknowledge'],
+    permissionCodes: [
+      ...MASTER_DATA_READ,
+      'assets.read.own',
+      'assignments.acknowledge',
+      'returns.acknowledge',
+    ],
   },
 ];

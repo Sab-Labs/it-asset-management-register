@@ -54,6 +54,8 @@ model User {
   assignmentsAllocated AssetAssignment[]     @relation("assignment_allocated_by")
   assignmentsDecided   AssetAssignment[]     @relation("assignment_decided_by")
   assignmentsCancelled AssetAssignment[]     @relation("assignment_cancelled_by")
+  returnsProcessed     AssetReturn[]         @relation("return_processed_by")
+  returnsInspected     AssetReturn[]         @relation("return_inspected_by")
 
   @@map("users")
 }
@@ -430,11 +432,12 @@ model AssetAssignment {
   cancelReason          String?          @map("cancel_reason") @db.VarChar(500)
   updatedAt             DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  asset       Asset    @relation(fields: [assetId], references: [id], onDelete: Restrict, map: "fk_asset_assignments_asset_id")
-  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict, map: "fk_asset_assignments_employee_id")
-  allocatedBy User     @relation("assignment_allocated_by", fields: [allocatedById], references: [id], onDelete: Restrict, map: "fk_asset_assignments_allocated_by_id")
-  decidedBy   User?    @relation("assignment_decided_by", fields: [decidedById], references: [id], onDelete: Restrict, map: "fk_asset_assignments_decided_by_id")
-  cancelledBy User?    @relation("assignment_cancelled_by", fields: [cancelledById], references: [id], onDelete: Restrict, map: "fk_asset_assignments_cancelled_by_id")
+  asset       Asset        @relation(fields: [assetId], references: [id], onDelete: Restrict, map: "fk_asset_assignments_asset_id")
+  employee    Employee     @relation(fields: [employeeId], references: [id], onDelete: Restrict, map: "fk_asset_assignments_employee_id")
+  allocatedBy User         @relation("assignment_allocated_by", fields: [allocatedById], references: [id], onDelete: Restrict, map: "fk_asset_assignments_allocated_by_id")
+  decidedBy   User?        @relation("assignment_decided_by", fields: [decidedById], references: [id], onDelete: Restrict, map: "fk_asset_assignments_decided_by_id")
+  cancelledBy User?        @relation("assignment_cancelled_by", fields: [cancelledById], references: [id], onDelete: Restrict, map: "fk_asset_assignments_cancelled_by_id")
+  return      AssetReturn?
 
   @@index([assetId, allocatedAt], map: "idx_asset_assignments_asset_allocated_at")
   @@index([employeeId, allocatedAt], map: "idx_asset_assignments_employee_allocated_at")
@@ -443,4 +446,53 @@ model AssetAssignment {
   @@index([decidedById], map: "idx_asset_assignments_decided_by_id")
   @@index([cancelledById], map: "idx_asset_assignments_cancelled_by_id")
   @@map("asset_assignments")
+}
+
+// RET-1: a return waits for inspection, then is completed.
+enum ReturnStatus {
+  PENDING_INSPECTION @map("pending_inspection")
+  COMPLETED          @map("completed")
+
+  @@map("return_status")
+}
+
+// RET-4: the inspection sets the asset's next status (BR-20).
+enum InspectionOutcome {
+  AVAILABLE   @map("available")
+  MAINTENANCE @map("maintenance")
+  LOST        @map("lost")
+
+  @@map("inspection_outcome")
+}
+
+// The return of one assignment (REQ Module 7), at most one per assignment (T87).
+model AssetReturn {
+  id                  String             @id(map: "pk_asset_returns") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assignmentId        String             @map("assignment_id") @db.Uuid
+  status              ReturnStatus
+  returnedOn          DateTime           @map("returned_on") @db.Date
+  conditionAtReturn   AssetCondition     @map("condition_at_return")
+  missingItems        String?            @map("missing_items") @db.VarChar(1000)
+  damageNotes         String?            @map("damage_notes") @db.VarChar(1000)
+  remarks             String?            @db.VarChar(1000)
+  processedById       String             @map("processed_by_id") @db.Uuid
+  processedAt         DateTime           @default(now()) @map("processed_at") @db.Timestamptz(3)
+  inspectionOutcome   InspectionOutcome? @map("inspection_outcome")
+  inspectionCondition AssetCondition?    @map("inspection_condition")
+  inspectionNotes     String?            @map("inspection_notes") @db.VarChar(1000)
+  inspectedById       String?            @map("inspected_by_id") @db.Uuid
+  inspectedAt         DateTime?          @map("inspected_at") @db.Timestamptz(3)
+  acknowledgedAt      DateTime?          @map("acknowledged_at") @db.Timestamptz(3)
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  assignment  AssetAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict, map: "fk_asset_returns_assignment_id")
+  processedBy User            @relation("return_processed_by", fields: [processedById], references: [id], onDelete: Restrict, map: "fk_asset_returns_processed_by_id")
+  inspectedBy User?           @relation("return_inspected_by", fields: [inspectedById], references: [id], onDelete: Restrict, map: "fk_asset_returns_inspected_by_id")
+
+  @@unique([assignmentId], map: "uq_asset_returns_assignment_id")
+  @@index([status], map: "idx_asset_returns_status")
+  @@index([processedAt], map: "idx_asset_returns_processed_at")
+  @@index([processedById], map: "idx_asset_returns_processed_by_id")
+  @@index([inspectedById], map: "idx_asset_returns_inspected_by_id")
+  @@map("asset_returns")
 }

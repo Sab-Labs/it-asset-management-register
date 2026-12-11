@@ -734,5 +734,101 @@ describe('database schema constraints', () => {
         ).rejects.toThrow(/ck_asset_assignments_text_not_blank/);
       });
     });
+
+    describe('asset returns', () => {
+      let assignmentId: string;
+
+      beforeEach(async () => {
+        const asset = await createAsset();
+        const employee = await prisma.employee.create({
+          data: { employeeCode: 'E-RET', fullName: 'Synthetic holder', email: 'ret@example.test' },
+          select: { id: true },
+        });
+        assignmentId = (
+          await prisma.assetAssignment.create({
+            data: {
+              assetId: asset.id,
+              employeeId: employee.id,
+              status: 'RETURNED',
+              allocatedOn: new Date('2026-12-01'),
+              conditionAtAllocation: 'GOOD',
+              allocatedById: creatorId,
+              acknowledgedAt: new Date(),
+            },
+            select: { id: true },
+          })
+        ).id;
+      });
+
+      function createReturn(data: Partial<Prisma.AssetReturnUncheckedCreateInput> = {}) {
+        return prisma.assetReturn.create({
+          data: {
+            assignmentId,
+            status: 'PENDING_INSPECTION',
+            returnedOn: new Date('2026-12-05'),
+            conditionAtReturn: 'GOOD',
+            processedById: creatorId,
+            ...data,
+          },
+          select: { id: true },
+        });
+      }
+
+      const inspected = {
+        status: 'COMPLETED',
+        inspectionOutcome: 'AVAILABLE',
+        inspectionCondition: 'GOOD',
+        inspectedAt: new Date(),
+      } as const;
+
+      it('rejects an unknown assignment, processor or inspector (RET-D01)', async () => {
+        await expect(createReturn({ assignmentId: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_returns_assignment_id|Foreign key/,
+        );
+        await expect(createReturn({ processedById: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_returns_processed_by_id|Foreign key/,
+        );
+        await expect(
+          createReturn({ ...inspected, inspectedById: crypto.randomUUID() }),
+        ).rejects.toThrow(/fk_asset_returns_inspected_by_id|Foreign key/);
+      });
+
+      it('allows one return per assignment (RET-D02, T87)', async () => {
+        await createReturn();
+        await expect(createReturn()).rejects.toThrow(
+          /uq_asset_returns_assignment_id|Unique constraint/,
+        );
+      });
+
+      it('keeps the inspection fields together and tied to completion (RET-D03)', async () => {
+        await expect(createReturn({ status: 'COMPLETED' })).rejects.toThrow(
+          /ck_asset_returns_inspection/,
+        );
+        await expect(
+          createReturn({ inspectedAt: new Date(), inspectedById: creatorId }),
+        ).rejects.toThrow(/ck_asset_returns_inspection/);
+        await expect(
+          createReturn({ ...inspected, inspectionCondition: undefined, inspectedById: creatorId }),
+        ).rejects.toThrow(/ck_asset_returns_inspection/);
+        await expect(createReturn({ inspectionNotes: 'Too early' })).rejects.toThrow(
+          /ck_asset_returns_inspection/,
+        );
+        await expect(
+          createReturn({ ...inspected, inspectionOutcome: 'LOST', inspectedById: creatorId }),
+        ).rejects.toThrow(/ck_asset_returns_inspection/);
+        await createReturn({ ...inspected, inspectedById: creatorId });
+      });
+
+      it('rejects blank text (RET-D04)', async () => {
+        for (const field of ['missingItems', 'damageNotes', 'remarks'] as const) {
+          await expect(createReturn({ [field]: '  ' })).rejects.toThrow(
+            /ck_asset_returns_text_not_blank/,
+          );
+        }
+        await expect(
+          createReturn({ ...inspected, inspectedById: creatorId, inspectionNotes: ' ' }),
+        ).rejects.toThrow(/ck_asset_returns_text_not_blank/);
+      });
+    });
   });
 });

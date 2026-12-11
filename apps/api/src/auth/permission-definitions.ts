@@ -103,6 +103,14 @@ export const PERMISSION_DEFINITIONS = [
     code: 'assignments.acknowledge',
     description: 'Acknowledge allocations made to you',
   },
+  {
+    code: 'returns.manage',
+    description: 'Process asset returns and inspect returned assets',
+  },
+  {
+    code: 'returns.acknowledge',
+    description: 'Acknowledge the return of an asset you held',
+  },
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_DEFINITIONS)[number]['code'];

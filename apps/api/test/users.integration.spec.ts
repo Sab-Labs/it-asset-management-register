@@ -866,6 +866,8 @@ describe('user management endpoints', () => {
         'departments.read',
         'employees.read',
         'locations.read',
+        'returns.acknowledge',
+        'returns.manage',
         'settings.read',
         'users.read',
       ]);

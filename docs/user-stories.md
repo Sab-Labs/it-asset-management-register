@@ -102,14 +102,14 @@ Tests: `apps/api/test/master-data.integration.spec.ts`, `apps/api/src/employees/
 
 ## Modules 6–8: Allocation, returns, transfers (Weeks 2–3)
 
-| Id    | Story                                                                                          | Priority | Acceptance criteria to refine                                                                            |
-| ----- | ---------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
-| US-40 | As AM, I want to allocate an available asset to an employee.                                   | P3       | Built, Web (M4): only Available assets; one open assignment even under concurrency (BR-13, BR-14); SOD-1 |
-| US-41 | As EMP, I want to acknowledge an asset given to me.                                            | P3       | Built, Web (M4): only the assignee, on My assets; Reserved until acknowledged (FUN-12)                   |
-| US-42 | As AM, I want to process a return and record its condition.                                    | P3       | Only assigned assets; missing parts recorded (BR-18, BR-21)                                              |
-| US-43 | As AM, I want to inspect and approve a returned asset before it is available again.            | P3       | Not allocatable before approval (BR-19)                                                                  |
-| US-44 | As AM, I want to transfer an asset between employees, departments or locations.                | P4       | Atomic; history kept; receiver acknowledges (BR-22–BR-24)                                                |
-| US-45 | As DM, I want to approve allocations and transfers for my department when approval is enabled. | P4       | Own department only (FUN-13)                                                                             |
+| Id    | Story                                                                                          | Priority | Acceptance criteria to refine                                                                                |
+| ----- | ---------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
+| US-40 | As AM, I want to allocate an available asset to an employee.                                   | P3       | Built, Web (M4): only Available assets; one open assignment even under concurrency (BR-13, BR-14); SOD-1     |
+| US-41 | As EMP, I want to acknowledge an asset given to me.                                            | P3       | Built, Web (M4): only the assignee, on My assets; Reserved until acknowledged (FUN-12)                       |
+| US-42 | As AM, I want to process a return and record its condition.                                    | P3       | Built, Web (M5): only active assignments; condition, missing items and damage recorded (BR-18, BR-21); SOD-3 |
+| US-43 | As AM, I want to inspect and approve a returned asset before it is available again.            | P3       | Built, Web (M5): Pending inspection until inspected; the outcome sets the status (BR-19, BR-20)              |
+| US-44 | As AM, I want to transfer an asset between employees, departments or locations.                | P4       | Atomic; history kept; receiver acknowledges (BR-22–BR-24)                                                    |
+| US-45 | As DM, I want to approve allocations and transfers for my department when approval is enabled. | P4       | Own department only (FUN-13)                                                                                 |
 
 ## Modules 9–12: Warranty, maintenance, lifecycle, depreciation (Week 3)
 

@@ -157,6 +157,7 @@ describe('seedDatabase', () => {
       'categories.read',
       'departments.read',
       'locations.read',
+      'returns.acknowledge',
       'settings.read',
     ]);
   });
