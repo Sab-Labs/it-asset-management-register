@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { Card, DetailList, Stack } from '@/design-system';
+import { Card, DataTable, DetailList, EmptyState, Stack, TextLink } from '@/design-system';
+import { formatDate } from '@/features/assets/asset-format';
+import { AssignmentStatusBadge } from '@/features/assignments/assignment-status-badge';
 import { initialValues } from '@/features/master-data/form-spec';
 import { ActiveBadge } from '@/features/master-data/list-page';
 import {
@@ -15,7 +17,7 @@ import { ResourceForm } from '@/features/master-data/resource-form';
 import { employeeFields } from '@/features/master-data/resources';
 import { RecordStatusPanel } from '@/features/master-data/status-panel';
 import { AccessDenied } from '@/features/shared/access-denied';
-import type { Employee } from '@/lib/api-types';
+import type { Assignment, Employee, Page } from '@/lib/api-types';
 import { hasAnyPermission } from '@/lib/navigation';
 import { pageData } from '@/lib/page-data';
 import { formatDateTime, readParam } from '@/lib/query';
@@ -71,6 +73,11 @@ export default async function EmployeePage({
           ]}
         />
       </Card>
+      {hasAnyPermission(user.permissions, ['assignments.read', 'assignments.read.department']) ? (
+        <Card title="Assets" description="Current and past allocations to this employee.">
+          <EmployeeAssignments employeeId={employee.id} />
+        </Card>
+      ) : null}
       {canManage ? (
         <EmployeeAdmin employee={employee} apiPath={apiPath} linkedUser={linkedUser} />
       ) : null}
@@ -122,8 +129,53 @@ async function EmployeeAdmin({
         recordLabel={employee.fullName}
         isActive={employee.isActive}
         expectedUpdatedAt={employee.updatedAt}
-        deactivateNote="Not possible while they head an active department. Their history is kept."
+        deactivateNote="Not possible while they head an active department or hold assets. Their history is kept."
       />
     </Stack>
+  );
+}
+
+/** US-28: the latest allocations, newest first; the assignments page has the full list. */
+async function EmployeeAssignments({
+  employeeId,
+}: {
+  readonly employeeId: string;
+}): Promise<ReactNode> {
+  const query = `?employeeId=${encodeURIComponent(employeeId)}&pageSize=20`;
+  const result = await serverGet<Page<Assignment>>(`/assignments${query}`);
+  const items = result.ok ? result.data.items : [];
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        title="No allocations"
+        description="Assets allocated to this employee appear here."
+      />
+    );
+  }
+  return (
+    <DataTable
+      caption="Allocations to this employee"
+      rows={items}
+      rowKey={(assignment) => assignment.id}
+      columns={[
+        {
+          header: 'Asset',
+          cell: (assignment) => (
+            <TextLink href={`/assignments/${assignment.id}`}>
+              {`${assignment.asset.assetTag} · ${assignment.asset.name}`}
+            </TextLink>
+          ),
+        },
+        {
+          header: 'Status',
+          cell: (assignment) => <AssignmentStatusBadge status={assignment.status} />,
+        },
+        {
+          header: 'Allocated',
+          cell: (assignment) => formatDate(assignment.allocatedOn),
+          muted: true,
+        },
+      ]}
+    />
   );
 }

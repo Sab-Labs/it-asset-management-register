@@ -30,6 +30,18 @@ describe('visibleNavItems', () => {
     expect(hrefs([])).not.toContain('/assets');
   });
 
+  it('shows assignments to holders of assignments.read or its department form only', () => {
+    expect(hrefs(['assignments.read'])).toContain('/assignments');
+    expect(hrefs(['assignments.read.department'])).toContain('/assignments');
+    expect(hrefs(['assignments.acknowledge'])).not.toContain('/assignments');
+  });
+
+  it('shows My assets to holders of assets.read.own only', () => {
+    expect(hrefs(['assets.read.own'])).toContain('/my-assets');
+    expect(hrefs(['assets.read.own'])).not.toContain('/assets');
+    expect(hrefs([])).not.toContain('/my-assets');
+  });
+
   it('shows settings only to holders of admin.settings.manage', () => {
     expect(hrefs(['admin.settings.manage'])).toContain('/settings');
     expect(hrefs(['settings.read'])).not.toContain('/settings');

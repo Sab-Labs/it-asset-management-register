@@ -8,6 +8,12 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: '/', label: 'Dashboard', anyOf: [] },
   { href: '/assets', label: 'Assets', anyOf: ['assets.read', 'assets.read.department'] },
+  {
+    href: '/assignments',
+    label: 'Assignments',
+    anyOf: ['assignments.read', 'assignments.read.department'],
+  },
+  { href: '/my-assets', label: 'My assets', anyOf: ['assets.read.own'] },
   { href: '/users', label: 'Users', anyOf: ['users.read'] },
   {
     href: '/employees',

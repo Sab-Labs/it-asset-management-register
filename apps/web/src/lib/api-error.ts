@@ -35,6 +35,21 @@ const MESSAGES: Readonly<Record<string, string>> = {
     "Check the category's extra fields: a required one may be empty or a value has the wrong type.",
   INVALID_STATUS_TRANSITION:
     'This status change is not allowed for the asset in its current status.',
+  ASSET_NOT_AVAILABLE: 'This asset is no longer available. Reload the page to see who holds it.',
+  INVALID_ASSET: 'The asset no longer exists.',
+  INVALID_EMPLOYEE: 'Choose an existing employee.',
+  EMPLOYEE_INACTIVE: 'Only an active employee can receive an asset.',
+  CATEGORY_INACTIVE: "The asset's category is inactive, so it cannot be allocated.",
+  INVALID_ALLOCATION_DATE:
+    'The allocation date cannot be in the future or before the purchase date.',
+  NO_APPROVER:
+    'Approval is on, and this employee has no department whose manager could approve. Give them a department first.',
+  SELF_ALLOCATION: 'You cannot allocate an asset to yourself.',
+  SELF_APPROVAL: 'You cannot decide on an allocation made to you.',
+  INVALID_ASSIGNMENT_STATE:
+    'This allocation has changed since you opened it. Reload the page to see where it stands.',
+  EMPLOYEE_HOLDS_ASSETS:
+    'This employee holds or is about to receive assets. Return or cancel them first.',
 };
 
 export class ApiError extends Error {

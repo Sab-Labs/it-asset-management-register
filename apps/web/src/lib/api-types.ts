@@ -148,6 +148,42 @@ export type AssetStatus =
 
 export type AssetCondition = 'new' | 'good' | 'fair' | 'damaged';
 
+export type AssignmentStatus =
+  'pending_approval' | 'pending_acknowledgement' | 'active' | 'rejected' | 'cancelled' | 'returned';
+
+export interface EmployeeReference {
+  readonly id: string;
+  readonly employeeCode: string;
+  readonly fullName: string;
+}
+
+/** The asset's open assignment: who holds it, and at what stage. */
+export interface CurrentAssignment {
+  readonly id: string;
+  readonly status: AssignmentStatus;
+  readonly employee: EmployeeReference;
+}
+
+export interface Assignment {
+  readonly id: string;
+  readonly status: AssignmentStatus;
+  readonly asset: { readonly id: string; readonly assetTag: string; readonly name: string };
+  readonly employee: EmployeeReference;
+  readonly allocatedOn: string;
+  readonly condition: AssetCondition;
+  readonly remarks: string | null;
+  readonly allocatedBy: string | null;
+  readonly allocatedAt: string;
+  readonly decidedBy: string | null;
+  readonly decidedAt: string | null;
+  readonly decisionReason: string | null;
+  readonly acknowledgedAt: string | null;
+  readonly cancelledBy: string | null;
+  readonly cancelledAt: string | null;
+  readonly cancelReason: string | null;
+  readonly updatedAt: string;
+}
+
 export interface Asset {
   readonly id: string;
   readonly assetTag: string;
@@ -170,6 +206,7 @@ export interface Asset {
   readonly status: AssetStatus;
   readonly remarks: string | null;
   readonly customValues: Readonly<Record<string, string | number | boolean>>;
+  readonly currentAssignment: CurrentAssignment | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
