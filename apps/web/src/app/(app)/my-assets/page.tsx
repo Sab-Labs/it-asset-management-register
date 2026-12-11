@@ -1,11 +1,21 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { DataTable, EmptyState, PageHeader, Pagination, TextLink } from '@/design-system';
+import {
+  Card,
+  DataTable,
+  EmptyState,
+  PageHeader,
+  Pagination,
+  Text,
+  TextLink,
+} from '@/design-system';
 import { formatDate } from '@/features/assets/asset-format';
 import { AssignmentActions } from '@/features/assignments/assignment-actions';
 import { AssignmentStatusBadge } from '@/features/assignments/assignment-status-badge';
+import { AcknowledgeReturnButton } from '@/features/returns/acknowledge-return-button';
+import { ReturnStatusBadge } from '@/features/returns/return-status-badge';
 import { AccessDenied } from '@/features/shared/access-denied';
-import type { Assignment, Page } from '@/lib/api-types';
+import type { AssetReturn, Assignment, Page } from '@/lib/api-types';
 import { pageData } from '@/lib/page-data';
 import { readPage, toQuery } from '@/lib/query';
 import type { SearchParams } from '@/lib/query';
@@ -24,6 +34,10 @@ export default async function MyAssetsPage({
     await serverGet<Page<Assignment>>(`/me/assignments${toQuery({ page, pageSize: 20 })}`),
   );
   if (data === null) return <AccessDenied />;
+  // Returns of assets I held; acknowledging one is optional and never blocks inspection (RET-3).
+  const returns = pageData(
+    await serverGet<Page<AssetReturn>>(`/me/returns${toQuery({ pageSize: 20 })}`),
+  );
 
   return (
     <>
@@ -76,6 +90,38 @@ export default async function MyAssetsPage({
         totalItems={data.totalItems}
         hrefFor={(target) => `/my-assets${toQuery({ page: target })}`}
       />
+      <Card title="My returns" description="Assets you have handed back, newest first.">
+        {returns === null || returns.items.length === 0 ? (
+          <Text muted>You have not returned any assets.</Text>
+        ) : (
+          <DataTable
+            caption="My returns"
+            rows={returns.items}
+            rowKey={(record) => record.id}
+            columns={[
+              {
+                header: 'Asset',
+                cell: (record) => (
+                  <TextLink href={`/returns/${record.id}`}>
+                    {`${record.asset.assetTag} · ${record.asset.name}`}
+                  </TextLink>
+                ),
+              },
+              { header: 'Status', cell: (record) => <ReturnStatusBadge status={record.status} /> },
+              { header: 'Returned', cell: (record) => formatDate(record.returnedOn) },
+              {
+                header: 'Action',
+                cell: (record) =>
+                  record.acknowledgedAt === null ? (
+                    <AcknowledgeReturnButton returnId={record.id} />
+                  ) : (
+                    'Acknowledged'
+                  ),
+              },
+            ]}
+          />
+        )}
+      </Card>
     </>
   );
 }

@@ -229,3 +229,29 @@ export interface AssetDocument {
   readonly uploadedBy: string | null;
   readonly uploadedAt: string;
 }
+
+export type ReturnStatus = 'pending_inspection' | 'completed';
+
+export type InspectionOutcome = 'available' | 'maintenance' | 'lost';
+
+export interface AssetReturn {
+  readonly id: string;
+  readonly status: ReturnStatus;
+  readonly assignmentId: string;
+  readonly asset: { readonly id: string; readonly assetTag: string; readonly name: string };
+  readonly employee: EmployeeReference;
+  readonly returnedOn: string;
+  readonly condition: AssetCondition;
+  readonly missingItems: string | null;
+  readonly damageNotes: string | null;
+  readonly remarks: string | null;
+  readonly processedBy: string | null;
+  readonly processedAt: string;
+  readonly inspectionOutcome: InspectionOutcome | null;
+  readonly inspectionCondition: AssetCondition | null;
+  readonly inspectionNotes: string | null;
+  readonly inspectedBy: string | null;
+  readonly inspectedAt: string | null;
+  readonly acknowledgedAt: string | null;
+  readonly updatedAt: string;
+}

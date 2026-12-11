@@ -46,6 +46,14 @@ const MESSAGES: Readonly<Record<string, string>> = {
     'Approval is on, and this employee has no department whose manager could approve. Give them a department first.',
   SELF_ALLOCATION: 'You cannot allocate an asset to yourself.',
   SELF_APPROVAL: 'You cannot decide on an allocation made to you.',
+  INVALID_ASSIGNMENT: 'That allocation no longer exists. Reload the page.',
+  ASSIGNMENT_NOT_ACTIVE:
+    'Only an active allocation can be returned. Reload the page to see where it stands.',
+  INVALID_RETURN_DATE: 'The return date cannot be in the future or before the allocation date.',
+  SELF_RETURN: 'You cannot process or inspect the return of an asset you held.',
+  NOTES_REQUIRED: 'Say what is known when marking the asset lost.',
+  INVALID_RETURN_STATE: 'This return has already been inspected. Reload the page.',
+  ALREADY_ACKNOWLEDGED: 'You have already acknowledged this return.',
   INVALID_ASSIGNMENT_STATE:
     'This allocation has changed since you opened it. Reload the page to see where it stands.',
   EMPLOYEE_HOLDS_ASSETS:
