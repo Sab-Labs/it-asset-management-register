@@ -63,6 +63,18 @@ export const PERMISSION_DEFINITIONS = [
     code: 'admin.settings.manage',
     description: 'Change the organization settings',
   },
+  {
+    code: 'assets.read',
+    description: 'View every asset in the register',
+  },
+  {
+    code: 'assets.read.department',
+    description: 'View the assets of your own department only',
+  },
+  {
+    code: 'assets.manage',
+    description: 'Register assets, edit them and mark them lost or found',
+  },
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_DEFINITIONS)[number]['code'];

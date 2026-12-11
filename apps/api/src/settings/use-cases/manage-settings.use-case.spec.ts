@@ -49,6 +49,7 @@ function setup(stored: SettingsRecord | null = CURRENT) {
       .mockImplementation((_database, data) =>
         Promise.resolve({ ...data, updatedAt: new Date(UPDATED_AT.getTime() + 1000) }),
       ),
+    anyAssetHasCost: jest.fn<Promise<boolean>, [DatabaseClient]>().mockResolvedValue(false),
   };
   // A real audit service whose write is replaced, so no database is needed.
   const audit = new AuditService();
@@ -128,6 +129,27 @@ describe('UpdateSettingsUseCase', () => {
       useCase.execute(AUTH, values({ name: 'Other' }), UPDATED_AT.toISOString(), ORIGIN),
     ).rejects.toMatchObject({ code: 'STALE_UPDATE', status: 409 });
     expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('refuses a currency change with CURRENCY_IN_USE once an asset has a cost (T64)', async () => {
+    const { useCase, repository, audit } = setup();
+    repository.anyAssetHasCost.mockResolvedValue(true);
+
+    await expect(
+      useCase.execute(AUTH, values({ currency: 'EUR' }), UPDATED_AT.toISOString(), ORIGIN),
+    ).rejects.toMatchObject({ code: 'CURRENCY_IN_USE', status: 409 });
+    expect(repository.update).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('does not look for asset costs when the currency is unchanged', async () => {
+    const { useCase, repository } = setup();
+    repository.anyAssetHasCost.mockResolvedValue(true);
+
+    await useCase.execute(AUTH, values({ name: 'Other' }), UPDATED_AT.toISOString(), ORIGIN);
+
+    expect(repository.anyAssetHasCost).not.toHaveBeenCalled();
+    expect(repository.update).toHaveBeenCalledTimes(1);
   });
 
   it.each([

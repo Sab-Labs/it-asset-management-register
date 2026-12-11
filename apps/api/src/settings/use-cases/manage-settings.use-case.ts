@@ -72,6 +72,13 @@ export class UpdateSettingsUseCase {
         // Saving an unchanged form is not a change: nothing is written or audited.
         return current;
       }
+      if (fields.includes('currency') && (await this.settings.anyAssetHasCost(transaction))) {
+        // Recorded costs were entered in the current currency; changing it would relabel them.
+        throw conflict(
+          'CURRENCY_IN_USE',
+          'The currency cannot change once assets have purchase costs recorded in it',
+        );
+      }
       const updated = await this.settings.update(transaction, next, current.updatedAt);
       if (updated === null) {
         // Another edit committed between the read above and this write.

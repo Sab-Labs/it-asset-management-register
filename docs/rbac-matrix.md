@@ -25,6 +25,9 @@ Who may do what. Sections 1–3 describe what the code enforces today; section 4
 | `admin.employees.manage`    | Create, update, activate and deactivate employees              |      ✔      |               |            |                    |          |
 | `settings.read`             | View the organization settings                                 |      ✔      |       ✔       |     ✔      |         ✔          |    ✔     |
 | `admin.settings.manage`     | Change the organization settings                               |      ✔      |               |            |                    |          |
+| `assets.read`               | View every asset                                               |      ✔      |       ✔       |     ✔      |                    |          |
+| `assets.read.department`    | View the assets of your own department only                    |             |               |            |         ✔          |          |
+| `assets.manage`             | Register assets, edit them and mark them lost or found         |      ✔      |       ✔       |            |                    |          |
 
 Every signed-in user, whatever their roles, may also:
 
@@ -53,20 +56,23 @@ Every signed-in user, whatever their roles, may also:
 | `POST`, `PATCH /employees…`                                                                    | `admin.employees.manage`                             |
 | `GET /settings`                                                                                | `settings.read`                                      |
 | `PATCH /settings`                                                                              | `admin.settings.manage`                              |
+| `GET /assets`, `/assets/:id`, `/assets/:id/history`                                            | `assets.read` **or** `assets.read.department`        |
+| `POST /assets`, `PATCH /assets/:id`, `PATCH /assets/:id/status`                                | `assets.manage`                                      |
 
 ## 3. Object-level and business rules
 
 These are checked in use cases, after the permission check.
 
-| Rule                                                                                                                                                                                                               | Where                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| A caller with only `employees.read.department` sees only employees of their own department. Other employees return **404**, as if they did not exist. A caller with no employee record or no department sees none. | `apps/api/src/employees/use-cases/employee-queries.use-case.ts` (`resolveEmployeeScope`) |
-| Nobody can change their own status or their own roles (`CANNOT_CHANGE_OWN_STATUS`, `CANNOT_CHANGE_OWN_ROLES`).                                                                                                     | `apps/api/src/users/user-rules.ts`                                                       |
-| An administrator resets their own password through change-password, not reset (`USE_CHANGE_PASSWORD`).                                                                                                             | `reset-user-password.use-case.ts`                                                        |
-| Only a Super Admin can change a Super Admin account or grant the Super Admin role.                                                                                                                                 | `user-rules.ts` (`assertMayManage`, `resolveRoleIds`)                                    |
-| The last active Super Admin cannot be deactivated or lose the role (`LAST_SUPER_ADMIN`). Checked in a serializable transaction.                                                                                    | `user-rules.ts` (`assertNotLastSuperAdmin`)                                              |
-| A user with a pending password change can call only `me`, `change-password` and `logout`.                                                                                                                          | `apps/api/src/auth/jwt-auth.guard.ts`                                                    |
-| Deactivation and role changes take effect on the caller's next request (token version and database permission lookup).                                                                                             | `jwt-auth.guard.ts`, `permissions.guard.ts`                                              |
+| Rule                                                                                                                                                                                                                                                         | Where                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| A caller with only `employees.read.department` sees only employees of their own department. Other employees return **404**, as if they did not exist. A caller with no employee record or no department sees none.                                           | `apps/api/src/employees/use-cases/employee-queries.use-case.ts` (`resolveEmployeeScope`) |
+| A caller with only `assets.read.department` sees only assets whose department is their own; others return **404** and log `authz.denied`. A Department Manager with no department gets **403**. (Department reach through an open assignment comes with M4.) |
+| Nobody can change their own status or their own roles (`CANNOT_CHANGE_OWN_STATUS`, `CANNOT_CHANGE_OWN_ROLES`).                                                                                                                                               | `apps/api/src/users/user-rules.ts`                                                       |
+| An administrator resets their own password through change-password, not reset (`USE_CHANGE_PASSWORD`).                                                                                                                                                       | `reset-user-password.use-case.ts`                                                        |
+| Only a Super Admin can change a Super Admin account or grant the Super Admin role.                                                                                                                                                                           | `user-rules.ts` (`assertMayManage`, `resolveRoleIds`)                                    |
+| The last active Super Admin cannot be deactivated or lose the role (`LAST_SUPER_ADMIN`). Checked in a serializable transaction.                                                                                                                              | `user-rules.ts` (`assertNotLastSuperAdmin`)                                              |
+| A user with a pending password change can call only `me`, `change-password` and `logout`.                                                                                                                                                                    | `apps/api/src/auth/jwt-auth.guard.ts`                                                    |
+| Deactivation and role changes take effect on the caller's next request (token version and database permission lookup).                                                                                                                                       | `jwt-auth.guard.ts`, `permissions.guard.ts`                                              |
 
 ## 4. Whole-project capability matrix (planned)
 

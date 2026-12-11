@@ -374,4 +374,150 @@ describe('database schema constraints', () => {
       expect(await prisma.auditLog.count({ where: { action: 'settings.update' } })).toBe(0);
     });
   });
+
+  describe('assets', () => {
+    let categoryId: string;
+    let creatorId: string;
+
+    beforeEach(async () => {
+      creatorId = (await createUser('creator@example.test')).id;
+      categoryId = (
+        await prisma.assetCategory.create({
+          data: { code: 'LAPTOP', name: 'Laptop' },
+          select: { id: true },
+        })
+      ).id;
+    });
+
+    function createAsset(data: Partial<Prisma.AssetUncheckedCreateInput> = {}) {
+      return prisma.asset.create({
+        data: {
+          assetTag: `AST-LAPTOP-${String(Math.random()).slice(2, 8)}`,
+          name: 'Synthetic laptop',
+          categoryId,
+          createdById: creatorId,
+          condition: 'NEW',
+          ...data,
+        },
+        select: { id: true },
+      });
+    }
+
+    it('rejects a second asset with the same tag', async () => {
+      await createAsset({ assetTag: 'AST-LAPTOP-000001' });
+      await expect(createAsset({ assetTag: 'AST-LAPTOP-000001' })).rejects.toThrow(
+        /uq_assets_asset_tag|Unique constraint/,
+      );
+    });
+
+    it('rejects serial numbers that differ only in case', async () => {
+      await createAsset({ serialNumber: 'abc-1' });
+      await expect(createAsset({ serialNumber: 'ABC-1' })).rejects.toThrow(
+        /uq_assets_serial_number_upper/,
+      );
+    });
+
+    it('accepts many assets without a serial number', async () => {
+      await createAsset();
+      await createAsset({ serialNumber: null });
+      expect(await prisma.asset.count()).toBe(2);
+    });
+
+    it('defaults a new asset to available with no custom values', async () => {
+      const { id } = await createAsset();
+      const asset = await prisma.asset.findUniqueOrThrow({ where: { id } });
+      expect(asset).toMatchObject({ status: 'AVAILABLE', customValues: {} });
+    });
+
+    it('rejects a negative purchase cost and accepts zero', async () => {
+      await expect(createAsset({ purchaseCost: '-0.01' })).rejects.toThrow(
+        /ck_assets_purchase_cost_nonnegative/,
+      );
+      await createAsset({ purchaseCost: '0' });
+    });
+
+    it('rejects a warranty that ends before it starts, and accepts the same day', async () => {
+      await expect(
+        createAsset({
+          warrantyStartDate: new Date('2027-01-02'),
+          warrantyEndDate: new Date('2027-01-01'),
+        }),
+      ).rejects.toThrow(/ck_assets_warranty_dates/);
+      await createAsset({
+        warrantyStartDate: new Date('2027-01-01'),
+        warrantyEndDate: new Date('2027-01-01'),
+      });
+    });
+
+    it.each([
+      ['a blank name', { name: '  ' }, /ck_assets_name_not_blank/],
+      ['a blank tag', { assetTag: ' ' }, /ck_assets_asset_tag_not_blank/],
+      ['custom values that are a list', { customValues: [] }, /ck_assets_custom_values_object/],
+    ])('rejects %s', async (_label, data, constraint) => {
+      await expect(createAsset(data)).rejects.toThrow(constraint);
+    });
+
+    it.each([
+      ['category', { categoryId: '00000000-0000-4000-8000-000000000000' }],
+      ['creator', { createdById: '00000000-0000-4000-8000-000000000000' }],
+      ['location', { locationId: '00000000-0000-4000-8000-000000000000' }],
+      ['department', { departmentId: '00000000-0000-4000-8000-000000000000' }],
+    ])('rejects an unknown %s', async (_label, data) => {
+      await expect(createAsset(data)).rejects.toMatchObject({ code: 'P2003' });
+    });
+
+    it('keeps a category that assets use from being deleted', async () => {
+      await createAsset();
+      await expect(prisma.assetCategory.delete({ where: { id: categoryId } })).rejects.toThrow();
+    });
+
+    it('rejects a lifecycle event for an unknown asset', async () => {
+      await expect(
+        prisma.assetLifecycleEvent.create({
+          data: {
+            assetId: '00000000-0000-4000-8000-000000000000',
+            toStatus: 'AVAILABLE',
+            actorId: creatorId,
+          },
+        }),
+      ).rejects.toMatchObject({ code: 'P2003' });
+    });
+
+    it('rejects a tag counter below 1', async () => {
+      await expect(
+        prisma.assetTagSequence.create({ data: { categoryId, lastValue: 0 } }),
+      ).rejects.toThrow(/ck_asset_tag_sequences_last_value_positive/);
+    });
+
+    it('rolls back the asset and its lifecycle row together', async () => {
+      await expect(
+        prisma.$transaction(async (transaction) => {
+          const asset = await transaction.asset.create({
+            data: {
+              assetTag: 'AST-LAPTOP-000009',
+              name: 'Rolled back',
+              categoryId,
+              createdById: creatorId,
+              condition: 'NEW',
+            },
+            select: { id: true },
+          });
+          await transaction.assetLifecycleEvent.create({
+            data: { assetId: asset.id, toStatus: 'AVAILABLE', actorId: creatorId },
+          });
+          await transaction.auditLog.create({
+            data: {
+              actorId: '00000000-0000-4000-8000-000000000000',
+              action: 'asset.create',
+              entityType: 'asset',
+              outcome: 'SUCCESS',
+            },
+          });
+        }),
+      ).rejects.toMatchObject({ code: 'P2003' });
+
+      expect(await prisma.asset.count()).toBe(0);
+      expect(await prisma.assetLifecycleEvent.count()).toBe(0);
+    });
+  });
 });

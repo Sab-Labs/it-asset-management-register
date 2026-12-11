@@ -13,7 +13,7 @@ export function createTestPrismaClient(): PrismaClient {
 export async function clearTestData(prisma: PrismaClient): Promise<void> {
   await prisma.$executeRaw`
     TRUNCATE TABLE
-      audit_logs, refresh_tokens, user_roles, role_permissions,
+      audit_logs, asset_lifecycle_events, assets, asset_tag_sequences, refresh_tokens, user_roles, role_permissions,
       departments, employees, locations, asset_categories, users, roles, permissions,
       organization_settings
     RESTART IDENTITY CASCADE

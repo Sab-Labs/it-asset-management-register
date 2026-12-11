@@ -24,6 +24,30 @@ describe('scoped employee access', () => {
   });
 });
 
+describe('asset access (plan B.1)', () => {
+  const holders = (permission: string): string[] =>
+    ROLE_DEFINITIONS.filter((role) => role.permissionCodes.some((code) => code === permission))
+      .map((role) => role.code)
+      .sort();
+
+  it('lets Super Admin, Asset Manager and IT Support read every asset', () => {
+    expect(holders('assets.read')).toEqual(['asset_manager', 'it_support', 'super_admin']);
+  });
+
+  it('gives a Department Manager only their own department', () => {
+    expect(holders('assets.read.department')).toEqual(['department_manager', 'super_admin']);
+  });
+
+  it('lets only Super Admin and Asset Manager register and edit assets', () => {
+    expect(holders('assets.manage')).toEqual(['asset_manager', 'super_admin']);
+  });
+
+  it('gives the Employee role no asset permission until assignments exist (AST-3)', () => {
+    const employee = ROLE_DEFINITIONS.find((role) => role.code === 'employee');
+    expect(employee?.permissionCodes.filter((code) => code.startsWith('assets.'))).toEqual([]);
+  });
+});
+
 describe('ROLE_DEFINITIONS', () => {
   it('defines exactly the five roles from the requirements, with unique codes', () => {
     const codes = ROLE_DEFINITIONS.map((role) => role.code);

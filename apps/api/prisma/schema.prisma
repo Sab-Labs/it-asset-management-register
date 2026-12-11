@@ -42,11 +42,13 @@ model User {
   createdAt                  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  userRoles       UserRole[]     @relation("user_roles_user")
-  roleAssignments UserRole[]     @relation("user_roles_assigned_by")
+  userRoles       UserRole[]            @relation("user_roles_user")
+  roleAssignments UserRole[]            @relation("user_roles_assigned_by")
   employee        Employee?
   refreshTokens   RefreshToken[]
   auditLogs       AuditLog[]
+  assetsCreated   Asset[]               @relation("asset_created_by")
+  assetEvents     AssetLifecycleEvent[]
 
   @@map("users")
 }
@@ -116,6 +118,7 @@ model Department {
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   employees Employee[] @relation("employee_department")
+  assets    Asset[]
   manager   Employee?  @relation("department_manager", fields: [managerEmployeeId], references: [id], onDelete: Restrict, map: "fk_departments_manager_employee_id")
 
   @@index([managerEmployeeId], map: "idx_departments_manager_employee_id")
@@ -132,6 +135,7 @@ model Location {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   employees Employee[]
+  assets    Asset[]
 
   @@map("locations")
 }
@@ -148,6 +152,9 @@ model AssetCategory {
   isActive               Boolean  @default(true) @map("is_active")
   createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  assets      Asset[]
+  tagSequence AssetTagSequence?
 
   @@map("asset_categories")
 }
@@ -239,4 +246,100 @@ model OrganizationSettings {
   updatedAt                 DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("organization_settings")
+}
+
+// Module 4 (M2a): the asset register. Check constraints and the case-insensitive serial index
+// live in the migration SQL.
+enum AssetCondition {
+  NEW     @map("new")
+  GOOD    @map("good")
+  FAIR    @map("fair")
+  DAMAGED @map("damaged")
+
+  @@map("asset_condition")
+}
+
+// FUN-11: the five REQ statuses plus Reserved and Pending Inspection used by later modules.
+enum AssetStatus {
+  AVAILABLE          @map("available")
+  RESERVED           @map("reserved")
+  ASSIGNED           @map("assigned")
+  PENDING_INSPECTION @map("pending_inspection")
+  MAINTENANCE        @map("maintenance")
+  RETIRED            @map("retired")
+  LOST               @map("lost")
+
+  @@map("asset_status")
+}
+
+model Asset {
+  id                String         @id(map: "pk_assets") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // PREFIX-CATEGORY-NNNNNN, generated in the create transaction; never set by a client.
+  assetTag          String         @unique(map: "uq_assets_asset_tag") @map("asset_tag") @db.VarChar(64)
+  name              String         @db.VarChar(200)
+  // Fixed at registration (AST-1): the tag embeds the category code.
+  categoryId        String         @map("category_id") @db.Uuid
+  manufacturer      String?        @db.VarChar(100)
+  model             String?        @db.VarChar(100)
+  serialNumber      String?        @map("serial_number") @db.VarChar(100)
+  description       String?
+  purchaseDate      DateTime?      @map("purchase_date") @db.Date
+  purchaseCost      Decimal?       @map("purchase_cost") @db.Decimal(14, 2)
+  vendor            String?        @db.VarChar(200)
+  invoiceNumber     String?        @map("invoice_number") @db.VarChar(100)
+  warrantyStartDate DateTime?      @map("warranty_start_date") @db.Date
+  warrantyEndDate   DateTime?      @map("warranty_end_date") @db.Date
+  amcDetails        String?        @map("amc_details")
+  locationId        String?        @map("location_id") @db.Uuid
+  departmentId      String?        @map("department_id") @db.Uuid
+  condition         AssetCondition
+  status            AssetStatus    @default(AVAILABLE)
+  remarks           String?
+  // Values for the category's custom fields, checked by the API against its definitions.
+  customValues      Json           @default("{}") @map("custom_values")
+  createdById       String         @map("created_by_id") @db.Uuid
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  category   AssetCategory         @relation(fields: [categoryId], references: [id], onDelete: Restrict, map: "fk_assets_category_id")
+  location   Location?             @relation(fields: [locationId], references: [id], onDelete: Restrict, map: "fk_assets_location_id")
+  department Department?           @relation(fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_assets_department_id")
+  createdBy  User                  @relation("asset_created_by", fields: [createdById], references: [id], onDelete: Restrict, map: "fk_assets_created_by_id")
+  events     AssetLifecycleEvent[]
+
+  @@index([categoryId], map: "idx_assets_category_id")
+  @@index([locationId], map: "idx_assets_location_id")
+  @@index([departmentId], map: "idx_assets_department_id")
+  @@index([status], map: "idx_assets_status")
+  @@index([createdById], map: "idx_assets_created_by_id")
+  @@map("assets")
+}
+
+// One counter per category; incremented atomically inside the asset create transaction.
+model AssetTagSequence {
+  categoryId String @id(map: "pk_asset_tag_sequences") @map("category_id") @db.Uuid
+  lastValue  Int    @map("last_value")
+
+  category AssetCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict, map: "fk_asset_tag_sequences_category_id")
+
+  @@map("asset_tag_sequences")
+}
+
+// Every status change of an asset, oldest first. Never updated or deleted.
+model AssetLifecycleEvent {
+  id         String       @id(map: "pk_asset_lifecycle_events") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId    String       @map("asset_id") @db.Uuid
+  // Null for the registration event.
+  fromStatus AssetStatus? @map("from_status")
+  toStatus   AssetStatus  @map("to_status")
+  reason     String?
+  actorId    String       @map("actor_id") @db.Uuid
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Restrict, map: "fk_asset_lifecycle_events_asset_id")
+  actor User  @relation(fields: [actorId], references: [id], onDelete: Restrict, map: "fk_asset_lifecycle_events_actor_id")
+
+  @@index([assetId, createdAt], map: "idx_asset_lifecycle_events_asset_created_at")
+  @@index([actorId], map: "idx_asset_lifecycle_events_actor_id")
+  @@map("asset_lifecycle_events")
 }

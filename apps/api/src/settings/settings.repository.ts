@@ -45,4 +45,9 @@ export class SettingsRepository {
     });
     return count === 0 ? null : this.find(database);
   }
+
+  /** T64: once any asset has a cost, the organization currency gives those numbers meaning. */
+  async anyAssetHasCost(database: DatabaseClient): Promise<boolean> {
+    return (await database.asset.count({ where: { purchaseCost: { not: null } } })) > 0;
+  }
 }

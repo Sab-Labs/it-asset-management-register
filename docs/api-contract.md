@@ -80,6 +80,19 @@ Request and response fields, with their limits, are in `input-output.md`; which 
 
 The PATCH body holds every field plus `expectedUpdatedAt`; a missing or null field is `VALIDATION_FAILED`, and unknown fields are refused. Currency is an ISO 4217 code; the time zone is a canonical IANA name or `UTC`; the tag prefix is 1–10 capital letters or digits; reminder days are 1–6 different whole numbers from 0 to 365, stored furthest first. One `settings.update` audit row names the changed fields, never their values.
 
+### Assets
+
+| Method | Path                  | Permission                                | Success                          | Errors                                                                                                                                                                 |
+| ------ | --------------------- | ----------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/assets`             | `assets.read` or `assets.read.department` | 200 page of assets               | 400, 401, 403                                                                                                                                                          |
+| GET    | `/assets/:id`         | same                                      | 200 asset                        | 404 (missing or outside scope), 401, 403                                                                                                                               |
+| GET    | `/assets/:id/history` | same                                      | 200 status history, newest first | 404, 401, 403                                                                                                                                                          |
+| POST   | `/assets`             | `assets.manage`                           | 201 asset                        | 400 `VALIDATION_FAILED`, `INVALID_CATEGORY`, `INVALID_LOCATION`, `INVALID_DEPARTMENT`, `INVALID_WARRANTY_DATES`, `INVALID_CUSTOM_VALUES`; 409 `SERIAL_TAKEN`; 401, 403 |
+| PATCH  | `/assets/:id`         | `assets.manage`                           | 200 asset                        | as POST, plus 404 and 409 `STALE_UPDATE`                                                                                                                               |
+| PATCH  | `/assets/:id/status`  | `assets.manage`                           | 200 asset                        | 400; 404; 409 `INVALID_STATUS_TRANSITION`, `STALE_UPDATE`; 401, 403                                                                                                    |
+
+The list filters are `search` (tag, name, serial, manufacturer, model), `status`, `condition`, `categoryId`, `departmentId`, `locationId`, with `sortBy` `assetTag`, `name`, `purchaseDate` or `createdAt`. A Department Manager always gets their own department, whatever `departmentId` says. The tag (`PREFIX-CATEGORY-000001`), status and creator are never accepted from the client. The cost is a decimal string with at most 2 decimals; dates are `YYYY-MM-DD`. PATCH needs every editable field plus `customValues` and `expectedUpdatedAt`; the category cannot change (AST-1). The status endpoint allows only Available ↔ Lost, with a reason. A settings PATCH that changes the currency once any asset has a cost is refused with 409 `CURRENCY_IN_USE`.
+
 ### Master data
 
 Each of the four resources has the same five endpoints.
@@ -101,11 +114,12 @@ Each of the four resources has the same five endpoints.
 
 Resource-specific `400` codes:
 
-| Resource    | Codes                                                                                                                          |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Departments | `INVALID_MANAGER`                                                                                                              |
-| Categories  | `DUPLICATE_FIELD_KEY`                                                                                                          |
-| Employees   | `INVALID_DEPARTMENT`, `INVALID_LOCATION`, `INVALID_MANAGER`, `REPORTING_CYCLE`, `INVALID_USER` (and 409 `USER_ALREADY_LINKED`) |
+| Resource              | Codes                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Departments           | `INVALID_MANAGER`                                                                                                              |
+| Categories            | `INVALID_CATEGORY`, `INVALID_WARRANTY_DATES`, `INVALID_CUSTOM_VALUES`                                                          | 400 | Asset category inactive or missing; warranty ends before it starts; extra field values do not match the category |
+| `DUPLICATE_FIELD_KEY` |
+| Employees             | `INVALID_DEPARTMENT`, `INVALID_LOCATION`, `INVALID_MANAGER`, `REPORTING_CYCLE`, `INVALID_USER` (and 409 `USER_ALREADY_LINKED`) |
 
 Employee lists also accept `departmentId` and `locationId` filters.
 
@@ -132,6 +146,9 @@ Employee lists also accept `departmentId` and `locationId` filters.
 | `METHOD_NOT_ALLOWED`                                                                | 405  |                                                                          |
 | `CODE_TAKEN`, `NAME_TAKEN`, `EMAIL_TAKEN`                                           | 409  | Unique value already used                                                |
 | `STALE_UPDATE`                                                                      | 409  | `expectedUpdatedAt` does not match                                       |
+| `SERIAL_TAKEN`                                                                      | 409  | Another asset has this serial number (case-insensitive)                  |
+| `INVALID_STATUS_TRANSITION`                                                         | 409  | The asset cannot move to that status from its current one                |
+| `CURRENCY_IN_USE`                                                                   | 409  | The currency cannot change while assets have costs                       |
 | `LAST_SUPER_ADMIN`                                                                  | 409  | Would leave no active Super Admin                                        |
 | `CANNOT_CHANGE_OWN_STATUS`, `CANNOT_CHANGE_OWN_ROLES`                               | 409  | Self-action refused                                                      |
 | `USE_CHANGE_PASSWORD`                                                               | 409  | An administrator tried to reset their own password; use change-password  |
@@ -149,14 +166,14 @@ Codes are stable: clients may depend on them; messages may change.
 
 Named now so the shape stays consistent; details are fixed when each module is designed.
 
-| Week | Module                  | Endpoints                                                                                                         |
-| ---- | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| 2    | Assets and documents    | `/assets` (list, get, create, update, status), `/assets/:id/documents` (upload, list, download), `/assets/export` |
-| 2    | Allocation, returns     | `/assignments` (create, acknowledge, list), `/returns` (create, inspect, approve)                                 |
-| 3    | Transfers               | `/transfers` (create, acknowledge, approve, list)                                                                 |
-| 3    | Maintenance             | `/maintenance-requests` (create, assign, update status, attachments)                                              |
-| 3    | Warranty and AMC        | `/assets/:id/warranties`, `/assets/:id/amc`, `/warranties/expiring`                                               |
-| 3    | Lifecycle, depreciation | `/assets/:id/lifecycle`, `/assets/:id/retire`, `/assets/:id/depreciation`                                         |
-| 3    | Notifications           | `/notifications` (list, mark read)                                                                                |
-| 4    | Dashboard, reports      | `/dashboard/summary`, `/reports/:reportId` (+ CSV and Excel export)                                               |
-| 4    | Audit, settings         | `/audit-logs` (Super Admin), `/settings`                                                                          |
+| Week | Module                  | Endpoints                                                                         |
+| ---- | ----------------------- | --------------------------------------------------------------------------------- |
+| 2    | Asset documents, export | `/assets/:id/documents` (upload, list, download), `/assets/export`                |
+| 2    | Allocation, returns     | `/assignments` (create, acknowledge, list), `/returns` (create, inspect, approve) |
+| 3    | Transfers               | `/transfers` (create, acknowledge, approve, list)                                 |
+| 3    | Maintenance             | `/maintenance-requests` (create, assign, update status, attachments)              |
+| 3    | Warranty and AMC        | `/assets/:id/warranties`, `/assets/:id/amc`, `/warranties/expiring`               |
+| 3    | Lifecycle, depreciation | `/assets/:id/lifecycle`, `/assets/:id/retire`, `/assets/:id/depreciation`         |
+| 3    | Notifications           | `/notifications` (list, mark read)                                                |
+| 4    | Dashboard, reports      | `/dashboard/summary`, `/reports/:reportId` (+ CSV and Excel export)               |
+| 4    | Audit, settings         | `/audit-logs` (Super Admin), `/settings`                                          |
