@@ -10,7 +10,26 @@ Governing documents, in `docs/`:
 
 ## Status
 
-Week 1 is in progress. The API for authentication, users, roles and master data (departments, locations, asset categories, employees) is built and tested. The web screens are being built. See `docs/requirements.md` for status by module.
+Week 1 is built and developer-tested: authentication, users and roles, and master data (departments, locations, asset categories, employees), in the API and the web app. User acceptance testing is in progress (`docs/uat/week-1-uat.md`). Week 2 (assets, allocation and returns) is planned. See `docs/requirements.md` for status by module.
+
+## Features
+
+Available now:
+
+- Sign-in with secure session cookies, sign-out, password change, and a forced change of temporary passwords.
+- Account lockout after repeated failed sign-ins, and rate limits on authentication.
+- User management: create users, assign roles, reset passwords, activate and deactivate, search and filter.
+- Five roles (Super Admin, Asset Manager, IT Support, Department Manager, Employee) with permission checks on every API call; pages and actions shown only to those allowed.
+- Master data: departments with a department head, office locations, asset categories with up to 20 custom fields (15 standard categories included), and employees with department, location, reporting manager and linked user account.
+- Department Managers see only their own department's employees.
+- An audit log of every change and sign-in, with no passwords or tokens in it.
+- My profile: view your account and update your contact number.
+
+Planned (see `docs/requirements.md`):
+
+- Week 2: asset register with generated tags, documents, CSV export, allocation and returns, organization settings.
+- Week 3: transfers, maintenance, warranty and AMC tracking, lifecycle, depreciation, notifications.
+- Week 4: dashboard, reports and deployment.
 
 ## Documentation
 
