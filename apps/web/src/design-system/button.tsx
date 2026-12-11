@@ -70,3 +70,22 @@ export function TextLink({ href, children }: TextLinkProps): ReactNode {
     </Link>
   );
 }
+
+export interface DownloadLinkProps {
+  readonly href: string;
+  readonly variant?: ButtonVariant;
+  readonly children: ReactNode;
+}
+
+/** A file download styled as a button: a plain anchor, so the browser fetches the file itself. */
+export function DownloadLink({
+  href,
+  variant = 'secondary',
+  children,
+}: DownloadLinkProps): ReactNode {
+  return (
+    <a href={href} download className={cn(BASE, VARIANTS[variant])}>
+      {children}
+    </a>
+  );
+}

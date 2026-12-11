@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import {
   Button,
-  ButtonLink,
   DataTable,
   EmptyState,
   Field,
@@ -15,10 +14,10 @@ import {
 } from '@/design-system';
 import { CONDITION_LABELS, STATUS_LABELS } from '@/features/assets/asset-format';
 import { activeCategories } from '@/features/assets/asset-options';
+import { AssetListActions } from '@/features/assets/asset-list-actions';
 import { AssetStatusBadge } from '@/features/assets/asset-status-badge';
 import { AccessDenied } from '@/features/shared/access-denied';
 import type { Asset, Page } from '@/lib/api-types';
-import { hasAnyPermission } from '@/lib/navigation';
 import { pageData } from '@/lib/page-data';
 import { readPage, readParam, toQuery } from '@/lib/query';
 import type { SearchParams } from '@/lib/query';
@@ -45,7 +44,6 @@ export default async function AssetsPage({
   );
   if (data === null) return <AccessDenied />;
   const categories = await activeCategories();
-  const canManage = hasAnyPermission(user.permissions, ['assets.manage']);
 
   return (
     <>
@@ -53,11 +51,11 @@ export default async function AssetsPage({
         title="Assets"
         description="The asset register."
         actions={
-          canManage ? (
-            <ButtonLink href="/assets/new" variant="primary">
-              Register asset
-            </ButtonLink>
-          ) : undefined
+          <AssetListActions
+            permissions={user.permissions}
+            filters={filters}
+            totalItems={data.totalItems}
+          />
         }
       />
       <FilterBar method="get" aria-label="Filter assets">

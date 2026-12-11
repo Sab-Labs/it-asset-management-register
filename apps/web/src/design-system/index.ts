@@ -1,7 +1,7 @@
 // The only place pages and features get UI from. Styling never leaves this folder.
 export { AppShell } from './app-shell';
 export type { AppShellProps, NavLink } from './app-shell';
-export { Button, ButtonLink, TextLink } from './button';
+export { Button, ButtonLink, DownloadLink, TextLink } from './button';
 export type { ButtonProps, ButtonVariant } from './button';
 export { ConfirmDialog } from './confirm-dialog';
 export { Alert, Badge, EmptyState, LoadingBlock } from './feedback';

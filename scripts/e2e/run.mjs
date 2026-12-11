@@ -136,6 +136,7 @@ async function checkAuditRows(results, databaseUrl, initialPassword) {
       'the asset registration and its two status changes are audited exactly',
       byAction.get('asset.create SUCCESS') === 1 && byAction.get('asset.status SUCCESS') === 2,
     );
+    results.check('the export is audited exactly once', byAction.get('asset.export SUCCESS') === 1);
   } finally {
     await prisma.$disconnect();
   }

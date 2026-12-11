@@ -18,6 +18,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   INVALID_TIME_ZONE: 'Choose a time zone from the list.',
   INVALID_REMINDER_DAYS: 'Each warranty reminder day may appear only once.',
   CURRENCY_IN_USE: 'The currency cannot change once assets have purchase costs recorded in it.',
+  EXPORT_TOO_LARGE: 'Too many assets to export at once. Narrow the filters and try again.',
   SERIAL_TAKEN: 'Another asset already has this serial number.',
   INVALID_CATEGORY: 'Choose an active asset category.',
   INVALID_LOCATION: 'Choose an active location.',

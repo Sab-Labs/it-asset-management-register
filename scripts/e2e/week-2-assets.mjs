@@ -1,5 +1,5 @@
 // Week 2, M2a: the asset register through the built web app (AST-E01 to AST-E03).
-// The audit check (AST-E04) runs with the other audit-row checks in run.mjs.
+// M2b: the CSV export (EXP-E01). The audit checks run with the others in run.mjs.
 
 export async function runAssets({ results, admin, roleClients }) {
   results.start('Asset register');
@@ -68,5 +68,33 @@ export async function runAssets({ results, admin, roleClients }) {
       history.json.length === 3 &&
       history.json[0]?.reason === 'E2E: found again',
     `lost ${lost?.status}, found ${found?.status}, history ${history?.json?.length}`,
+  );
+
+  // The export link is a plain download through the web origin, as a browser follows it.
+  const exported = await manager?.page(
+    `/api/v1/assets/export?columns=assetTag,name&search=${encodeURIComponent('E2E monitor')}`,
+  );
+  results.check(
+    'an Asset Manager downloads the CSV export with the asset in it',
+    exported?.status === 200 &&
+      // fetch's text() drops the byte-order mark; the API tests check it.
+      exported.html.replace(/^\uFEFF/, '').startsWith('Asset tag,Name\r\n') &&
+      exported.html.includes(`${asset.assetTag},E2E monitor\r\n`),
+    `status ${exported?.status}`,
+  );
+  results.check(
+    'the register page offers the export to the Asset Manager',
+    list?.status === 200 && list.html.includes('/api/v1/assets/export'),
+  );
+
+  const departmentManager = roleClients.department_manager?.client;
+  const refusedExport = await departmentManager?.api('GET', '/assets/export');
+  const departmentPage = await departmentManager?.page('/assets');
+  results.check(
+    'a Department Manager cannot export, and is not offered the link',
+    refusedExport?.status === 403 &&
+      departmentPage?.status === 200 &&
+      !departmentPage.html.includes('/api/v1/assets/export'),
+    `api ${refusedExport?.status}, page ${departmentPage?.status}`,
   );
 }
