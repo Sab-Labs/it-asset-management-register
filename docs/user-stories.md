@@ -93,12 +93,12 @@ Tests: `apps/api/test/master-data.integration.spec.ts`, `apps/api/src/employees/
 
 ## Module 4: Asset registration (Week 2)
 
-| Id    | Story                                                                       | Priority | Acceptance criteria to refine                                                             |
-| ----- | --------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------- |
-| US-30 | As AM, I want to register an asset with its details, so that it is tracked. | P2       | Built, Web (M2a): tag generated and unique; serial unique when present (BR-08, BR-09)     |
-| US-31 | As AM, I want to upload invoices, documents and images.                     | P2       | Allow-listed types and sizes; authorized download (BR-11, FUN-15)                         |
-| US-32 | As AM, I want to search, filter and export the register.                    | P2       | Built, Web (M2b): export rows match the filter; formula injection neutralized (BR-42)     |
-| US-33 | As DM, I want to see my department's assets; as EMP, my own.                | P2       | DM part built (M2a); EMP part comes with M4 (AST-3). Scope enforced on the server (BR-04) |
+| Id    | Story                                                                       | Priority | Acceptance criteria to refine                                                                                                        |
+| ----- | --------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| US-30 | As AM, I want to register an asset with its details, so that it is tracked. | P2       | Built, Web (M2a): tag generated and unique; serial unique when present (BR-08, BR-09)                                                |
+| US-31 | As AM, I want to upload invoices, documents and images.                     | P2       | Built, Web (M3): allow-listed types and sizes; download only after a malware scan (BR-11, FUN-15, DOC-1); not mergeable until SEC-12 |
+| US-32 | As AM, I want to search, filter and export the register.                    | P2       | Built, Web (M2b): export rows match the filter; formula injection neutralized (BR-42)                                                |
+| US-33 | As DM, I want to see my department's assets; as EMP, my own.                | P2       | DM part built (M2a); EMP part comes with M4 (AST-3). Scope enforced on the server (BR-04)                                            |
 
 ## Modules 6–8: Allocation, returns, transfers (Weeks 2–3)
 

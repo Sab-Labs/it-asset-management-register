@@ -1,3 +1,4 @@
+import { isAbsolute, resolve } from 'node:path';
 import { parsePort } from './parse-port';
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
@@ -25,6 +26,8 @@ export interface AppConfig {
   readonly rateLimitPerMinute: number;
   /** Applies to credential endpoints such as login. */
   readonly strictRateLimitPerMinute: number;
+  /** Absolute folder for uploaded document bytes, outside the web root (DOC-2). */
+  readonly uploadDir: string;
 }
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -85,6 +88,25 @@ function readOrigin(environment: Environment, problems: string[]): string {
   return value;
 }
 
+function readUploadDir(
+  environment: Environment,
+  isProduction: boolean,
+  problems: string[],
+): string {
+  const value = environment['UPLOAD_DIR']?.trim();
+  if (value === undefined || value === '') {
+    if (isProduction) {
+      problems.push('UPLOAD_DIR is required in production');
+    }
+    // Development and tests: a git-ignored folder under the working directory.
+    return resolve('var/uploads');
+  }
+  if (!isAbsolute(value)) {
+    problems.push('UPLOAD_DIR must be an absolute path');
+  }
+  return resolve(value);
+}
+
 /**
  * Reads and validates all configuration at startup. Every problem is reported at once,
  * by variable name and never by value, and the API refuses to start.
@@ -131,6 +153,8 @@ export function readAppConfig(environment: Environment): AppConfig {
     problems,
   );
 
+  const uploadDir = readUploadDir(environment, isProduction, problems);
+
   if (problems.length > 0) {
     throw new Error(`Invalid configuration: ${problems.join('; ')}`);
   }
@@ -148,5 +172,6 @@ export function readAppConfig(environment: Environment): AppConfig {
     trustProxy: environment['TRUST_PROXY']?.trim() || 'loopback',
     rateLimitPerMinute,
     strictRateLimitPerMinute,
+    uploadDir,
   };
 }

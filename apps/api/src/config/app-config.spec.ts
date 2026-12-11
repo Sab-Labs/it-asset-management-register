@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { readAppConfig } from './app-config';
 
 // Synthetic values only; none of these is a real credential.
@@ -22,11 +23,16 @@ describe('readAppConfig', () => {
       trustProxy: 'loopback',
       rateLimitPerMinute: 120,
       strictRateLimitPerMinute: 10,
+      uploadDir: resolve('var/uploads'),
     });
   });
 
   it('turns Swagger off by default in production', () => {
-    const config = readAppConfig({ ...VALID, NODE_ENV: 'production' });
+    const config = readAppConfig({
+      ...VALID,
+      NODE_ENV: 'production',
+      UPLOAD_DIR: resolve('/srv/uploads'),
+    });
 
     expect(config.isProduction).toBe(true);
     expect(config.isSwaggerEnabled).toBe(false);
@@ -41,6 +47,7 @@ describe('readAppConfig', () => {
       TRUST_PROXY: '1',
       RATE_LIMIT_PER_MINUTE: '500',
       STRICT_RATE_LIMIT_PER_MINUTE: '3',
+      UPLOAD_DIR: resolve('/srv/synthetic-uploads'),
     });
 
     expect(config).toMatchObject({
@@ -50,7 +57,20 @@ describe('readAppConfig', () => {
       trustProxy: '1',
       rateLimitPerMinute: 500,
       strictRateLimitPerMinute: 3,
+      uploadDir: resolve('/srv/synthetic-uploads'),
     });
+  });
+
+  it('requires an absolute UPLOAD_DIR in production (DOC-2)', () => {
+    const production = { ...VALID, NODE_ENV: 'production', COOKIE_SECURE: 'true' };
+
+    expect(() => readAppConfig(production)).toThrow('UPLOAD_DIR is required in production');
+    expect(() => readAppConfig({ ...production, UPLOAD_DIR: 'relative/uploads' })).toThrow(
+      'UPLOAD_DIR must be an absolute path',
+    );
+    expect(readAppConfig({ ...production, UPLOAD_DIR: resolve('/srv/uploads') }).uploadDir).toBe(
+      resolve('/srv/uploads'),
+    );
   });
 
   it.each([

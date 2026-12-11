@@ -42,13 +42,15 @@ model User {
   createdAt                  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  userRoles       UserRole[]            @relation("user_roles_user")
-  roleAssignments UserRole[]            @relation("user_roles_assigned_by")
-  employee        Employee?
-  refreshTokens   RefreshToken[]
-  auditLogs       AuditLog[]
-  assetsCreated   Asset[]               @relation("asset_created_by")
-  assetEvents     AssetLifecycleEvent[]
+  userRoles         UserRole[]            @relation("user_roles_user")
+  roleAssignments   UserRole[]            @relation("user_roles_assigned_by")
+  employee          Employee?
+  refreshTokens     RefreshToken[]
+  auditLogs         AuditLog[]
+  assetsCreated     Asset[]               @relation("asset_created_by")
+  assetEvents       AssetLifecycleEvent[]
+  documentsUploaded AssetDocument[]       @relation("asset_document_uploaded_by")
+  documentsRemoved  AssetDocument[]       @relation("asset_document_removed_by")
 
   @@map("users")
 }
@@ -306,6 +308,7 @@ model Asset {
   department Department?           @relation(fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_assets_department_id")
   createdBy  User                  @relation("asset_created_by", fields: [createdById], references: [id], onDelete: Restrict, map: "fk_assets_created_by_id")
   events     AssetLifecycleEvent[]
+  documents  AssetDocument[]
 
   @@index([categoryId], map: "idx_assets_category_id")
   @@index([locationId], map: "idx_assets_location_id")
@@ -342,4 +345,47 @@ model AssetLifecycleEvent {
   @@index([assetId, createdAt], map: "idx_asset_lifecycle_events_asset_created_at")
   @@index([actorId], map: "idx_asset_lifecycle_events_actor_id")
   @@map("asset_lifecycle_events")
+}
+
+enum AssetDocumentKind {
+  INVOICE  @map("invoice")
+  DOCUMENT @map("document")
+  IMAGE    @map("image")
+
+  @@map("asset_document_kind")
+}
+
+enum DocumentScanStatus {
+  QUARANTINED @map("quarantined")
+  CLEAN       @map("clean")
+
+  @@map("document_scan_status")
+}
+
+/// Files attached to an asset (M3, FUN-15). Bytes live in UPLOAD_DIR under storage_name.
+model AssetDocument {
+  id           String             @id(map: "pk_asset_documents") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId      String             @map("asset_id") @db.Uuid
+  kind         AssetDocumentKind
+  // Sanitized, display-only; never used as a path.
+  name         String             @db.VarChar(200)
+  storageName  String             @map("storage_name") @db.Uuid
+  contentType  String             @map("content_type") @db.VarChar(50)
+  sizeBytes    Int                @map("size_bytes")
+  sha256       String             @db.Char(64)
+  scanStatus   DocumentScanStatus @default(QUARANTINED) @map("scan_status")
+  uploadedById String             @map("uploaded_by_id") @db.Uuid
+  uploadedAt   DateTime           @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+  removedAt    DateTime?          @map("removed_at") @db.Timestamptz(3)
+  removedById  String?            @map("removed_by_id") @db.Uuid
+
+  asset      Asset @relation(fields: [assetId], references: [id], onDelete: Restrict, map: "fk_asset_documents_asset_id")
+  uploadedBy User  @relation("asset_document_uploaded_by", fields: [uploadedById], references: [id], onDelete: Restrict, map: "fk_asset_documents_uploaded_by_id")
+  removedBy  User? @relation("asset_document_removed_by", fields: [removedById], references: [id], onDelete: Restrict, map: "fk_asset_documents_removed_by_id")
+
+  @@unique([storageName], map: "uq_asset_documents_storage_name")
+  @@index([assetId, uploadedAt], map: "idx_asset_documents_asset_uploaded_at")
+  @@index([uploadedById], map: "idx_asset_documents_uploaded_by_id")
+  @@index([removedById], map: "idx_asset_documents_removed_by_id")
+  @@map("asset_documents")
 }

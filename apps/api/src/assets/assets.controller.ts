@@ -30,6 +30,11 @@ import { getRequestOrigin } from '../common/app-request';
 import type { AppRequest, AuthContext } from '../common/app-request';
 import { ErrorResponseDto } from '../common/error-response.dto';
 import { EXPORT_COLUMNS, parseExportColumns } from './asset-csv';
+import { AssetDocumentRepository } from './documents/asset-document.repository';
+import { AssetDocumentsController } from './documents/asset-documents.controller';
+import { DocumentStorage } from './documents/document-storage';
+import { FILE_SCANNER, UnconfiguredFileScanner } from './documents/file-scanner';
+import { ManageDocumentsUseCase } from './documents/manage-documents.use-case';
 import { toDbCondition, toDbStatus } from './asset-rules';
 import { AssetRepository } from './asset.repository';
 import {
@@ -248,7 +253,17 @@ export class AssetsController {
 }
 
 @Module({
-  controllers: [AssetsController],
-  providers: [AssetRepository, AssetQueriesUseCase, ManageAssetUseCase, ExportAssetsUseCase],
+  controllers: [AssetsController, AssetDocumentsController],
+  providers: [
+    AssetRepository,
+    AssetQueriesUseCase,
+    ManageAssetUseCase,
+    ExportAssetsUseCase,
+    AssetDocumentRepository,
+    ManageDocumentsUseCase,
+    DocumentStorage,
+    // Fails closed until Security chooses a scanner (SEC-12, DOC-3).
+    { provide: FILE_SCANNER, useClass: UnconfiguredFileScanner },
+  ],
 })
 export class AssetsModule {}

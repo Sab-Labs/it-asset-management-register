@@ -5,15 +5,17 @@
 // secrets are never changed. Build first: `npm run build`, then `npm run e2e`.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { connect } from 'node:net';
-import { dirname, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { Results, WEB_ORIGIN } from './lib.mjs';
 import { runSignOut, runWeek1 } from './week-1.mjs';
 import { runAssets } from './week-2-assets.mjs';
+import { runDocuments } from './week-2-documents.mjs';
 import { runSettings } from './week-2-settings.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -137,6 +139,10 @@ async function checkAuditRows(results, databaseUrl, initialPassword) {
       byAction.get('asset.create SUCCESS') === 1 && byAction.get('asset.status SUCCESS') === 2,
     );
     results.check('the export is audited exactly once', byAction.get('asset.export SUCCESS') === 1);
+    results.check(
+      'the upload is audited exactly once',
+      byAction.get('asset.document.upload SUCCESS') === 1,
+    );
   } finally {
     await prisma.$disconnect();
   }
@@ -159,7 +165,9 @@ async function main() {
   const prismaCli = apiRequire.resolve('prisma/build/index.js');
   const webRequire = createRequire(resolve(webDir, 'package.json'));
   const nextCli = webRequire.resolve('next/dist/bin/next');
-  const apiEnv = { ...process.env, DATABASE_URL: databaseUrl };
+  // Uploads go to a throwaway folder that is removed afterwards (DOC-2).
+  const uploadDir = join(tmpdir(), `itam-e2e-uploads-${randomBytes(6).toString('hex')}`);
+  const apiEnv = { ...process.env, DATABASE_URL: databaseUrl, UPLOAD_DIR: uploadDir };
 
   console.log('e2e: resetting the throwaway database and seeding a synthetic admin');
   runStep(
@@ -189,6 +197,7 @@ async function main() {
     });
     await runSettings({ results, admin: state.admin, roleClients: state.roleClients });
     await runAssets({ results, admin: state.admin, roleClients: state.roleClients });
+    await runDocuments({ results, roleClients: state.roleClients });
     await runSignOut({ results, admin: state.admin });
     await checkAuditRows(results, databaseUrl, initialPassword);
   } catch (error) {
@@ -199,6 +208,7 @@ async function main() {
     );
   } finally {
     for (const server of servers) stopServer(server);
+    rmSync(uploadDir, { recursive: true, force: true });
   }
 
   console.log(`\n${results.passed}/${results.items.length} checks passed`);

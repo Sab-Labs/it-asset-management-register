@@ -77,6 +77,25 @@ export class Client {
     return { status: response.status, json, headers: response.headers, text };
   }
 
+  /** Multipart upload, as the browser sends it: fetch sets the boundary header itself. */
+  async upload(path, form) {
+    const response = await fetch(`${this.base}/api/v1${path}`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { Origin: WEB_ORIGIN, Cookie: this.cookieHeader() },
+      body: form,
+    });
+    this.absorb(response);
+    const text = await response.text();
+    let json = null;
+    try {
+      json = text === '' ? null : JSON.parse(text);
+    } catch {
+      json = null;
+    }
+    return { status: response.status, json, headers: response.headers, text };
+  }
+
   async page(path) {
     const response = await fetch(`${this.base}${path}`, {
       redirect: 'manual',

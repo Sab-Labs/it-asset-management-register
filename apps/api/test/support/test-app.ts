@@ -1,6 +1,9 @@
 import type { Server } from 'node:http';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
+import type { TestingModuleBuilder } from '@nestjs/testing';
 import request from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
 import { configureApp } from '../../src/app-setup';
@@ -40,19 +43,26 @@ export function buildTestConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     COOKIE_SECURE: 'false',
     RATE_LIMIT_PER_MINUTE: UNLIMITED,
     STRICT_RATE_LIMIT_PER_MINUTE: UNLIMITED,
+    // A folder per test process, outside the repository.
+    UPLOAD_DIR: join(tmpdir(), `itam-test-uploads-${String(process.pid)}`),
   });
   return { ...base, ...overrides };
 }
 
-export async function createTestApp(overrides: Partial<AppConfig> = {}): Promise<TestApp> {
+/** Builds the real application; `adjust` may replace providers, such as the file scanner. */
+export async function createTestApp(
+  overrides: Partial<AppConfig> = {},
+  adjust: (builder: TestingModuleBuilder) => TestingModuleBuilder = (builder) => builder,
+): Promise<TestApp> {
   const config = buildTestConfig(overrides);
-  const moduleRef = await Test.createTestingModule({
-    imports: [AppModule],
-    controllers: [ProbeController],
-  })
-    .overrideProvider(APP_CONFIG)
-    .useValue(config)
-    .compile();
+  const moduleRef = await adjust(
+    Test.createTestingModule({
+      imports: [AppModule],
+      controllers: [ProbeController],
+    })
+      .overrideProvider(APP_CONFIG)
+      .useValue(config),
+  ).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>();
   app.useLogger(false);
   configureApp(app, config);

@@ -38,28 +38,30 @@ Every signed-in user, whatever their roles, may also:
 
 ## 2. Endpoint → permission
 
-| Endpoint                                                                                       | Requires                                             |
-| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /health`                             | Public                                               |
-| `GET /auth/me`, `POST /auth/change-password`                                                   | Session (allowed while a password change is pending) |
-| `GET`, `PATCH /profile`                                                                        | Session                                              |
-| `GET /users`, `GET /users/:id`                                                                 | `users.read`                                         |
-| `POST /users`, `PATCH /users/:id`, `PATCH /users/:id/status`, `POST /users/:id/reset-password` | `admin.users.manage`                                 |
-| `PUT /users/:id/roles`                                                                         | `admin.roles.assign`                                 |
-| `GET /roles`                                                                                   | `roles.read`                                         |
-| `GET /departments`, `/departments/:id`                                                         | `departments.read`                                   |
-| `POST`, `PATCH /departments…`                                                                  | `admin.departments.manage`                           |
-| `GET /locations`, `/locations/:id`                                                             | `locations.read`                                     |
-| `POST`, `PATCH /locations…`                                                                    | `admin.locations.manage`                             |
-| `GET /asset-categories`, `/asset-categories/:id`                                               | `categories.read`                                    |
-| `POST`, `PATCH /asset-categories…`                                                             | `admin.categories.manage`                            |
-| `GET /employees`, `/employees/:id`                                                             | `employees.read` **or** `employees.read.department`  |
-| `POST`, `PATCH /employees…`                                                                    | `admin.employees.manage`                             |
-| `GET /settings`                                                                                | `settings.read`                                      |
-| `PATCH /settings`                                                                              | `admin.settings.manage`                              |
-| `GET /assets`, `/assets/:id`, `/assets/:id/history`                                            | `assets.read` **or** `assets.read.department`        |
-| `POST /assets`, `PATCH /assets/:id`, `PATCH /assets/:id/status`                                | `assets.manage`                                      |
-| `GET /assets/export`                                                                           | `assets.export`, then the asset read scope           |
+| Endpoint                                                                                       | Requires                                                                 |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /health`                             | Public                                                                   |
+| `GET /auth/me`, `POST /auth/change-password`                                                   | Session (allowed while a password change is pending)                     |
+| `GET`, `PATCH /profile`                                                                        | Session                                                                  |
+| `GET /users`, `GET /users/:id`                                                                 | `users.read`                                                             |
+| `POST /users`, `PATCH /users/:id`, `PATCH /users/:id/status`, `POST /users/:id/reset-password` | `admin.users.manage`                                                     |
+| `PUT /users/:id/roles`                                                                         | `admin.roles.assign`                                                     |
+| `GET /roles`                                                                                   | `roles.read`                                                             |
+| `GET /departments`, `/departments/:id`                                                         | `departments.read`                                                       |
+| `POST`, `PATCH /departments…`                                                                  | `admin.departments.manage`                                               |
+| `GET /locations`, `/locations/:id`                                                             | `locations.read`                                                         |
+| `POST`, `PATCH /locations…`                                                                    | `admin.locations.manage`                                                 |
+| `GET /asset-categories`, `/asset-categories/:id`                                               | `categories.read`                                                        |
+| `POST`, `PATCH /asset-categories…`                                                             | `admin.categories.manage`                                                |
+| `GET /employees`, `/employees/:id`                                                             | `employees.read` **or** `employees.read.department`                      |
+| `POST`, `PATCH /employees…`                                                                    | `admin.employees.manage`                                                 |
+| `GET /settings`                                                                                | `settings.read`                                                          |
+| `PATCH /settings`                                                                              | `admin.settings.manage`                                                  |
+| `GET /assets`, `/assets/:id`, `/assets/:id/history`                                            | `assets.read` **or** `assets.read.department`                            |
+| `POST /assets`, `PATCH /assets/:id`, `PATCH /assets/:id/status`                                | `assets.manage`                                                          |
+| `GET /assets/export`                                                                           | `assets.export`, then the asset read scope                               |
+| `POST /assets/:id/documents`, `DELETE /assets/:id/documents/:documentId`                       | `assets.manage`, then the asset read scope                               |
+| `GET /assets/:id/documents`, `GET /assets/:id/documents/:documentId/download`                  | `assets.read` **or** `assets.read.department`, then the asset read scope |
 
 ## 3. Object-level and business rules
 
@@ -69,6 +71,7 @@ These are checked in use cases, after the permission check.
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | A caller with only `employees.read.department` sees only employees of their own department. Other employees return **404**, as if they did not exist. A caller with no employee record or no department sees none.                                           | `apps/api/src/employees/use-cases/employee-queries.use-case.ts` (`resolveEmployeeScope`) |
 | A caller with only `assets.read.department` sees only assets whose department is their own; others return **404** and log `authz.denied`. A Department Manager with no department gets **403**. (Department reach through an open assignment comes with M4.) |
+| Documents follow their asset: a document on an asset outside the caller's scope returns **404**. A removed document returns 404; a document not yet cleared by the malware scan returns 409 `DOCUMENT_NOT_AVAILABLE` and is never sent.                      | `apps/api/src/assets/documents/manage-documents.use-case.ts`                             |
 | Nobody can change their own status or their own roles (`CANNOT_CHANGE_OWN_STATUS`, `CANNOT_CHANGE_OWN_ROLES`).                                                                                                                                               | `apps/api/src/users/user-rules.ts`                                                       |
 | An administrator resets their own password through change-password, not reset (`USE_CHANGE_PASSWORD`).                                                                                                                                                       | `reset-user-password.use-case.ts`                                                        |
 | Only a Super Admin can change a Super Admin account or grant the Super Admin role.                                                                                                                                                                           | `user-rules.ts` (`assertMayManage`, `resolveRoleIds`)                                    |

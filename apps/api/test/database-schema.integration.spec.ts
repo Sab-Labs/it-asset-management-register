@@ -519,5 +519,93 @@ describe('database schema constraints', () => {
       expect(await prisma.asset.count()).toBe(0);
       expect(await prisma.assetLifecycleEvent.count()).toBe(0);
     });
+
+    describe('asset documents', () => {
+      let assetId: string;
+
+      beforeEach(async () => {
+        assetId = (await createAsset()).id;
+      });
+
+      function createDocument(data: Partial<Prisma.AssetDocumentUncheckedCreateInput> = {}) {
+        return prisma.assetDocument.create({
+          data: {
+            assetId,
+            kind: 'INVOICE',
+            name: 'Invoice.pdf',
+            storageName: crypto.randomUUID(),
+            contentType: 'application/pdf',
+            sizeBytes: 100,
+            sha256: 'a'.repeat(64),
+            uploadedById: creatorId,
+            ...data,
+          },
+          select: { id: true },
+        });
+      }
+
+      it('starts quarantined and current', async () => {
+        const { id } = await createDocument();
+        const document = await prisma.assetDocument.findUniqueOrThrow({ where: { id } });
+        expect(document).toMatchObject({ scanStatus: 'QUARANTINED', removedAt: null });
+      });
+
+      it('rejects a document for an unknown asset', async () => {
+        await expect(createDocument({ assetId: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_documents_asset_id|Foreign key/,
+        );
+      });
+
+      it('rejects a reused storage name', async () => {
+        const storageName = crypto.randomUUID();
+        await createDocument({ storageName });
+        await expect(createDocument({ storageName })).rejects.toThrow(
+          /uq_asset_documents_storage_name|Unique constraint/,
+        );
+      });
+
+      it('accepts 1 byte and 10 MB, and rejects 0 bytes and 10 MB + 1', async () => {
+        await createDocument({ sizeBytes: 1 });
+        await createDocument({ sizeBytes: 10 * 1024 * 1024 });
+        await expect(createDocument({ sizeBytes: 0 })).rejects.toThrow(
+          /ck_asset_documents_size_bytes/,
+        );
+        await expect(createDocument({ sizeBytes: 10 * 1024 * 1024 + 1 })).rejects.toThrow(
+          /ck_asset_documents_size_bytes/,
+        );
+      });
+
+      it('rejects a content type outside the allow-list', async () => {
+        await expect(createDocument({ contentType: 'image/svg+xml' })).rejects.toThrow(
+          /ck_asset_documents_content_type/,
+        );
+      });
+
+      it('rejects a PDF as an image', async () => {
+        await createDocument({ kind: 'IMAGE', contentType: 'image/png' });
+        await expect(createDocument({ kind: 'IMAGE' })).rejects.toThrow(
+          /ck_asset_documents_image_kind/,
+        );
+      });
+
+      it('rejects a blank name and a malformed checksum', async () => {
+        await expect(createDocument({ name: '  ' })).rejects.toThrow(
+          /ck_asset_documents_name_not_blank/,
+        );
+        await expect(createDocument({ sha256: 'xyz' })).rejects.toThrow(
+          /ck_asset_documents_sha256_format/,
+        );
+      });
+
+      it('needs the removal time and remover together', async () => {
+        await expect(createDocument({ removedAt: new Date() })).rejects.toThrow(
+          /ck_asset_documents_removal/,
+        );
+        await expect(createDocument({ removedById: creatorId })).rejects.toThrow(
+          /ck_asset_documents_removal/,
+        );
+        await createDocument({ removedAt: new Date(), removedById: creatorId });
+      });
+    });
   });
 });
