@@ -14,6 +14,9 @@ const MESSAGES: Readonly<Record<string, string>> = {
   FORBIDDEN: 'You do not have permission to do this.',
   RATE_LIMITED: 'Too many attempts. Wait a minute and try again.',
   VALIDATION_FAILED: 'Some fields are not valid.',
+  INVALID_CURRENCY: 'Choose a currency from the list.',
+  INVALID_TIME_ZONE: 'Choose a time zone from the list.',
+  INVALID_REMINDER_DAYS: 'Each warranty reminder day may appear only once.',
 };
 
 export class ApiError extends Error {

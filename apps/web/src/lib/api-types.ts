@@ -132,3 +132,13 @@ export interface Employee {
   readonly createdAt: string;
   readonly updatedAt: string;
 }
+
+export interface OrganizationSettings {
+  readonly name: string;
+  readonly currency: string;
+  readonly timeZone: string;
+  readonly assetTagPrefix: string;
+  readonly allocationApprovalEnabled: boolean;
+  readonly warrantyReminderDays: readonly number[];
+  readonly updatedAt: string;
+}

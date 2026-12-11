@@ -23,6 +23,11 @@ describe('visibleNavItems', () => {
     expect(hrefs(['employees.read.department'])).toContain('/employees');
   });
 
+  it('shows settings only to holders of admin.settings.manage', () => {
+    expect(hrefs(['admin.settings.manage'])).toContain('/settings');
+    expect(hrefs(['settings.read'])).not.toContain('/settings');
+  });
+
   it('shows users only with users.read', () => {
     expect(hrefs(['users.read'])).toContain('/users');
     expect(hrefs(['admin.users.manage'])).not.toContain('/users');

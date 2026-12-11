@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { Results, WEB_ORIGIN } from './lib.mjs';
 import { runSignOut, runWeek1 } from './week-1.mjs';
+import { runSettings } from './week-2-settings.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const apiDir = resolve(root, 'apps/api');
@@ -126,6 +127,10 @@ async function checkAuditRows(results, databaseUrl, initialPassword) {
       rows.every((row) => row.traceId !== null || row.action === 'user.seeded'),
     );
     results.check('failed sign-ins are audited', (byAction.get('auth.login FAILURE') ?? 0) >= 2);
+    results.check(
+      'the settings change is audited exactly once',
+      byAction.get('settings.update SUCCESS') === 1,
+    );
   } finally {
     await prisma.$disconnect();
   }
@@ -176,6 +181,7 @@ async function main() {
       adminEmail: ADMIN_EMAIL,
       adminInitialPassword: initialPassword,
     });
+    await runSettings({ results, admin: state.admin, roleClients: state.roleClients });
     await runSignOut({ results, admin: state.admin });
     await checkAuditRows(results, databaseUrl, initialPassword);
   } catch (error) {

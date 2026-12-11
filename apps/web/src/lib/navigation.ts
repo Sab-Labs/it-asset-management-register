@@ -16,6 +16,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: '/departments', label: 'Departments', anyOf: ['departments.read'] },
   { href: '/locations', label: 'Locations', anyOf: ['locations.read'] },
   { href: '/asset-categories', label: 'Asset categories', anyOf: ['categories.read'] },
+  { href: '/settings', label: 'Settings', anyOf: ['admin.settings.manage'] },
   { href: '/profile', label: 'My profile', anyOf: [] },
 ];
 
