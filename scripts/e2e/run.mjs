@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { Results, WEB_ORIGIN } from './lib.mjs';
 import { runSignOut, runWeek1 } from './week-1.mjs';
+import { runAssets } from './week-2-assets.mjs';
 import { runSettings } from './week-2-settings.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -131,6 +132,10 @@ async function checkAuditRows(results, databaseUrl, initialPassword) {
       'the settings change is audited exactly once',
       byAction.get('settings.update SUCCESS') === 1,
     );
+    results.check(
+      'the asset registration and its two status changes are audited exactly',
+      byAction.get('asset.create SUCCESS') === 1 && byAction.get('asset.status SUCCESS') === 2,
+    );
   } finally {
     await prisma.$disconnect();
   }
@@ -182,6 +187,7 @@ async function main() {
       adminInitialPassword: initialPassword,
     });
     await runSettings({ results, admin: state.admin, roleClients: state.roleClients });
+    await runAssets({ results, admin: state.admin, roleClients: state.roleClients });
     await runSignOut({ results, admin: state.admin });
     await checkAuditRows(results, databaseUrl, initialPassword);
   } catch (error) {

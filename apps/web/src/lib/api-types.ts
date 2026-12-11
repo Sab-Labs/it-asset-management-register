@@ -142,3 +142,42 @@ export interface OrganizationSettings {
   readonly warrantyReminderDays: readonly number[];
   readonly updatedAt: string;
 }
+
+export type AssetStatus =
+  'available' | 'reserved' | 'assigned' | 'pending_inspection' | 'maintenance' | 'retired' | 'lost';
+
+export type AssetCondition = 'new' | 'good' | 'fair' | 'damaged';
+
+export interface Asset {
+  readonly id: string;
+  readonly assetTag: string;
+  readonly name: string;
+  readonly category: { readonly id: string; readonly code: string; readonly name: string };
+  readonly manufacturer: string | null;
+  readonly model: string | null;
+  readonly serialNumber: string | null;
+  readonly description: string | null;
+  readonly purchaseDate: string | null;
+  readonly purchaseCost: string | null;
+  readonly vendor: string | null;
+  readonly invoiceNumber: string | null;
+  readonly warrantyStartDate: string | null;
+  readonly warrantyEndDate: string | null;
+  readonly amcDetails: string | null;
+  readonly location: NamedReference | null;
+  readonly department: NamedReference | null;
+  readonly condition: AssetCondition;
+  readonly status: AssetStatus;
+  readonly remarks: string | null;
+  readonly customValues: Readonly<Record<string, string | number | boolean>>;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface AssetHistoryEntry {
+  readonly fromStatus: AssetStatus | null;
+  readonly toStatus: AssetStatus;
+  readonly reason: string | null;
+  readonly actorEmail: string | null;
+  readonly createdAt: string;
+}

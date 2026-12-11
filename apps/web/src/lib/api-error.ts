@@ -17,6 +17,16 @@ const MESSAGES: Readonly<Record<string, string>> = {
   INVALID_CURRENCY: 'Choose a currency from the list.',
   INVALID_TIME_ZONE: 'Choose a time zone from the list.',
   INVALID_REMINDER_DAYS: 'Each warranty reminder day may appear only once.',
+  CURRENCY_IN_USE: 'The currency cannot change once assets have purchase costs recorded in it.',
+  SERIAL_TAKEN: 'Another asset already has this serial number.',
+  INVALID_CATEGORY: 'Choose an active asset category.',
+  INVALID_LOCATION: 'Choose an active location.',
+  INVALID_DEPARTMENT: 'Choose an active department.',
+  INVALID_WARRANTY_DATES: 'The warranty cannot end before it starts.',
+  INVALID_CUSTOM_VALUES:
+    "Check the category's extra fields: a required one may be empty or a value has the wrong type.",
+  INVALID_STATUS_TRANSITION:
+    'This status change is not allowed for the asset in its current status.',
 };
 
 export class ApiError extends Error {
