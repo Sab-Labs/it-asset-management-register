@@ -26,16 +26,16 @@ API integration tests create and use a separate `<database>_test` database, rebu
 
 ## 3. Coverage floors
 
-Enforced by `coverageThreshold` in `apps/api/package.json`; the run fails below them.
+API floors are enforced by `coverageThreshold` in `apps/api/package.json`, web floors by `coverage.thresholds` in `apps/web/vitest.config.mts`; either run fails below them. Both count every source file; the only exclusion is generated code (CG §3, CC-05).
 
-| Scope            | Lines | Branches |
-| ---------------- | ----: | -------: |
-| Whole API        |   80% |      70% |
-| `src/auth/`      |   90% |      90% |
-| `src/users/`     |   90% |      90% |
-| `src/employees/` |   90% |      90% |
+| Scope                                                                                                                                 | Lines | Branches |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ----: | -------: |
+| Whole API                                                                                                                             |   80% |      70% |
+| API `src/auth/`, `src/users/`, `src/employees/`, `src/settings/`, `src/assets/`, `src/assignments/`, `src/returns/`, `src/transfers/` |   90% |      90% |
+| Whole web app (`apps/web/src`, pages and design system included)                                                                      |   80% |      70% |
+| Web `src/lib/` (session, API access, error handling)                                                                                  |   90% |      90% |
 
-The web app will get the same global floor once its tests are in place.
+Until 2026-12-14 the web run counted only `src/lib` and `src/features`; measured over all of `src` it was then 69% / 57%. Every page now has a `page.test.tsx` driven by `src/testing/page-harness.tsx`.
 
 ## 4. REQ §11 mandatory scenarios
 
