@@ -26,11 +26,13 @@ import { AccessDenied } from '@/features/shared/access-denied';
 import { describeMove, TRANSFER_KIND_LABELS } from '@/features/transfers/transfer-format';
 import { TransferForm } from '@/features/transfers/transfer-form';
 import { TransferStatusBadge } from '@/features/transfers/transfer-status-badge';
+import { AssetWarrantyCard } from '@/features/warranty/asset-warranty-card';
 import type {
   Asset,
   AssetCategory,
   AssetDocument,
   AssetHistoryEntry,
+  AssetWarranty,
   OrganizationSettings,
   Page,
   Transfer,
@@ -68,13 +70,16 @@ export default async function AssetPage({
     'transfers.read',
     'transfers.read.department',
   ]);
-  const [history, settings, documents, transfers] = await Promise.all([
+  // The warranty views need assets.read; department-scoped readers do not get them.
+  const canSeeWarranty = hasAnyPermission(user.permissions, ['assets.read']);
+  const [history, settings, documents, transfers, warranty] = await Promise.all([
     serverGet<AssetHistoryEntry[]>(`${apiPath}/history`),
     serverGet<OrganizationSettings>('/settings'),
     canSeeDocuments ? serverGet<AssetDocument[]>(`${apiPath}/documents`) : null,
     canSeeTransfers
       ? serverGet<Page<Transfer>>(`/transfers?assetId=${encodeURIComponent(asset.id)}&pageSize=20`)
       : null,
+    canSeeWarranty ? serverGet<AssetWarranty>(`${apiPath}/warranty`) : null,
   ]);
   const currency = settings.ok ? settings.data.currency : 'USD';
   const canManage = hasAnyPermission(user.permissions, ['assets.manage']);
@@ -108,6 +113,8 @@ export default async function AssetPage({
             { label: 'Invoice number', value: text(asset.invoiceNumber) },
             { label: 'Warranty start', value: formatDate(asset.warrantyStartDate) },
             { label: 'Warranty end', value: formatDate(asset.warrantyEndDate) },
+            { label: 'Warranty provider', value: text(asset.warrantyProvider) },
+            { label: 'Warranty reference', value: text(asset.warrantyReference) },
             { label: 'AMC details', value: text(asset.amcDetails) },
             { label: 'Location', value: asset.location?.name ?? '—' },
             { label: 'Department', value: asset.department?.name ?? '—' },
@@ -170,6 +177,14 @@ export default async function AssetPage({
             />
           )}
         </Card>
+      )}
+      {warranty === null || !warranty.ok ? null : (
+        <AssetWarrantyCard
+          assetId={asset.id}
+          data={warranty.data}
+          currency={currency}
+          canManage={hasAnyPermission(user.permissions, ['warranty.manage'])}
+        />
       )}
       {canManage ? (
         <Stack>

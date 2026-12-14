@@ -31,6 +31,8 @@ const asset: Asset = {
   invoiceNumber: null,
   warrantyStartDate: null,
   warrantyEndDate: null,
+  warrantyProvider: null,
+  warrantyReference: null,
   amcDetails: null,
   location: { id: '00000000-0000-4000-8000-00000000f501', name: 'Head office' },
   department: null,

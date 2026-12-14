@@ -5,6 +5,7 @@ import type {
   AssetCategory,
   AssetDocument,
   AssetHistoryEntry,
+  AssetWarranty,
   Department,
   Employee,
   Location,
@@ -52,6 +53,8 @@ const asset: Asset = {
   invoiceNumber: null,
   warrantyStartDate: null,
   warrantyEndDate: null,
+  warrantyProvider: null,
+  warrantyReference: null,
   amcDetails: null,
   location: { id: '00000000-0000-4000-8000-00000000f501', name: 'Head office' },
   department: { id: '00000000-0000-4000-8000-00000000d501', name: 'Finance' },
@@ -220,6 +223,32 @@ function routes(
   };
 }
 
+const warranty: AssetWarranty = {
+  warranty: {
+    provider: 'Synthetic Warranty Ltd',
+    reference: 'W-1',
+    startDate: '2026-01-01',
+    endDate: '2027-01-01',
+    expiry: { state: 'active', daysLeft: 18, reminderDay: null },
+  },
+  contracts: [
+    {
+      id: '00000000-0000-4000-8000-00000000c801',
+      assetId: ID,
+      vendor: 'Synthetic AMC Co',
+      contractReference: 'AMC-1',
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+      cost: '300.00',
+      notes: null,
+      createdBy: 'manager@example.test',
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+      expiry: { state: 'expiring', daysLeft: 17, reminderDay: 30 },
+    },
+  ],
+};
+
 const fetched = (paths: readonly string[], prefix: string): boolean =>
   paths.some((path) => path.startsWith(prefix));
 
@@ -358,6 +387,39 @@ describe('asset record page', () => {
 
     expect(screen.getByText('Only an Available asset can be allocated.')).toBeTruthy();
     expect(screen.getByText("This asset's status changes through its workflow.")).toBeTruthy();
+  });
+
+  it('shows the warranty card, with contract forms only for warranty.manage (WAR-F04)', async () => {
+    mockApi(routes({ [`/assets/${ID}/warranty`]: warranty }, ['assets.read', 'warranty.manage']));
+
+    await renderPage(AssetPage(props));
+
+    expect(screen.getByRole('heading', { name: 'Warranty and AMC' })).toBeTruthy();
+    expect(screen.getByText('Active · 18 days left')).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'AMC contracts' })).toBeTruthy();
+    expect(screen.getByText('Expires in 17 days')).toBeTruthy();
+    expect(screen.getByText('€300.00')).toBeTruthy();
+    expect(screen.getByRole('form', { name: 'Add AMC contract' })).toBeTruthy();
+    expect(screen.getByRole('form', { name: 'Edit contract AMC-1' })).toBeTruthy();
+  });
+
+  it('shows the warranty card read-only to a reader without warranty.manage (WAR-F04)', async () => {
+    mockApi(routes({ [`/assets/${ID}/warranty`]: warranty }, ['assets.read']));
+
+    await renderPage(AssetPage(props));
+
+    expect(screen.getByRole('heading', { name: 'Warranty and AMC' })).toBeTruthy();
+    expect(screen.queryByRole('form', { name: 'Add AMC contract' })).toBeNull();
+    expect(screen.queryByRole('form', { name: 'Edit contract AMC-1' })).toBeNull();
+  });
+
+  it('does not ask for the warranty without assets.read (WAR-F04)', async () => {
+    const api = mockApi(routes({}, ['assets.read.department']));
+
+    await renderPage(AssetPage(props));
+
+    expect(screen.queryByRole('heading', { name: 'Warranty and AMC' })).toBeNull();
+    expect(fetched(api.paths, `/assets/${ID}/warranty`)).toBe(false);
   });
 
   it('falls back when settings, history, documents and transfers cannot be read', async () => {

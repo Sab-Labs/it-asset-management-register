@@ -54,6 +54,8 @@ const ASSET: Asset = {
   invoiceNumber: null,
   warrantyStartDate: null,
   warrantyEndDate: null,
+  warrantyProvider: null,
+  warrantyReference: null,
   amcDetails: null,
   location: null,
   department: { id: 'd-1', name: 'IT' },
@@ -165,6 +167,8 @@ describe('AssetForm (register)', () => {
         invoiceNumber: null,
         warrantyStartDate: null,
         warrantyEndDate: null,
+        warrantyProvider: null,
+        warrantyReference: null,
         amcDetails: null,
         locationId: null,
         departmentId: 'd-1',
@@ -174,6 +178,23 @@ describe('AssetForm (register)', () => {
       },
     });
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/assets/a-1'));
+  });
+
+  it('sends the warranty provider and reference, trimmed (WAR-F01)', async () => {
+    const { calls } = mockFetchSequence({ status: 201, body: ASSET });
+    render(<AssetForm {...OPTIONS} />);
+
+    type('Name', 'Synthetic monitor');
+    type('Category', 'c-monitor');
+    type('Warranty provider', ' Synthetic Warranty Ltd ');
+    type('Warranty reference', 'W-123');
+    fireEvent.click(screen.getByRole('button', { name: 'Register asset' }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]?.body).toMatchObject({
+      warrantyProvider: 'Synthetic Warranty Ltd',
+      warrantyReference: 'W-123',
+    });
   });
 
   it.each(['12.345', '-5', 'abc'])('refuses the cost %p without calling the API', async (cost) => {

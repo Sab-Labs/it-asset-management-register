@@ -205,6 +205,8 @@ export interface Asset {
   readonly invoiceNumber: string | null;
   readonly warrantyStartDate: string | null;
   readonly warrantyEndDate: string | null;
+  readonly warrantyProvider: string | null;
+  readonly warrantyReference: string | null;
   readonly amcDetails: string | null;
   readonly location: NamedReference | null;
   readonly department: NamedReference | null;
@@ -300,4 +302,63 @@ export interface Transfer {
   readonly cancelReason: string | null;
   readonly completedAt: string | null;
   readonly updatedAt: string;
+}
+
+export type ExpiryState = 'active' | 'expiring' | 'expired';
+
+/** Counted from today in the organization's time zone; reminderDay is the interval reached. */
+export interface Expiry {
+  readonly state: ExpiryState;
+  readonly daysLeft: number;
+  readonly reminderDay: number | null;
+}
+
+export interface AssetReference {
+  readonly id: string;
+  readonly assetTag: string;
+  readonly name: string;
+}
+
+export interface AmcContract {
+  readonly id: string;
+  readonly assetId: string;
+  readonly vendor: string;
+  readonly contractReference: string;
+  readonly startDate: string;
+  readonly endDate: string;
+  readonly cost: string | null;
+  readonly notes: string | null;
+  readonly createdBy: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly expiry: Expiry;
+}
+
+export interface AssetWarranty {
+  readonly warranty: {
+    readonly provider: string | null;
+    readonly reference: string | null;
+    readonly startDate: string | null;
+    readonly endDate: string | null;
+    readonly expiry: Expiry | null;
+  };
+  readonly contracts: readonly AmcContract[];
+}
+
+export interface WarrantyItem {
+  readonly asset: AssetReference;
+  readonly warrantyProvider: string | null;
+  readonly warrantyReference: string | null;
+  readonly warrantyEndDate: string;
+  readonly expiry: Expiry;
+}
+
+export interface AmcItem {
+  readonly id: string;
+  readonly asset: AssetReference;
+  readonly vendor: string;
+  readonly contractReference: string;
+  readonly startDate: string;
+  readonly endDate: string;
+  readonly expiry: Expiry;
 }

@@ -31,6 +31,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   INVALID_LOCATION: 'Choose an active location.',
   INVALID_DEPARTMENT: 'Choose an active department.',
   INVALID_WARRANTY_DATES: 'The warranty cannot end before it starts.',
+  INVALID_CONTRACT_DATES: 'The contract cannot end before it starts.',
+  AMC_OVERLAP: 'This contract overlaps another AMC contract for the same asset. Change the dates.',
   INVALID_CUSTOM_VALUES:
     "Check the category's extra fields: a required one may be empty or a value has the wrong type.",
   INVALID_STATUS_TRANSITION:

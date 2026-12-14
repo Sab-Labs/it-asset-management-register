@@ -37,6 +37,8 @@ type TextKey =
   | 'invoiceNumber'
   | 'warrantyStartDate'
   | 'warrantyEndDate'
+  | 'warrantyProvider'
+  | 'warrantyReference'
   | 'amcDetails'
   | 'locationId'
   | 'departmentId'
@@ -67,6 +69,8 @@ const FIELDS: readonly TextSpec[] = [
   { key: 'invoiceNumber', label: 'Invoice number', kind: 'text', maxLength: 100 },
   { key: 'warrantyStartDate', label: 'Warranty start date', kind: 'date' },
   { key: 'warrantyEndDate', label: 'Warranty end date', kind: 'date' },
+  { key: 'warrantyProvider', label: 'Warranty provider', kind: 'text', maxLength: 200 },
+  { key: 'warrantyReference', label: 'Warranty reference', kind: 'text', maxLength: 100 },
   { key: 'amcDetails', label: 'AMC details', kind: 'textarea', maxLength: 2000 },
   { key: 'locationId', label: 'Location', kind: 'location' },
   { key: 'departmentId', label: 'Department', kind: 'department' },
@@ -94,6 +98,8 @@ function initialText(asset: Asset | undefined): Record<TextKey, string> {
     invoiceNumber: asset?.invoiceNumber ?? '',
     warrantyStartDate: asset?.warrantyStartDate ?? '',
     warrantyEndDate: asset?.warrantyEndDate ?? '',
+    warrantyProvider: asset?.warrantyProvider ?? '',
+    warrantyReference: asset?.warrantyReference ?? '',
     amcDetails: asset?.amcDetails ?? '',
     locationId: asset?.location?.id ?? '',
     departmentId: asset?.department?.id ?? '',
@@ -185,6 +191,8 @@ export function AssetForm({
       invoiceNumber: orNull(text.invoiceNumber),
       warrantyStartDate: orNull(text.warrantyStartDate),
       warrantyEndDate: orNull(text.warrantyEndDate),
+      warrantyProvider: orNull(text.warrantyProvider),
+      warrantyReference: orNull(text.warrantyReference),
       amcDetails: orNull(text.amcDetails),
       locationId: orNull(text.locationId),
       departmentId: orNull(text.departmentId),

@@ -23,6 +23,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'Transfers',
     anyOf: ['transfers.read', 'transfers.read.department'],
   },
+  { href: '/warranty', label: 'Warranty and AMC', anyOf: ['assets.read'] },
   { href: '/my-assets', label: 'My assets', anyOf: ['assets.read.own'] },
   { href: '/users', label: 'Users', anyOf: ['users.read'] },
   {
