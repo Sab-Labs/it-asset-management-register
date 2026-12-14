@@ -6,18 +6,21 @@ import {
   EmptyState,
   PageHeader,
   Pagination,
+  Stack,
   Text,
   TextLink,
 } from '@/design-system';
 import { formatDate } from '@/features/assets/asset-format';
 import { AssignmentActions } from '@/features/assignments/assignment-actions';
 import { AssignmentStatusBadge } from '@/features/assignments/assignment-status-badge';
+import { MaintenanceStatusBadge } from '@/features/maintenance/maintenance-status-badge';
+import { ReportProblemForm } from '@/features/maintenance/report-problem-form';
 import { AcknowledgeReturnButton } from '@/features/returns/acknowledge-return-button';
 import { ReturnStatusBadge } from '@/features/returns/return-status-badge';
 import { AccessDenied } from '@/features/shared/access-denied';
 import { TransferActions } from '@/features/transfers/transfer-actions';
 import { describeMove } from '@/features/transfers/transfer-format';
-import type { AssetReturn, Assignment, Page, Transfer } from '@/lib/api-types';
+import type { AssetReturn, Assignment, MaintenanceRequest, Page, Transfer } from '@/lib/api-types';
 import { pageData } from '@/lib/page-data';
 import { readPage, toQuery } from '@/lib/query';
 import type { SearchParams } from '@/lib/query';
@@ -46,6 +49,19 @@ export default async function MyAssetsPage({
       `/me/transfers${toQuery({ status: 'pending_acknowledgement', pageSize: 20 })}`,
     ),
   );
+
+  // Repair requests I raised or work on (REQ Module 10).
+  const maintenance = pageData(
+    await serverGet<Page<MaintenanceRequest>>(
+      `/me/maintenance-requests${toQuery({ pageSize: 20 })}`,
+    ),
+  );
+  const heldAssets = data.items
+    .filter((assignment) => assignment.status === 'active')
+    .map((assignment) => ({
+      value: assignment.asset.id,
+      label: `${assignment.asset.assetTag} · ${assignment.asset.name}`,
+    }));
 
   return (
     <>
@@ -134,6 +150,38 @@ export default async function MyAssetsPage({
           />
         </Card>
       )}
+      <Card
+        title="My maintenance requests"
+        description="Problems you reported, or repairs assigned to you, newest first."
+      >
+        <Stack>
+          {maintenance === null || maintenance.items.length === 0 ? (
+            <Text muted>No maintenance requests.</Text>
+          ) : (
+            <DataTable
+              caption="My maintenance requests"
+              rows={maintenance.items}
+              rowKey={(record) => record.id}
+              columns={[
+                {
+                  header: 'Asset',
+                  cell: (record) => (
+                    <TextLink href={`/maintenance/${record.id}`}>
+                      {`${record.asset.assetTag} · ${record.asset.name}`}
+                    </TextLink>
+                  ),
+                },
+                {
+                  header: 'Status',
+                  cell: (record) => <MaintenanceStatusBadge status={record.status} />,
+                },
+                { header: 'Problem', cell: (record) => record.issueDescription },
+              ]}
+            />
+          )}
+          {heldAssets.length === 0 ? null : <ReportProblemForm assets={heldAssets} />}
+        </Stack>
+      </Card>
       <Card title="My returns" description="Assets you have handed back, newest first.">
         {returns === null || returns.items.length === 0 ? (
           <Text muted>You have not returned any assets.</Text>

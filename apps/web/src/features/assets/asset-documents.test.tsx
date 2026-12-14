@@ -168,3 +168,37 @@ describe('AssetDocuments remove', () => {
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
   });
 });
+
+describe('AssetDocuments on a maintenance ticket (MNR-F06)', () => {
+  const BASE = '/maintenance-requests/m-1/documents';
+
+  it('uploads a service report to the ticket and downloads from it, without removing', async () => {
+    const { calls } = mockFetchSequence({ status: 201, body: document() });
+    render(
+      <AssetDocuments
+        assetId="a-1"
+        canManage={false}
+        canUpload
+        basePath={BASE}
+        uploadKinds={['service_report', 'invoice']}
+        documents={[document({ kind: 'service_report', name: 'Report.pdf' })]}
+      />,
+    );
+
+    const table = within(screen.getByRole('table', { name: 'Documents' }));
+    expect(table.getByText('Service report')).toBeTruthy();
+    expect(table.getByRole('link', { name: 'Download Report.pdf' }).getAttribute('href')).toBe(
+      `/api/v1${BASE}/d-1/download`,
+    );
+    expect(table.queryByRole('button', { name: /Remove/ })).toBeNull();
+    const kinds = Array.from(screen.getAllByRole('option')).map((option) => option.textContent);
+    expect(kinds).toEqual(['Service report', 'Invoice']);
+
+    choose(pdf());
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]?.url).toBe(`/api/v1${BASE}`);
+    expect(calls[0]?.form?.get('kind')).toBe('service_report');
+  });
+});

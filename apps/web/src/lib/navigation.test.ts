@@ -36,6 +36,14 @@ describe('visibleNavItems', () => {
     expect(hrefs(['assignments.acknowledge'])).not.toContain('/assignments');
   });
 
+  it('shows maintenance to queue readers and technicians only (MNR-F07)', () => {
+    expect(hrefs(['maintenance.read'])).toContain('/maintenance');
+    expect(hrefs(['maintenance.read.department'])).toContain('/maintenance');
+    expect(hrefs(['maintenance.work'])).toContain('/maintenance');
+    expect(hrefs(['maintenance.request'])).not.toContain('/maintenance');
+    expect(hrefs(['maintenance.manage'])).not.toContain('/maintenance');
+  });
+
   it('shows warranty and AMC to holders of assets.read only (WAR-F06)', () => {
     expect(hrefs(['assets.read'])).toContain('/warranty');
     expect(hrefs(['assets.read.department'])).not.toContain('/warranty');

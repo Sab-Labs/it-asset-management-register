@@ -229,7 +229,7 @@ export interface AssetHistoryEntry {
 
 export interface AssetDocument {
   readonly id: string;
-  readonly kind: 'invoice' | 'document' | 'image';
+  readonly kind: 'invoice' | 'document' | 'image' | 'service_report';
   readonly name: string;
   readonly contentType: string;
   readonly sizeBytes: number;
@@ -361,4 +361,48 @@ export interface AmcItem {
   readonly startDate: string;
   readonly endDate: string;
   readonly expiry: Expiry;
+}
+
+export type MaintenancePriority = 'low' | 'medium' | 'high' | 'critical';
+
+export type MaintenanceStatus =
+  'open' | 'assigned' | 'in_progress' | 'pending_parts' | 'completed' | 'cancelled';
+
+/** A repair ticket for one asset (REQ Module 10). */
+export interface MaintenanceRequest {
+  readonly id: string;
+  readonly asset: {
+    readonly id: string;
+    readonly assetTag: string;
+    readonly name: string;
+    readonly status: AssetStatus;
+  };
+  readonly issueDescription: string;
+  readonly priority: MaintenancePriority;
+  readonly status: MaintenanceStatus;
+  readonly assignedTo: { readonly id: string; readonly email: string } | null;
+  readonly serviceProvider: string | null;
+  readonly repairCost: string | null;
+  readonly startDate: string | null;
+  readonly completionDate: string | null;
+  readonly priorAssetStatus: AssetStatus | null;
+  readonly resolutionNotes: string | null;
+  readonly cancelReason: string | null;
+  readonly raisedBy: { readonly id: string; readonly email: string };
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface MaintenanceEvent {
+  readonly fromStatus: MaintenanceStatus | null;
+  readonly toStatus: MaintenanceStatus;
+  readonly note: string | null;
+  readonly actor: string | null;
+  readonly createdAt: string;
+}
+
+export interface Technician {
+  readonly id: string;
+  readonly email: string;
+  readonly fullName: string | null;
 }

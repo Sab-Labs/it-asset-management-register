@@ -1,6 +1,7 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
+  MaintenanceRequest,
   Asset,
   AssetCategory,
   AssetDocument,
@@ -456,5 +457,97 @@ describe('asset record page', () => {
     });
 
     expect(await pageExit(AssetPage(props))).toBe('notFound');
+  });
+
+  describe('maintenance card (MNR-F02)', () => {
+    const ticket: MaintenanceRequest = {
+      id: '00000000-0000-4000-8000-00000000d901',
+      asset: { id: ID, assetTag: asset.assetTag, name: asset.name, status: 'available' },
+      issueDescription: 'Fan is loud',
+      priority: 'critical',
+      status: 'in_progress',
+      assignedTo: null,
+      serviceProvider: null,
+      repairCost: null,
+      startDate: '2026-12-14',
+      completionDate: null,
+      priorAssetStatus: 'available',
+      resolutionNotes: null,
+      cancelReason: null,
+      raisedBy: { id: '00000000-0000-4000-8000-0000000000c1', email: 'holder@example.test' },
+      createdAt: '2026-12-14T09:00:00.000Z',
+      updatedAt: '2026-12-14T09:00:00.000Z',
+    };
+    const held = (employeeId: string): Asset => ({
+      ...asset,
+      status: 'assigned',
+      currentAssignment: {
+        id: ASSIGNMENT_ID,
+        status: 'active',
+        employee: { id: employeeId, employeeCode: 'E-HOLD', fullName: 'Holder Person' },
+      },
+    });
+
+    it('lists the requests and offers the report form to a manager', async () => {
+      const api = mockApi(
+        routes({ '/maintenance-requests': pageOf([ticket]) }, [
+          'assets.read',
+          'maintenance.read',
+          'maintenance.manage',
+        ]),
+      );
+
+      await renderPage(AssetPage(props));
+
+      expect(api.paths).toContain(`/maintenance-requests?assetId=${ID}&pageSize=20`);
+      const table = within(
+        screen.getByRole('table', { name: 'Maintenance requests for this asset' }),
+      );
+      expect(table.getByRole('link', { name: 'Fan is loud' }).getAttribute('href')).toBe(
+        `/maintenance/${ticket.id}`,
+      );
+      expect(table.getByText('Critical')).toBeTruthy();
+      expect(screen.getByRole('form', { name: 'Report a problem' })).toBeTruthy();
+    });
+
+    it('lets the holder report a problem without reading the queue', async () => {
+      const api = mockApi(
+        routes({ [`/assets/${ID}`]: held(SELF_ID) }, ['assets.read.own', 'maintenance.request']),
+      );
+
+      await renderPage(AssetPage(props));
+
+      expect(fetched(api.paths, '/maintenance-requests')).toBe(false);
+      expect(screen.getByRole('heading', { name: 'Maintenance' })).toBeTruthy();
+      expect(screen.getByRole('form', { name: 'Report a problem' })).toBeTruthy();
+    });
+
+    it('does not offer the form to someone who does not hold the asset (MNT-1)', async () => {
+      mockApi(
+        routes({ [`/assets/${ID}`]: held(HOLDER_ID) }, [
+          'assets.read.department',
+          'maintenance.request',
+        ]),
+      );
+
+      await renderPage(AssetPage(props));
+
+      expect(screen.queryByRole('heading', { name: 'Maintenance' })).toBeNull();
+      expect(screen.queryByRole('form', { name: 'Report a problem' })).toBeNull();
+    });
+
+    it('says when there are no requests, or when the list cannot be read', async () => {
+      mockApi(
+        routes({ '/maintenance-requests': reply(500, apiError('INTERNAL')) }, [
+          'assets.read',
+          'maintenance.read',
+        ]),
+      );
+
+      await renderPage(AssetPage(props));
+
+      expect(screen.getByText('No maintenance requests yet.')).toBeTruthy();
+      expect(screen.queryByRole('form', { name: 'Report a problem' })).toBeNull();
+    });
   });
 });

@@ -1,6 +1,6 @@
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AssetReturn, Assignment, Transfer } from '@/lib/api-types';
+import type { AssetReturn, Assignment, MaintenanceRequest, Transfer } from '@/lib/api-types';
 import { apiError } from '@/testing/fetch-mock';
 import { mockApi, pageOf, params, renderPage, reply } from '@/testing/page-harness';
 import MyAssetsPage from './page';
@@ -12,6 +12,30 @@ vi.mock('next/link', async () => (await import('@/testing/page-harness')).link);
 afterEach(() => {
   cleanup();
 });
+
+const ticket: MaintenanceRequest = {
+  id: '00000000-0000-4000-8000-00000000d901',
+  asset: {
+    id: '00000000-0000-4000-8000-00000000a509',
+    assetTag: 'AST-PRINTER-000009',
+    name: 'Test printer',
+    status: 'assigned',
+  },
+  issueDescription: 'Paper jam',
+  priority: 'low',
+  status: 'open',
+  assignedTo: null,
+  serviceProvider: null,
+  repairCost: null,
+  startDate: null,
+  completionDate: null,
+  priorAssetStatus: null,
+  resolutionNotes: null,
+  cancelReason: null,
+  raisedBy: { id: '00000000-0000-4000-8000-0000000000a1', email: 'person@example.test' },
+  createdAt: '2026-12-14T09:00:00.000Z',
+  updatedAt: '2026-12-14T09:00:00.000Z',
+};
 
 const SELF = {
   id: '00000000-0000-4000-8000-0000000000e1',
@@ -125,6 +149,7 @@ describe('my assets page', () => {
       '/me/assignments': pageOf([assignment]),
       '/me/returns': pageOf([unacknowledgedReturn, acknowledgedReturn]),
       '/me/transfers': pageOf([incoming]),
+      '/me/maintenance-requests': pageOf([ticket]),
     });
 
     await renderPage(MyAssetsPage({ searchParams: params({}) }));
@@ -145,6 +170,11 @@ describe('my assets page', () => {
     expect(screen.getAllByRole('button', { name: 'Acknowledge return' })).toHaveLength(1);
     expect(screen.getByText('Acknowledged')).toBeTruthy();
     expect(api.paths).toContain('/me/transfers?status=pending_acknowledgement&pageSize=20');
+    expect(
+      screen.getByRole('link', { name: 'AST-PRINTER-000009 · Test printer' }).getAttribute('href'),
+    ).toBe(`/maintenance/${ticket.id}`);
+    // Only active allocations can be reported, and this one still waits for acknowledgement.
+    expect(screen.queryByRole('form', { name: 'Report a problem' })).toBeNull();
   });
 
   it('says so when nothing is allocated, incoming or returned', async () => {
@@ -152,6 +182,7 @@ describe('my assets page', () => {
       '/me/assignments': pageOf([]),
       '/me/returns': pageOf([]),
       '/me/transfers': pageOf([]),
+      '/me/maintenance-requests': pageOf([]),
     });
 
     await renderPage(MyAssetsPage({ searchParams: params({ page: '2' }) }));
@@ -167,6 +198,7 @@ describe('my assets page', () => {
       '/me/assignments': pageOf([{ ...assignment, status: 'active' }]),
       '/me/returns': reply(403, apiError('FORBIDDEN')),
       '/me/transfers': reply(403, apiError('FORBIDDEN')),
+      '/me/maintenance-requests': reply(403, apiError('FORBIDDEN')),
     });
 
     await renderPage(MyAssetsPage({ searchParams: params({}) }));
@@ -175,6 +207,10 @@ describe('my assets page', () => {
     expect(screen.queryByRole('button', { name: 'Acknowledge receipt' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Incoming transfers' })).toBeNull();
     expect(screen.getByText('You have not returned any assets.')).toBeTruthy();
+    // A held asset can be reported even when the request list itself is refused.
+    expect(screen.getByText('No maintenance requests.')).toBeTruthy();
+    expect(screen.getByRole('form', { name: 'Report a problem' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'AST-LAPTOP-000001 · Test laptop' })).toBeTruthy();
   });
 
   it('links to the next page of my allocations', async () => {
@@ -182,6 +218,7 @@ describe('my assets page', () => {
       '/me/assignments': { ...pageOf([assignment]), totalItems: 21, totalPages: 2 },
       '/me/returns': pageOf([]),
       '/me/transfers': pageOf([]),
+      '/me/maintenance-requests': pageOf([]),
     });
 
     await renderPage(MyAssetsPage({ searchParams: params({}) }));

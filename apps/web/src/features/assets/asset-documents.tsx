@@ -28,7 +28,15 @@ export interface AssetDocumentsProps {
   readonly assetId: string;
   readonly documents: readonly AssetDocument[];
   readonly canManage: boolean;
+  /** A maintenance ticket's documents live under the ticket (MNT-6). */
+  readonly basePath?: string;
+  /** Defaults to canManage. */
+  readonly canUpload?: boolean;
+  readonly uploadKinds?: readonly DocumentKind[];
 }
+
+type DocumentKind = AssetDocument['kind'];
+const ASSET_KINDS: readonly DocumentKind[] = ['invoice', 'document', 'image'];
 
 // The API's limits (DOC-1); checked here only to save a pointless upload.
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -39,6 +47,7 @@ const KIND_LABELS: Readonly<Record<AssetDocument['kind'], string>> = {
   invoice: 'Invoice',
   document: 'Document',
   image: 'Image',
+  service_report: 'Service report',
 };
 
 export function formatSize(bytes: number): string {
@@ -47,11 +56,18 @@ export function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function AssetDocuments({ assetId, documents, canManage }: AssetDocumentsProps): ReactNode {
-  const base = `/assets/${encodeURIComponent(assetId)}/documents`;
+export function AssetDocuments({
+  assetId,
+  documents,
+  canManage,
+  basePath,
+  canUpload = canManage,
+  uploadKinds = ASSET_KINDS,
+}: AssetDocumentsProps): ReactNode {
+  const base = basePath ?? `/assets/${encodeURIComponent(assetId)}/documents`;
   return (
     <Stack>
-      {canManage ? <UploadForm path={base} /> : null}
+      {canUpload ? <UploadForm path={base} kinds={uploadKinds} /> : null}
       {documents.length === 0 ? (
         <EmptyState
           title="No documents"
@@ -105,10 +121,16 @@ export function AssetDocuments({ assetId, documents, canManage }: AssetDocuments
   );
 }
 
-function UploadForm({ path }: { readonly path: string }): ReactNode {
+function UploadForm({
+  path,
+  kinds,
+}: {
+  readonly path: string;
+  readonly kinds: readonly DocumentKind[];
+}): ReactNode {
   const router = useRouter();
   const [file, setFile] = useState<File>();
-  const [kind, setKind] = useState<AssetDocument['kind']>('invoice');
+  const [kind, setKind] = useState<DocumentKind>(kinds[0] ?? 'invoice');
   const [fileError, setFileError] = useState<string>();
   const [outcome, setOutcome] = useState<{ tone: 'success' | 'danger'; text: string }>();
   const [isBusy, setIsBusy] = useState(false);
@@ -165,13 +187,13 @@ function UploadForm({ path }: { readonly path: string }): ReactNode {
             name="kind"
             value={kind}
             onChange={(event) => {
-              const value = event.target.value;
-              if (value === 'invoice' || value === 'document' || value === 'image') setKind(value);
+              const match = kinds.find((candidate) => candidate === event.target.value);
+              if (match !== undefined) setKind(match);
             }}
           >
-            {Object.entries(KIND_LABELS).map(([value, label]) => (
+            {kinds.map((value) => (
               <option key={value} value={value}>
-                {label}
+                {KIND_LABELS[value]}
               </option>
             ))}
           </Select>

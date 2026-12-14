@@ -32,6 +32,15 @@ const MESSAGES: Readonly<Record<string, string>> = {
   INVALID_DEPARTMENT: 'Choose an active department.',
   INVALID_WARRANTY_DATES: 'The warranty cannot end before it starts.',
   INVALID_CONTRACT_DATES: 'The contract cannot end before it starts.',
+  MAINTENANCE_OPEN:
+    'This asset already has an open maintenance request. Follow that request instead.',
+  MAINTENANCE_IN_PROGRESS:
+    'This asset is being repaired. Wait until the maintenance request is completed or cancelled.',
+  INVALID_MAINTENANCE_STATE:
+    'This maintenance request has moved on. Reload the page to see its current state.',
+  ASSET_NOT_SERVICEABLE: 'This asset cannot be sent for maintenance in its current status.',
+  INVALID_TECHNICIAN: 'Choose an active user who works on maintenance requests.',
+  INVALID_COMPLETION_DATE: 'The completion date cannot be before work started or in the future.',
   AMC_OVERLAP: 'This contract overlaps another AMC contract for the same asset. Change the dates.',
   INVALID_CUSTOM_VALUES:
     "Check the category's extra fields: a required one may be empty or a value has the wrong type.",

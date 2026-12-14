@@ -26,6 +26,9 @@ import { AccessDenied } from '@/features/shared/access-denied';
 import { describeMove, TRANSFER_KIND_LABELS } from '@/features/transfers/transfer-format';
 import { TransferForm } from '@/features/transfers/transfer-form';
 import { TransferStatusBadge } from '@/features/transfers/transfer-status-badge';
+import { MAINTENANCE_PRIORITY_LABELS } from '@/features/maintenance/maintenance-format';
+import { MaintenanceStatusBadge } from '@/features/maintenance/maintenance-status-badge';
+import { ReportProblemForm } from '@/features/maintenance/report-problem-form';
 import { AssetWarrantyCard } from '@/features/warranty/asset-warranty-card';
 import type {
   Asset,
@@ -33,6 +36,7 @@ import type {
   AssetDocument,
   AssetHistoryEntry,
   AssetWarranty,
+  MaintenanceRequest,
   OrganizationSettings,
   Page,
   Transfer,
@@ -72,7 +76,11 @@ export default async function AssetPage({
   ]);
   // The warranty views need assets.read; department-scoped readers do not get them.
   const canSeeWarranty = hasAnyPermission(user.permissions, ['assets.read']);
-  const [history, settings, documents, transfers, warranty] = await Promise.all([
+  const canSeeMaintenance = hasAnyPermission(user.permissions, [
+    'maintenance.read',
+    'maintenance.read.department',
+  ]);
+  const [history, settings, documents, transfers, warranty, maintenance] = await Promise.all([
     serverGet<AssetHistoryEntry[]>(`${apiPath}/history`),
     serverGet<OrganizationSettings>('/settings'),
     canSeeDocuments ? serverGet<AssetDocument[]>(`${apiPath}/documents`) : null,
@@ -80,6 +88,11 @@ export default async function AssetPage({
       ? serverGet<Page<Transfer>>(`/transfers?assetId=${encodeURIComponent(asset.id)}&pageSize=20`)
       : null,
     canSeeWarranty ? serverGet<AssetWarranty>(`${apiPath}/warranty`) : null,
+    canSeeMaintenance
+      ? serverGet<Page<MaintenanceRequest>>(
+          `/maintenance-requests?assetId=${encodeURIComponent(asset.id)}&pageSize=20`,
+        )
+      : null,
   ]);
   const currency = settings.ok ? settings.data.currency : 'USD';
   const canManage = hasAnyPermission(user.permissions, ['assets.manage']);
@@ -87,6 +100,13 @@ export default async function AssetPage({
   const canTransfer = hasAnyPermission(user.permissions, ['transfers.manage']);
   const today = todayIn(settings.ok ? settings.data.timeZone : 'UTC');
   const customEntries = Object.entries(asset.customValues);
+  // MNT-5: managers and technicians report for any asset; anyone else for what they hold.
+  const isHolder =
+    asset.currentAssignment?.status === 'active' &&
+    asset.currentAssignment.employee.id === user.employee?.id;
+  const canReport =
+    hasAnyPermission(user.permissions, ['maintenance.manage', 'maintenance.work']) ||
+    (isHolder && hasAnyPermission(user.permissions, ['maintenance.request']));
 
   return (
     <>
@@ -176,6 +196,46 @@ export default async function AssetPage({
               ]}
             />
           )}
+        </Card>
+      )}
+      {maintenance === null && !canReport ? null : (
+        <Card title="Maintenance" description="Repair requests for this asset, newest first.">
+          <Stack>
+            {maintenance === null ? null : !maintenance.ok ||
+              maintenance.data.items.length === 0 ? (
+              <Text muted>No maintenance requests yet.</Text>
+            ) : (
+              <DataTable
+                caption="Maintenance requests for this asset"
+                rows={maintenance.data.items}
+                rowKey={(record) => record.id}
+                columns={[
+                  {
+                    header: 'Problem',
+                    cell: (record) => (
+                      <TextLink href={`/maintenance/${record.id}`}>
+                        {record.issueDescription}
+                      </TextLink>
+                    ),
+                  },
+                  {
+                    header: 'Priority',
+                    cell: (record) => MAINTENANCE_PRIORITY_LABELS[record.priority],
+                  },
+                  {
+                    header: 'Status',
+                    cell: (record) => <MaintenanceStatusBadge status={record.status} />,
+                  },
+                  {
+                    header: 'Reported',
+                    cell: (record) => formatDateTime(record.createdAt),
+                    muted: true,
+                  },
+                ]}
+              />
+            )}
+            {canReport ? <ReportProblemForm assetId={asset.id} /> : null}
+          </Stack>
         </Card>
       )}
       {warranty === null || !warranty.ok ? null : (
