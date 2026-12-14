@@ -42,9 +42,10 @@ Request and response fields, with their limits, are in `input-output.md`; which 
 
 ### Health
 
-| Method | Path      | Permission | Success | Notes               |
-| ------ | --------- | ---------- | ------- | ------------------- |
-| GET    | `/health` | P          | 200     | Liveness for probes |
+| Method | Path            | Permission | Success  | Notes                                                                                                                                                  |
+| ------ | --------------- | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/health`       | P          | 200      | Liveness for probes                                                                                                                                    |
+| GET    | `/health/ready` | P          | 200, 503 | Readiness: the database answers and the upload folder is writable, each checked within 2 s. `503 NOT_READY` names nothing about the failing dependency |
 
 ### Auth
 
@@ -233,6 +234,7 @@ Employee lists also accept `departmentId` and `locationId` filters.
 | `INTERNAL_ERROR`                                                                    | 500  | Unexpected failure; only the `traceId` helps support find it in the logs                                                                                       |
 | `SERVICE_UNAVAILABLE`                                                               | 503  | The database cannot be reached or no connection came free within 5 s; safe to retry. The web app also shows this when it cannot reach the API                  |
 | `TIMEOUT`                                                                           | 503  | A database statement passed its 15 s limit or a transaction expired; safe to retry. The web app also shows this when the API does not answer in time (504)     |
+| `NOT_READY`                                                                         | 503  | `/health/ready` only: a dependency the API needs is not usable. The log line `readiness.failed` names the check (`database` or `uploads`)                      |
 
 Codes are stable: clients may depend on them; messages may change.
 

@@ -181,3 +181,17 @@ All configuration comes from environment variables, validated at startup; the AP
 - `COOKIE_SECURE` must be true in production.
 - Swagger is off in production unless enabled.
 - The API serves JSON only, with a `default-src 'none'` content security policy.
+
+### Health and monitoring (CC-07)
+
+| Signal                       | Where                              | Use                                                                                                        |
+| ---------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/health`         | Liveness                           | The process is up. Restart it if this fails                                                                |
+| `GET /api/v1/health/ready`   | Readiness                          | Database and upload folder usable. Take the instance out of rotation while it answers 503                  |
+| `request.completed` log line | Every request                      | Trace id, method, path (no query), status, duration, actor id. At warning level with `slow: true` from 2 s |
+| `request.aborted` warning    | Connection closed before the reply | Clients giving up; a rise suggests timeouts                                                                |
+| `request.failed` error       | Every 5xx                          | Stack in the server log only; the client sees a code and trace id                                          |
+| `readiness.failed` warning   | Failed readiness check             | Names the check, never the cause                                                                           |
+| `authz.denied` warning       | Every 401 and 403                  | Security alerting (SEC §9)                                                                                 |
+
+Database waits are bounded (5 s to connect, 15 s per statement, 30 s idle in a transaction), and the web app gives up on the API after 10 s on the server and 15 s in the browser. Alert thresholds and the log shipping target are set with the deployment target (SEC-11).
