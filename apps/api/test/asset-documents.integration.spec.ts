@@ -104,6 +104,7 @@ describe('asset documents', () => {
   async function auditRows(action: string) {
     return testApp.prisma.auditLog.findMany({
       where: { action },
+      orderBy: { createdAt: 'asc' },
       select: { outcome: true, metadata: true, entityId: true },
     });
   }
@@ -336,7 +337,61 @@ describe('asset documents', () => {
 
       expect(response.status).toBe(409);
       expect(response.body).toMatchObject({ code: 'DOCUMENT_NOT_AVAILABLE' });
-      expect(await auditRows('asset.document.download')).toEqual([]);
+      // CC-08: a refused download is a data-access attempt and is audited as a failure.
+      expect(await auditRows('asset.document.download')).toEqual([
+        {
+          outcome: 'FAILURE',
+          entityId: assetId,
+          metadata: { documentId: document.id, reason: 'DOCUMENT_NOT_AVAILABLE' },
+        },
+      ]);
+    });
+
+    it('audits a download of an unknown or removed document as a failure', async () => {
+      scanner.verdict = 'clean';
+      const document = await uploaded();
+      await manager.delete(`${assetPath}/${document.id}`);
+      const unknownId = crypto.randomUUID();
+
+      expect((await manager.get(`${assetPath}/${document.id}/download`)).status).toBe(404);
+      expect((await manager.get(`${assetPath}/${unknownId}/download`)).status).toBe(404);
+      expect(await auditRows('asset.document.download')).toEqual([
+        {
+          outcome: 'FAILURE',
+          entityId: assetId,
+          metadata: { documentId: document.id, reason: 'DOCUMENT_NOT_FOUND' },
+        },
+        {
+          outcome: 'FAILURE',
+          entityId: assetId,
+          metadata: { documentId: unknownId, reason: 'DOCUMENT_NOT_FOUND' },
+        },
+      ]);
+    });
+
+    // CC-08: the success row used to be written before the bytes were read.
+    it('audits a failure, not a success, when the stored bytes cannot be read', async () => {
+      scanner.verdict = 'clean';
+      const document = await uploaded();
+      const stored = await testApp.prisma.assetDocument.findUniqueOrThrow({
+        where: { id: document.id },
+      });
+      await rm(join(uploadDir, stored.storageName));
+      const errorLog = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      const response = await manager.get(`${assetPath}/${document.id}/download`);
+
+      expect(response.status).toBe(500);
+      expect(response.body).toMatchObject({ code: 'INTERNAL_ERROR' });
+      expect(JSON.stringify(response.body)).not.toContain(uploadDir);
+      expect(await auditRows('asset.document.download')).toEqual([
+        {
+          outcome: 'FAILURE',
+          entityId: assetId,
+          metadata: { documentId: document.id, reason: 'FILE_UNREADABLE' },
+        },
+      ]);
+      errorLog.mockRestore();
     });
 
     it('removes a document softly: hidden, not downloadable, bytes kept, audited', async () => {

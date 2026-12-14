@@ -134,27 +134,40 @@ export class ManageDocumentsUseCase {
     origin: RequestOrigin,
   ): Promise<{ document: AssetDocumentRecord; content: Buffer }> {
     await this.assetQueries.getById(auth, assetId, origin);
+    // Every attempt on a visible asset is audited, and success only once the bytes are in hand
+    // (CC-08). Out-of-scope assets stop at getById, so nothing about them is recorded here.
+    const recordDownload = (outcome: 'SUCCESS' | 'FAILURE', reason?: string) =>
+      this.audit.record(this.prisma, {
+        actorId: auth.userId,
+        action: 'asset.document.download',
+        entityType: 'asset',
+        entityId: assetId,
+        outcome,
+        metadata: reason === undefined ? { documentId } : { documentId, reason },
+        origin,
+      });
     const document = await this.documents.findCurrent(assetId, documentId);
     if (document === null) {
+      await recordDownload('FAILURE', 'DOCUMENT_NOT_FOUND');
       throw notFound('Document not found');
     }
     // Fail closed: only files a scanner has passed leave the system (T50, DOC-3).
     if (document.scanStatus !== 'CLEAN') {
+      await recordDownload('FAILURE', 'DOCUMENT_NOT_AVAILABLE');
       throw conflict(
         'DOCUMENT_NOT_AVAILABLE',
         'This document is waiting for its malware scan and cannot be downloaded yet.',
       );
     }
-    await this.audit.record(this.prisma, {
-      actorId: auth.userId,
-      action: 'asset.document.download',
-      entityType: 'asset',
-      entityId: assetId,
-      outcome: 'SUCCESS',
-      metadata: { documentId },
-      origin,
-    });
-    return { document, content: await this.storage.read(document.storageName) };
+    let content: Buffer;
+    try {
+      content = await this.storage.read(document.storageName);
+    } catch (error) {
+      await recordDownload('FAILURE', 'FILE_UNREADABLE');
+      throw error;
+    }
+    await recordDownload('SUCCESS');
+    return { document, content };
   }
 
   async remove(
