@@ -70,6 +70,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   ALREADY_ACKNOWLEDGED: 'You have already acknowledged this return.',
   INVALID_ASSIGNMENT_STATE:
     'This allocation has changed since you opened it. Reload the page to see where it stands.',
+  SERVICE_UNAVAILABLE: 'The service could not be reached. Check your connection and try again.',
+  TIMEOUT: 'The service took too long to answer. Try again.',
   EMPLOYEE_HOLDS_ASSETS:
     'This employee holds or is about to receive assets. Return or cancel them first.',
 };
@@ -80,11 +82,16 @@ export class ApiError extends Error {
   readonly traceId: string | undefined;
   readonly details: readonly string[];
 
-  constructor(status: number, body: ApiErrorBody | undefined) {
+  /** fallbackCode names a failure the client saw itself, when there is no API body (CC-03). */
+  constructor(
+    status: number,
+    body: ApiErrorBody | undefined,
+    fallbackCode = 'UNEXPECTED_RESPONSE',
+  ) {
     super(body === undefined ? 'The request failed.' : body.message);
     this.name = 'ApiError';
     this.status = status;
-    this.code = body?.code ?? 'UNEXPECTED_RESPONSE';
+    this.code = body?.code ?? fallbackCode;
     this.traceId = body?.traceId;
     this.details = body?.details ?? [];
   }
@@ -108,6 +115,29 @@ export function parseErrorBody(value: unknown): ApiErrorBody | undefined {
   return detailList === undefined
     ? { code, message, traceId }
     : { code, message, traceId, details: detailList };
+}
+
+/**
+ * The ApiError for a call that got no answer: TIMEOUT when its time limit ran out, otherwise
+ * SERVICE_UNAVAILABLE (the network or the API is down).
+ */
+export function unreachable(thrown: unknown): ApiError {
+  return thrown instanceof DOMException && thrown.name === 'TimeoutError'
+    ? new ApiError(504, undefined, 'TIMEOUT')
+    : new ApiError(503, undefined, 'SERVICE_UNAVAILABLE');
+}
+
+/**
+ * Reads an API reply: the parsed JSON, or an ApiError when the reply is not JSON, so a proxy's
+ * error page never surfaces as a raw parse error (CC-03).
+ */
+export function parseReply(status: number, text: string): { readonly value: unknown } | ApiError {
+  if (text === '') return { value: undefined };
+  try {
+    return { value: JSON.parse(text) as unknown };
+  } catch {
+    return new ApiError(status >= 400 ? status : 502, undefined);
+  }
 }
 
 /** A message safe to show: never a stack trace, only the mapped text and a reference id. */

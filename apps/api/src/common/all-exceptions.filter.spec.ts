@@ -187,6 +187,56 @@ describe('AllExceptionsFilter', () => {
     );
   });
 
+  // CC-03: an unreachable or overloaded database is a temporary outage, not a server bug.
+  it.each([
+    ['PrismaClientKnownRequestError', { code: 'P1001' }],
+    ['PrismaClientKnownRequestError', { code: 'P1002' }],
+    ['PrismaClientKnownRequestError', { code: 'P1017' }],
+    ['PrismaClientKnownRequestError', { code: 'P2024' }],
+    ['PrismaClientInitializationError', { errorCode: 'P1001' }],
+    ['DriverAdapterError', { cause: { kind: 'DatabaseNotReachable' } }],
+  ])('maps an unreachable database (%s %j) to 503 SERVICE_UNAVAILABLE', (name, fields) => {
+    const result = run(namedError(name, fields));
+
+    expect(result.status).toBe(503);
+    expect(result.body).toEqual({
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'The service is temporarily unavailable. Try again shortly',
+      traceId: TRACE_ID,
+    });
+    expect(errorLog).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['P2039', { code: 'P2039', meta: { driverAdapterError: { cause: { code: '57014' } } } }],
+    ['P2010', { code: 'P2010', meta: { driverAdapterError: { cause: { code: '57014' } } } }],
+    ['P2028', { code: 'P2028' }],
+    ['P1008', { code: 'P1008' }],
+  ])('maps a database timeout (%s) to 503 TIMEOUT without its text', (_label, fields) => {
+    const result = run(namedError('PrismaClientKnownRequestError', fields));
+
+    expect(result.status).toBe(503);
+    expect(result.body).toEqual({
+      code: 'TIMEOUT',
+      message: 'The request took too long. Try again',
+      traceId: TRACE_ID,
+    });
+    expect(JSON.stringify(result.body)).not.toContain('SELECT');
+  });
+
+  it('keeps other cancelled or failed raw queries as 500', () => {
+    const other = { code: 'P2010', meta: { driverAdapterError: { cause: { code: '42P01' } } } };
+    expect(run(namedError('PrismaClientKnownRequestError', other)).status).toBe(500);
+    expect(
+      run(namedError('PrismaClientKnownRequestError', { code: 'P2010', meta: null })).status,
+    ).toBe(500);
+    expect(run(namedError('PrismaClientInitializationError', { errorCode: 'P1000' })).status).toBe(
+      500,
+    );
+    expect(run(namedError('PrismaClientInitializationError', { errorCode: 7 })).status).toBe(500);
+    expect(run(namedError('Error', { cause: { kind: 'DatabaseNotReachable' } })).status).toBe(500);
+  });
+
   it('does not trust a code on an error that is not a database error', () => {
     expect(run(namedError('Error', { code: 'P2002' })).status).toBe(500);
     expect(run(namedError('PrismaClientKnownRequestError', { code: 2002 })).status).toBe(500);

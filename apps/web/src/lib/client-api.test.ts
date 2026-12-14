@@ -112,4 +112,60 @@ describe('refreshSession', () => {
     vi.stubGlobal('fetch', fetchMock);
     await expect(refreshSession()).resolves.toBe(false);
   });
+
+  it('gives up after its time limit', async () => {
+    const fetchMock = mockFetch(jsonResponse(200));
+    await refreshSession();
+    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+  });
+});
+
+// CC-03: every failure reaches the caller as an ApiError with a stable code, within a time limit.
+describe('apiRequest failures', () => {
+  it('reports a reply that is not JSON as UNEXPECTED_RESPONSE, keeping its status', async () => {
+    mockFetch(new Response('<html>bad gateway</html>', { status: 502 }));
+    await expect(apiRequest('GET', '/users')).rejects.toMatchObject({
+      status: 502,
+      code: 'UNEXPECTED_RESPONSE',
+    });
+  });
+
+  it('reports a successful reply that is not JSON as UNEXPECTED_RESPONSE', async () => {
+    mockFetch(new Response('<html>ok</html>', { status: 200 }));
+    const failure = apiRequest('GET', '/users');
+    await expect(failure).rejects.toBeInstanceOf(ApiError);
+    await expect(failure).rejects.toMatchObject({ status: 502, code: 'UNEXPECTED_RESPONSE' });
+  });
+
+  it('reports an unreachable API as SERVICE_UNAVAILABLE', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline')));
+    const failure = apiRequest('GET', '/users');
+    await expect(failure).rejects.toBeInstanceOf(ApiError);
+    await expect(failure).rejects.toMatchObject({ status: 503, code: 'SERVICE_UNAVAILABLE' });
+  });
+
+  it('reports a call that runs out of time as TIMEOUT', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockRejectedValue(new DOMException('timed out', 'TimeoutError')),
+    );
+    await expect(apiRequest('POST', '/assets', {})).rejects.toMatchObject({
+      status: 504,
+      code: 'TIMEOUT',
+    });
+  });
+
+  it('bounds JSON calls at 15 seconds and uploads at 2 minutes', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const fetchMock = mockFetch(jsonResponse(200, {}), jsonResponse(201, {}));
+
+    await apiRequest('GET', '/users');
+    await apiRequest('POST', '/assets/a1/documents', new FormData());
+
+    expect(timeout.mock.calls).toEqual([[15_000], [120_000]]);
+    expect(fetchMock.mock.calls.every(([, init]) => init?.signal instanceof AbortSignal)).toBe(
+      true,
+    );
+    timeout.mockRestore();
+  });
 });

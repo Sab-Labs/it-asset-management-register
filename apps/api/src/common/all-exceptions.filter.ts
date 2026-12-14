@@ -51,6 +51,64 @@ const PRISMA_ERRORS: Readonly<Record<string, ErrorSummary>> = {
   P2034: { status: 409, code: 'CONFLICT', message: 'The record was changed by someone else' },
 };
 
+const SERVICE_UNAVAILABLE: ErrorSummary = {
+  status: HttpStatus.SERVICE_UNAVAILABLE,
+  code: 'SERVICE_UNAVAILABLE',
+  message: 'The service is temporarily unavailable. Try again shortly',
+};
+
+const TIMEOUT: ErrorSummary = {
+  status: HttpStatus.SERVICE_UNAVAILABLE,
+  code: 'TIMEOUT',
+  message: 'The request took too long. Try again',
+};
+
+// Database cannot be reached, or no pooled connection came free in time.
+const UNREACHABLE_CODES: ReadonlySet<string> = new Set(['P1001', 'P1002', 'P1017', 'P2024']);
+// Transaction or operation ran out of time.
+const TIMEOUT_CODES: ReadonlySet<string> = new Set(['P1008', 'P2028']);
+// PostgreSQL's query_canceled, raised when statement_timeout cancels a statement.
+const STATEMENT_CANCELLED = '57014';
+
+function readField(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null && Object.hasOwn(value, key)
+    ? Reflect.get(value, key)
+    : undefined;
+}
+
+/** CC-03: an outage or timeout of the database, which the caller may retry. */
+function summarizeDatabaseOutage(exception: unknown): ErrorSummary | undefined {
+  if (!(exception instanceof Error)) {
+    return undefined;
+  }
+  if (exception.name === 'DriverAdapterError') {
+    return readField(exception.cause, 'kind') === 'DatabaseNotReachable'
+      ? SERVICE_UNAVAILABLE
+      : undefined;
+  }
+  if (exception.name === 'PrismaClientInitializationError') {
+    const errorCode = readField(exception, 'errorCode');
+    return typeof errorCode === 'string' && UNREACHABLE_CODES.has(errorCode)
+      ? SERVICE_UNAVAILABLE
+      : undefined;
+  }
+  if (exception.name !== 'PrismaClientKnownRequestError') {
+    return undefined;
+  }
+  const code = readField(exception, 'code');
+  if (typeof code !== 'string') {
+    return undefined;
+  }
+  if (UNREACHABLE_CODES.has(code)) {
+    return SERVICE_UNAVAILABLE;
+  }
+  const sqlState = readField(
+    readField(readField(readField(exception, 'meta'), 'driverAdapterError'), 'cause'),
+    'code',
+  );
+  return TIMEOUT_CODES.has(code) || sqlState === STATEMENT_CANCELLED ? TIMEOUT : undefined;
+}
+
 function getValidationDetails(exception: HttpException): readonly string[] | undefined {
   const body = exception.getResponse();
   if (typeof body !== 'object' || !('message' in body) || !Array.isArray(body.message)) {
@@ -112,6 +170,10 @@ function summarize(exception: unknown): ErrorSummary {
       return { status, ...known };
     }
     return status >= 500 ? INTERNAL_ERROR : { status, code: 'REQUEST_FAILED', message: 'Failed' };
+  }
+  const outage = summarizeDatabaseOutage(exception);
+  if (outage !== undefined) {
+    return outage;
   }
   const prismaCode = getPrismaErrorCode(exception);
   if (prismaCode !== undefined) {

@@ -1,4 +1,8 @@
-import { ApiError, parseErrorBody } from './api-error';
+import { ApiError, parseErrorBody, parseReply, unreachable } from './api-error';
+
+// Time limits for calls from the browser (CC-03); an upload of up to 10 MB gets longer.
+const REQUEST_TIMEOUT_MS = 15_000;
+const UPLOAD_TIMEOUT_MS = 120_000;
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
@@ -9,6 +13,7 @@ export function refreshSession(): Promise<boolean> {
   refreshInFlight ??= fetch('/api/v1/auth/refresh', {
     method: 'POST',
     credentials: 'same-origin',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
     .then((response) => response.ok)
     .catch(() => false)
@@ -26,6 +31,7 @@ function send(method: Method, path: string, body: unknown): Promise<Response> {
       credentials: 'same-origin',
       headers: { accept: 'application/json' },
       body,
+      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
     });
   }
   return fetch(`/api/v1${path}`, {
@@ -36,6 +42,7 @@ function send(method: Method, path: string, body: unknown): Promise<Response> {
         ? { accept: 'application/json' }
         : { accept: 'application/json', 'content-type': 'application/json' },
     body: body === undefined ? null : JSON.stringify(body),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 }
 
@@ -49,17 +56,26 @@ export async function apiRequest<T = void>(
   body?: unknown,
   options: { readonly retryOnUnauthorized?: boolean } = {},
 ): Promise<T> {
-  let response = await send(method, path, body);
-  if (response.status === 401 && options.retryOnUnauthorized !== false) {
-    if (await refreshSession()) {
-      response = await send(method, path, body);
+  let status: number;
+  let text: string;
+  try {
+    let response = await send(method, path, body);
+    if (response.status === 401 && options.retryOnUnauthorized !== false) {
+      if (await refreshSession()) {
+        response = await send(method, path, body);
+      }
     }
+    status = response.status;
+    text = await response.text();
+  } catch (thrown: unknown) {
+    // No answer at all: the network or the API is down, or the time limit ran out.
+    throw unreachable(thrown);
   }
-  const text = await response.text();
-  const parsed: unknown = text === '' ? undefined : JSON.parse(text);
-  if (!response.ok) {
-    throw new ApiError(response.status, parseErrorBody(parsed));
+  const reply = parseReply(status, text);
+  if (reply instanceof ApiError) throw reply;
+  if (status < 200 || status >= 300) {
+    throw new ApiError(status, parseErrorBody(reply.value));
   }
   // The API is the trusted source of this shape; its DTOs define it.
-  return parsed as T;
+  return reply.value as T;
 }

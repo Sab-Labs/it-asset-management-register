@@ -31,8 +31,11 @@ describe('parseErrorBody', () => {
 });
 
 describe('describeError', () => {
-  const error = (status: number, code: string, extra: Partial<{ details: string[] }> = {}) =>
-    new ApiError(status, { code, message: 'Raw API message', traceId: 'trace-1', ...extra });
+  const error = (
+    status: number,
+    code: string,
+    extra: Partial<{ details: string[]; traceId: string }> = {},
+  ) => new ApiError(status, { code, message: 'Raw API message', traceId: 'trace-1', ...extra });
 
   it('uses a fixed message for known codes', () => {
     expect(describeError(error(409, 'STALE_UPDATE'))).toBe(
@@ -58,6 +61,24 @@ describe('describeError', () => {
 
   it('describes a network failure', () => {
     expect(describeError(new TypeError('fetch failed'))).toMatch(/could not be reached/);
+  });
+
+  // CC-03: the API and the clients use these codes for an unreachable or slow service.
+  it.each([
+    ['SERVICE_UNAVAILABLE', 503, /could not be reached/],
+    ['TIMEOUT', 504, /took too long/],
+    ['TIMEOUT', 503, /took too long/],
+  ])('describes %s (%i) without internals', (code, status, message) => {
+    const described = describeError(error(status, code, { traceId: 'trace-1' }));
+    expect(described).toMatch(message);
+    expect(described).toContain('Reference: trace-1.');
+  });
+
+  it('describes a failure the browser raised itself, with no reference', () => {
+    expect(describeError(new ApiError(504, undefined, 'TIMEOUT'))).toBe(
+      'The service took too long to answer. Try again.',
+    );
+    expect(new ApiError(503, undefined, 'SERVICE_UNAVAILABLE').code).toBe('SERVICE_UNAVAILABLE');
   });
 
   it('uses a generic message when the body is not the contract', () => {

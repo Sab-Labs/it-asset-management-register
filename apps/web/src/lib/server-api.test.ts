@@ -47,6 +47,7 @@ describe('serverGet', () => {
     expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:3001/api/v1/auth/me', {
       headers: { accept: 'application/json', cookie: 'access_token=synthetic-token' },
       cache: 'no-store',
+      signal: expect.any(AbortSignal) as AbortSignal,
     });
   });
 
@@ -84,5 +85,38 @@ describe('serverGet', () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error.status).toBe(503);
+    expect(result.error.code).toBe('SERVICE_UNAVAILABLE');
+  });
+
+  // CC-03: a stalled API must not hold a page render forever.
+  it('gives up after its time limit and reports TIMEOUT', async () => {
+    fetchMock.mockRejectedValue(new DOMException('The operation timed out.', 'TimeoutError'));
+
+    const result = await serverGet('/users');
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.status).toBe(504);
+    expect(result.error.code).toBe('TIMEOUT');
+  });
+
+  it('bounds every call with a time limit', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    fetchMock.mockResolvedValue(jsonResponse(200, {}));
+
+    await serverGet('/users');
+
+    expect(timeout).toHaveBeenCalledWith(10_000);
+  });
+
+  it('treats a successful reply that is not JSON as an unexpected response', async () => {
+    fetchMock.mockResolvedValue(new Response('<html>ok</html>', { status: 200 }));
+
+    const result = await serverGet('/users');
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.status).toBe(502);
+    expect(result.error.code).toBe('UNEXPECTED_RESPONSE');
   });
 });

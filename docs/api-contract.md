@@ -231,6 +231,8 @@ Employee lists also accept `departmentId` and `locationId` filters.
 | `UNSUPPORTED_MEDIA_TYPE`                                                            | 415  |                                                                                                                                                                |
 | `RATE_LIMITED`                                                                      | 429  |                                                                                                                                                                |
 | `INTERNAL_ERROR`                                                                    | 500  | Unexpected failure; only the `traceId` helps support find it in the logs                                                                                       |
+| `SERVICE_UNAVAILABLE`                                                               | 503  | The database cannot be reached or no connection came free within 5 s; safe to retry. The web app also shows this when it cannot reach the API                  |
+| `TIMEOUT`                                                                           | 503  | A database statement passed its 15 s limit or a transaction expired; safe to retry. The web app also shows this when the API does not answer in time (504)     |
 
 Codes are stable: clients may depend on them; messages may change.
 
