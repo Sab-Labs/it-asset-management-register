@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AuditService } from '../../audit/audit.service';
 import { badRequest, conflict, notFound } from '../../common/app-error';
 import type { AuthContext, RequestOrigin } from '../../common/app-request';
-import { assertNotStale, codeTaken } from '../../common/master-data';
+import { assertNotStale, codeTaken, staleUnlessWritten } from '../../common/master-data';
 import type { PageResult } from '../../common/pagination';
 import { PrismaService } from '../../database/prisma.service';
 import type { DatabaseClient } from '../../database/prisma.service';
@@ -76,7 +76,10 @@ export class ManageAssetCategoryUseCase {
       const current = await this.load(transaction, id);
       assertNotStale(current, expectedUpdatedAt, LABEL);
       await this.assertNameFree(transaction, data.name, id);
-      const updated = await this.categories.update(transaction, id, data);
+      const updated = staleUnlessWritten(
+        await this.categories.update(transaction, id, data, current.updatedAt),
+        LABEL,
+      );
       await this.record(transaction, auth, 'category.update', id, origin);
       return updated;
     });
@@ -95,7 +98,10 @@ export class ManageAssetCategoryUseCase {
       if (current.isActive === isActive) {
         return current;
       }
-      const updated = await this.categories.setActive(transaction, id, isActive);
+      const updated = staleUnlessWritten(
+        await this.categories.setActive(transaction, id, isActive, current.updatedAt),
+        LABEL,
+      );
       const action = isActive ? 'category.activate' : 'category.deactivate';
       await this.record(transaction, auth, action, id, origin);
       return updated;

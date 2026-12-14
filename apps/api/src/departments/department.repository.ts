@@ -77,16 +77,32 @@ export class DepartmentRepository {
     return database.department.create({ data: { code, ...data }, select: DEPARTMENT_SELECT });
   }
 
-  update(database: DatabaseClient, id: string, data: DepartmentData): Promise<DepartmentRecord> {
-    return database.department.update({ where: { id }, data, select: DEPARTMENT_SELECT });
+  // Conditional on the version the caller read: a simultaneous edit makes this match nothing.
+  async update(
+    database: DatabaseClient,
+    id: string,
+    data: DepartmentData,
+    expectedUpdatedAt: Date,
+  ): Promise<DepartmentRecord | null> {
+    const { count } = await database.department.updateMany({
+      where: { id, updatedAt: expectedUpdatedAt },
+      data,
+    });
+    return count === 0 ? null : this.findById(id, database);
   }
 
-  setActive(database: DatabaseClient, id: string, isActive: boolean): Promise<DepartmentRecord> {
-    return database.department.update({
-      where: { id },
+  // Conditional on the version the caller read: a simultaneous edit makes this match nothing.
+  async setActive(
+    database: DatabaseClient,
+    id: string,
+    isActive: boolean,
+    expectedUpdatedAt: Date,
+  ): Promise<DepartmentRecord | null> {
+    const { count } = await database.department.updateMany({
+      where: { id, updatedAt: expectedUpdatedAt },
       data: { isActive },
-      select: DEPARTMENT_SELECT,
     });
+    return count === 0 ? null : this.findById(id, database);
   }
 
   findEmployeeStatus(

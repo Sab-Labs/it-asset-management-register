@@ -141,8 +141,18 @@ export class EmployeeRepository {
     return database.employee.create({ data: { employeeCode, ...data }, select: EMPLOYEE_SELECT });
   }
 
-  update(database: DatabaseClient, id: string, data: EmployeeData): Promise<EmployeeRecord> {
-    return database.employee.update({ where: { id }, data, select: EMPLOYEE_SELECT });
+  // Conditional on the version the caller read: a simultaneous edit makes this match nothing.
+  async update(
+    database: DatabaseClient,
+    id: string,
+    data: EmployeeData,
+    expectedUpdatedAt: Date,
+  ): Promise<EmployeeRecord | null> {
+    const { count } = await database.employee.updateMany({
+      where: { id, updatedAt: expectedUpdatedAt },
+      data,
+    });
+    return count === 0 ? null : this.findById(id, database);
   }
 
   /** FUN-21: whether the employee holds, or is about to receive, an asset. */
@@ -153,11 +163,17 @@ export class EmployeeRepository {
     return count > 0;
   }
 
-  setActive(database: DatabaseClient, id: string, isActive: boolean): Promise<EmployeeRecord> {
-    return database.employee.update({
-      where: { id },
+  // Conditional on the version the caller read: a simultaneous edit makes this match nothing.
+  async setActive(
+    database: DatabaseClient,
+    id: string,
+    isActive: boolean,
+    expectedUpdatedAt: Date,
+  ): Promise<EmployeeRecord | null> {
+    const { count } = await database.employee.updateMany({
+      where: { id, updatedAt: expectedUpdatedAt },
       data: { employmentStatus: isActive ? 'ACTIVE' : 'INACTIVE' },
-      select: EMPLOYEE_SELECT,
     });
+    return count === 0 ? null : this.findById(id, database);
   }
 }

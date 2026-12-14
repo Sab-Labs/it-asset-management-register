@@ -3,6 +3,7 @@ import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
 import type { Response } from 'express';
 import { AppError } from './app-error';
 import type { AppRequest } from './app-request';
+import { isWriteConflict } from './write-conflict';
 
 export interface ErrorResponseBody {
   readonly code: string;
@@ -59,6 +60,9 @@ function getValidationDetails(exception: HttpException): readonly string[] | und
 }
 
 function getPrismaErrorCode(exception: unknown): string | undefined {
+  if (isWriteConflict(exception)) {
+    return 'P2034';
+  }
   if (
     exception instanceof Error &&
     exception.name === 'PrismaClientKnownRequestError' &&
@@ -67,25 +71,7 @@ function getPrismaErrorCode(exception: unknown): string | undefined {
   ) {
     return exception.code;
   }
-  if (isDriverWriteConflict(exception)) {
-    return 'P2034';
-  }
   return undefined;
-}
-
-/**
- * A serialization failure or deadlock (SQLSTATE 40001, 40P01) raised at COMMIT reaches here from
- * the pg driver adapter unwrapped, instead of as P2034. It means the same thing: a concurrent change.
- */
-function isDriverWriteConflict(exception: unknown): boolean {
-  if (!(exception instanceof Error) || exception.name !== 'DriverAdapterError') return false;
-  const cause: unknown = exception.cause;
-  return (
-    typeof cause === 'object' &&
-    cause !== null &&
-    'kind' in cause &&
-    cause.kind === 'TransactionWriteConflict'
-  );
 }
 
 // The body parser raises its own error objects, identified by a `type` field.

@@ -846,6 +846,142 @@ describe('master data endpoints', () => {
     });
   });
 
+  // CC-02: a version check followed by a plain write lets simultaneous edits overwrite each other.
+  describe('simultaneous edits of the same version', () => {
+    const RACERS = 6;
+
+    interface Raced {
+      readonly status: number;
+      readonly code: unknown;
+      readonly name: unknown;
+    }
+
+    async function race(send: (index: number) => Promise<request.Response>): Promise<Raced[]> {
+      const responses = await Promise.all(
+        Array.from({ length: RACERS }, (_, index) => send(index)),
+      );
+      return responses.map((response) => {
+        const body = response.body as Record<string, unknown>;
+        return {
+          status: response.status,
+          code: body['code'],
+          name: body['name'] ?? body['fullName'],
+        };
+      });
+    }
+
+    function expectOneWinner(results: readonly Raced[]): Raced {
+      const winners = results.filter((result) => result.status === 200);
+      const losers = results.filter((result) => result.status !== 200);
+      expect(winners).toHaveLength(1);
+      expect(
+        losers.every((result) => result.status === 409 && result.code === 'STALE_UPDATE'),
+      ).toBe(true);
+      const [winner] = winners;
+      if (winner === undefined) throw new Error('no winner');
+      return winner;
+    }
+
+    it('keeps exactly one department edit and audits only that one', async () => {
+      const department = await createDepartment();
+
+      const results = await race((index) =>
+        admin.patch(`/api/v1/departments/${department.id}`).send({
+          name: `Racer ${String(index)}`,
+          description: null,
+          managerEmployeeId: null,
+          expectedUpdatedAt: department.updatedAt,
+        }),
+      );
+
+      const winner = expectOneWinner(results);
+      const stored = await testApp.prisma.department.findUniqueOrThrow({
+        where: { id: department.id },
+      });
+      expect(stored.name).toBe(winner.name);
+      expect(await testApp.prisma.auditLog.count({ where: { action: 'department.update' } })).toBe(
+        1,
+      );
+    });
+
+    it('deactivates a location once when several requests race', async () => {
+      const location = await createLocation();
+
+      const results = await race(() =>
+        admin
+          .patch(`/api/v1/locations/${location.id}/status`)
+          .send({ isActive: false, expectedUpdatedAt: location.updatedAt }),
+      );
+
+      expectOneWinner(results);
+      expect(
+        await testApp.prisma.auditLog.count({ where: { action: 'location.deactivate' } }),
+      ).toBe(1);
+    });
+
+    it('keeps exactly one location edit', async () => {
+      const location = await createLocation();
+
+      const results = await race((index) =>
+        admin.patch(`/api/v1/locations/${location.id}`).send({
+          name: `Racer ${String(index)}`,
+          address: null,
+          expectedUpdatedAt: location.updatedAt,
+        }),
+      );
+
+      const winner = expectOneWinner(results);
+      const stored = await testApp.prisma.location.findUniqueOrThrow({
+        where: { id: location.id },
+      });
+      expect(stored.name).toBe(winner.name);
+      expect(await testApp.prisma.auditLog.count({ where: { action: 'location.update' } })).toBe(1);
+    });
+
+    it('keeps exactly one asset category edit', async () => {
+      const created = await admin.post('/api/v1/asset-categories').send({
+        code: 'race_cat',
+        name: 'Race category',
+        description: null,
+        customFieldDefinitions: [],
+      });
+      const category = created.body as Entity;
+
+      const results = await race((index) =>
+        admin.patch(`/api/v1/asset-categories/${category.id}`).send({
+          name: `Racer ${String(index)}`,
+          description: null,
+          customFieldDefinitions: [],
+          expectedUpdatedAt: category.updatedAt,
+        }),
+      );
+
+      const winner = expectOneWinner(results);
+      const stored = await testApp.prisma.assetCategory.findUniqueOrThrow({
+        where: { id: category.id },
+      });
+      expect(stored.name).toBe(winner.name);
+      expect(await testApp.prisma.auditLog.count({ where: { action: 'category.update' } })).toBe(1);
+    });
+
+    it('keeps exactly one employee edit, refused as STALE_UPDATE, not a generic conflict', async () => {
+      const employee = await createEmployee();
+
+      const results = await race((index) =>
+        admin
+          .patch(`/api/v1/employees/${employee.id}`)
+          .send({ ...editableFields(employee), fullName: `Racer ${String(index)}` }),
+      );
+
+      const winner = expectOneWinner(results);
+      const stored = await testApp.prisma.employee.findUniqueOrThrow({
+        where: { id: employee.id },
+      });
+      expect(stored.fullName).toBe(winner.name);
+      expect(await testApp.prisma.auditLog.count({ where: { action: 'employee.update' } })).toBe(1);
+    });
+  });
+
   describe('a department manager', () => {
     let itDepartment: Entity;
     let hrDepartment: Entity;

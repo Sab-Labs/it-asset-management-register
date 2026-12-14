@@ -117,19 +117,31 @@ export class AssetCategoryRepository {
     });
   }
 
-  update(database: DatabaseClient, id: string, data: CategoryData): Promise<AssetCategoryRecord> {
-    return database.assetCategory.update({
-      where: { id },
+  // Conditional on the version the caller read: a simultaneous edit makes this match nothing.
+  async update(
+    database: DatabaseClient,
+    id: string,
+    data: CategoryData,
+    expectedUpdatedAt: Date,
+  ): Promise<AssetCategoryRecord | null> {
+    const { count } = await database.assetCategory.updateMany({
+      where: { id, updatedAt: expectedUpdatedAt },
       data: toColumns(data),
-      select: CATEGORY_SELECT,
     });
+    return count === 0 ? null : this.findById(id, database);
   }
 
-  setActive(database: DatabaseClient, id: string, isActive: boolean): Promise<AssetCategoryRecord> {
-    return database.assetCategory.update({
-      where: { id },
+  // Conditional on the version the caller read: a simultaneous edit makes this match nothing.
+  async setActive(
+    database: DatabaseClient,
+    id: string,
+    isActive: boolean,
+    expectedUpdatedAt: Date,
+  ): Promise<AssetCategoryRecord | null> {
+    const { count } = await database.assetCategory.updateMany({
+      where: { id, updatedAt: expectedUpdatedAt },
       data: { isActive },
-      select: CATEGORY_SELECT,
     });
+    return count === 0 ? null : this.findById(id, database);
   }
 }

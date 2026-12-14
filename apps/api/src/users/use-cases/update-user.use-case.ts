@@ -36,7 +36,13 @@ export class UpdateUserUseCase {
         throw conflict('EMAIL_TAKEN', 'A user with this email already exists');
       }
 
-      const updated = await this.users.updateEmail(transaction, target.id, email);
+      const updated = await this.users.updateEmail(transaction, target.id, email, target.updatedAt);
+      if (updated === null) {
+        throw conflict(
+          'STALE_UPDATE',
+          'This user was changed by someone else. Reload and try again',
+        );
+      }
       await this.audit.record(transaction, {
         actorId: auth.userId,
         action: 'user.update',

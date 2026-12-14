@@ -75,11 +75,31 @@ export class LocationRepository {
     return database.location.create({ data: { code, ...data }, select: LOCATION_SELECT });
   }
 
-  update(database: DatabaseClient, id: string, data: LocationData): Promise<LocationRecord> {
-    return database.location.update({ where: { id }, data, select: LOCATION_SELECT });
+  // Conditional on the version the caller read: a simultaneous edit makes this match nothing.
+  async update(
+    database: DatabaseClient,
+    id: string,
+    data: LocationData,
+    expectedUpdatedAt: Date,
+  ): Promise<LocationRecord | null> {
+    const { count } = await database.location.updateMany({
+      where: { id, updatedAt: expectedUpdatedAt },
+      data,
+    });
+    return count === 0 ? null : this.findById(id, database);
   }
 
-  setActive(database: DatabaseClient, id: string, isActive: boolean): Promise<LocationRecord> {
-    return database.location.update({ where: { id }, data: { isActive }, select: LOCATION_SELECT });
+  // Conditional on the version the caller read: a simultaneous edit makes this match nothing.
+  async setActive(
+    database: DatabaseClient,
+    id: string,
+    isActive: boolean,
+    expectedUpdatedAt: Date,
+  ): Promise<LocationRecord | null> {
+    const { count } = await database.location.updateMany({
+      where: { id, updatedAt: expectedUpdatedAt },
+      data: { isActive },
+    });
+    return count === 0 ? null : this.findById(id, database);
   }
 }

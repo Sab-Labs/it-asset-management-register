@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { AuditService } from '../../audit/audit.service';
 import { badRequest, conflict, notFound } from '../../common/app-error';
 import type { AuthContext, RequestOrigin } from '../../common/app-request';
-import { assertNotStale, codeTaken } from '../../common/master-data';
+import { assertNotStale, codeTaken, staleUnlessWritten } from '../../common/master-data';
+import { staleOnWriteConflict } from '../../common/write-conflict';
 import { PrismaService } from '../../database/prisma.service';
 import type { DatabaseClient } from '../../database/prisma.service';
 import { EmployeeRepository } from '../employee.repository';
@@ -59,25 +60,33 @@ export class ManageEmployeeUseCase {
     origin: RequestOrigin,
   ): Promise<EmployeeRecord> {
     const data = normalize(input);
-    return this.prisma.$transaction(
-      async (transaction) => {
-        const current = await this.load(transaction, id);
-        assertNotStale(current, expectedUpdatedAt, LABEL);
-        await this.assertValidReferences(transaction, data, current);
-        const updated = await this.employees.update(transaction, id, data);
-        await this.audit.record(transaction, {
-          actorId: auth.userId,
-          action: 'employee.update',
-          entityType: 'employee',
-          entityId: id,
-          outcome: 'SUCCESS',
-          metadata: { changedFields: changedFields(current, data) },
-          origin,
-        });
-        return updated;
-      },
-      // Serializable: two edits cannot together create a reporting loop.
-      { isolationLevel: 'Serializable' },
+    // A serializable transaction that loses a race reports it as an out-of-date edit.
+    return staleOnWriteConflict(
+      () =>
+        this.prisma.$transaction(
+          async (transaction) => {
+            const current = await this.load(transaction, id);
+            assertNotStale(current, expectedUpdatedAt, LABEL);
+            await this.assertValidReferences(transaction, data, current);
+            const updated = staleUnlessWritten(
+              await this.employees.update(transaction, id, data, current.updatedAt),
+              LABEL,
+            );
+            await this.audit.record(transaction, {
+              actorId: auth.userId,
+              action: 'employee.update',
+              entityType: 'employee',
+              entityId: id,
+              outcome: 'SUCCESS',
+              metadata: { changedFields: changedFields(current, data) },
+              origin,
+            });
+            return updated;
+          },
+          // Serializable: two edits cannot together create a reporting loop.
+          { isolationLevel: 'Serializable' },
+        ),
+      LABEL,
     );
   }
 
@@ -88,32 +97,40 @@ export class ManageEmployeeUseCase {
     expectedUpdatedAt: string,
     origin: RequestOrigin,
   ): Promise<EmployeeRecord> {
-    return this.prisma.$transaction(
-      async (transaction) => {
-        const current = await this.load(transaction, id);
-        assertNotStale(current, expectedUpdatedAt, LABEL);
-        if ((current.employmentStatus === 'ACTIVE') === isActive) {
-          return current;
-        }
-        if (!isActive && current._count.managedDepartments > 0) {
-          throw conflict(
-            'EMPLOYEE_MANAGES_DEPARTMENT',
-            'Choose another manager for the departments this employee heads first',
-          );
-        }
-        // FUN-21, BR-07: assets are returned or transferred before the holder leaves (T84).
-        if (!isActive && (await this.employees.holdsAssets(transaction, id))) {
-          throw conflict(
-            'EMPLOYEE_HOLDS_ASSETS',
-            'This employee holds or is about to receive assets. Return or cancel them first',
-          );
-        }
-        const updated = await this.employees.setActive(transaction, id, isActive);
-        const action = isActive ? 'employee.activate' : 'employee.deactivate';
-        await this.record(transaction, auth, action, id, origin);
-        return updated;
-      },
-      { isolationLevel: 'Serializable' },
+    // A serializable transaction that loses a race reports it as an out-of-date edit.
+    return staleOnWriteConflict(
+      () =>
+        this.prisma.$transaction(
+          async (transaction) => {
+            const current = await this.load(transaction, id);
+            assertNotStale(current, expectedUpdatedAt, LABEL);
+            if ((current.employmentStatus === 'ACTIVE') === isActive) {
+              return current;
+            }
+            if (!isActive && current._count.managedDepartments > 0) {
+              throw conflict(
+                'EMPLOYEE_MANAGES_DEPARTMENT',
+                'Choose another manager for the departments this employee heads first',
+              );
+            }
+            // FUN-21, BR-07: assets are returned or transferred before the holder leaves (T84).
+            if (!isActive && (await this.employees.holdsAssets(transaction, id))) {
+              throw conflict(
+                'EMPLOYEE_HOLDS_ASSETS',
+                'This employee holds or is about to receive assets. Return or cancel them first',
+              );
+            }
+            const updated = staleUnlessWritten(
+              await this.employees.setActive(transaction, id, isActive, current.updatedAt),
+              LABEL,
+            );
+            const action = isActive ? 'employee.activate' : 'employee.deactivate';
+            await this.record(transaction, auth, action, id, origin);
+            return updated;
+          },
+          { isolationLevel: 'Serializable' },
+        ),
+      LABEL,
     );
   }
 

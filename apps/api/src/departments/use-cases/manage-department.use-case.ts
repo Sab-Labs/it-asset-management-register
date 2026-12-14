@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { AuditService } from '../../audit/audit.service';
 import { badRequest, conflict, notFound } from '../../common/app-error';
 import type { AuthContext, RequestOrigin } from '../../common/app-request';
-import { assertNotStale, codeTaken } from '../../common/master-data';
+import { assertNotStale, codeTaken, staleUnlessWritten } from '../../common/master-data';
+import { staleOnWriteConflict } from '../../common/write-conflict';
 import type { PageResult } from '../../common/pagination';
 import { PrismaService } from '../../database/prisma.service';
 import type { DatabaseClient } from '../../database/prisma.service';
@@ -70,7 +71,10 @@ export class ManageDepartmentUseCase {
       if (data.managerEmployeeId !== current.manager?.id) {
         await this.assertValidManager(transaction, data.managerEmployeeId);
       }
-      const updated = await this.departments.update(transaction, id, data);
+      const updated = staleUnlessWritten(
+        await this.departments.update(transaction, id, data, current.updatedAt),
+        LABEL,
+      );
       await this.record(transaction, auth, 'department.update', id, origin);
       return updated;
     });
@@ -83,26 +87,34 @@ export class ManageDepartmentUseCase {
     expectedUpdatedAt: string,
     origin: RequestOrigin,
   ): Promise<DepartmentRecord> {
-    return this.prisma.$transaction(
-      async (transaction) => {
-        const current = await this.load(transaction, id);
-        assertNotStale(current, expectedUpdatedAt, LABEL);
-        if (current.isActive === isActive) {
-          return current;
-        }
-        if (!isActive && current._count.employees > 0) {
-          throw conflict(
-            'DEPARTMENT_HAS_EMPLOYEES',
-            'Move or deactivate the active employees in this department first',
-          );
-        }
-        const updated = await this.departments.setActive(transaction, id, isActive);
-        const action = isActive ? 'department.activate' : 'department.deactivate';
-        await this.record(transaction, auth, action, id, origin);
-        return updated;
-      },
-      // Serializable: an employee added at the same moment cannot slip past the check.
-      { isolationLevel: 'Serializable' },
+    // A serializable transaction that loses a race reports it as an out-of-date edit.
+    return staleOnWriteConflict(
+      () =>
+        this.prisma.$transaction(
+          async (transaction) => {
+            const current = await this.load(transaction, id);
+            assertNotStale(current, expectedUpdatedAt, LABEL);
+            if (current.isActive === isActive) {
+              return current;
+            }
+            if (!isActive && current._count.employees > 0) {
+              throw conflict(
+                'DEPARTMENT_HAS_EMPLOYEES',
+                'Move or deactivate the active employees in this department first',
+              );
+            }
+            const updated = staleUnlessWritten(
+              await this.departments.setActive(transaction, id, isActive, current.updatedAt),
+              LABEL,
+            );
+            const action = isActive ? 'department.activate' : 'department.deactivate';
+            await this.record(transaction, auth, action, id, origin);
+            return updated;
+          },
+          // Serializable: an employee added at the same moment cannot slip past the check.
+          { isolationLevel: 'Serializable' },
+        ),
+      LABEL,
     );
   }
 

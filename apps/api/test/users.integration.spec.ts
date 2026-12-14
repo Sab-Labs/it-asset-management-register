@@ -387,6 +387,30 @@ describe('user management endpoints', () => {
       expect(stored.email).toBe('first@example.test');
     });
 
+    // CC-02: the version check and the write used to be separate, so simultaneous edits both won.
+    it('keeps exactly one of several simultaneous edits of the same version', async () => {
+      const target = await createTarget();
+
+      const responses = await Promise.all(
+        Array.from({ length: 6 }, (_, index) =>
+          admin.patch(`/api/v1/users/${target.id}`).send({
+            email: `racer${String(index)}@example.test`,
+            expectedUpdatedAt: target.updatedAt,
+          }),
+        ),
+      );
+
+      const winners = responses.filter((response) => response.status === 200);
+      const losers = responses.filter((response) => response.status !== 200);
+      expect(winners.map((response) => response.status)).toEqual([200]);
+      expect(
+        losers.map((response) => [response.status, (response.body as { code: string }).code]),
+      ).toEqual(losers.map(() => [409, 'STALE_UPDATE']));
+      const stored = await testApp.prisma.user.findUniqueOrThrow({ where: { id: target.id } });
+      expect(stored.email).toBe((winners[0]?.body as UserBody | undefined)?.email);
+      expect(await countAudit('user.update')).toBe(1);
+    });
+
     it('refuses an email that belongs to someone else but allows keeping your own', async () => {
       const target = await createTarget();
 

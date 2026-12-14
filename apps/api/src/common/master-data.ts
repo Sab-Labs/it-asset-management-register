@@ -95,6 +95,17 @@ export const CodeRules = (): PropertyDecorator =>
   applyDecorators(TrimCode(), IsString(), Matches(CODE_PATTERN));
 
 /** Refuses an edit based on a copy that someone else has changed since it was read. */
+/** Refuses a write that matched nothing because someone else changed the record first (CC-02). */
+export function staleUnlessWritten<T>(written: T | null, label: string): T {
+  if (written === null) {
+    throw conflict(
+      'STALE_UPDATE',
+      `This ${label} was changed by someone else. Reload and try again`,
+    );
+  }
+  return written;
+}
+
 export function assertNotStale(
   current: { updatedAt: Date },
   expectedUpdatedAt: string,

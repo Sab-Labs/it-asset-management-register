@@ -141,8 +141,20 @@ export class UserRepository {
     });
   }
 
-  updateEmail(database: DatabaseClient, userId: string, email: string): Promise<UserRecord> {
-    return database.user.update({ where: { id: userId }, data: { email }, select: USER_SELECT });
+  // Conditional on the version the caller read: a simultaneous edit makes this match nothing (CC-02).
+  async updateEmail(
+    database: DatabaseClient,
+    userId: string,
+    email: string,
+    expectedUpdatedAt: Date,
+  ): Promise<UserRecord | null> {
+    const { count } = await database.user.updateMany({
+      where: { id: userId, updatedAt: expectedUpdatedAt },
+      data: { email },
+    });
+    return count === 0
+      ? null
+      : database.user.findUnique({ where: { id: userId }, select: USER_SELECT });
   }
 
   /** Deactivating also invalidates every access token the user holds. */
