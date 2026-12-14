@@ -2,7 +2,15 @@ import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Department } from '@/lib/api-types';
 import { apiError } from '@/testing/fetch-mock';
-import { mockApi, pageExit, pageOf, params, renderPage, reply, userWith } from '@/testing/page-harness';
+import {
+  mockApi,
+  pageExit,
+  pageOf,
+  params,
+  renderPage,
+  reply,
+  userWith,
+} from '@/testing/page-harness';
 import DepartmentPage from './page';
 
 vi.mock('next/navigation', async () => (await import('@/testing/page-harness')).navigation);
