@@ -1,0 +1,398 @@
+import { cleanup, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type {
+  Asset,
+  AssetCategory,
+  AssetDocument,
+  AssetHistoryEntry,
+  Department,
+  Employee,
+  Location,
+  OrganizationSettings,
+  Transfer,
+} from '@/lib/api-types';
+import { apiError } from '@/testing/fetch-mock';
+import {
+  mockApi,
+  pageExit,
+  pageOf,
+  params,
+  renderPage,
+  reply,
+  userWith,
+} from '@/testing/page-harness';
+import AssetPage from './page';
+
+vi.mock('next/navigation', async () => (await import('@/testing/page-harness')).navigation);
+vi.mock('next/headers', async () => (await import('@/testing/page-harness')).headers);
+vi.mock('next/link', async () => (await import('@/testing/page-harness')).link);
+
+afterEach(() => {
+  cleanup();
+});
+
+const ID = '00000000-0000-4000-8000-00000000a501';
+const CATEGORY_ID = '00000000-0000-4000-8000-00000000c501';
+const HOLDER_ID = '00000000-0000-4000-8000-00000000e502';
+const ASSIGNMENT_ID = '00000000-0000-4000-8000-00000000b501';
+const SELF_ID = '00000000-0000-4000-8000-0000000000e1';
+
+const asset: Asset = {
+  id: ID,
+  assetTag: 'AST-LAPTOP-000001',
+  name: 'Test laptop',
+  category: { id: CATEGORY_ID, code: 'LAPTOP', name: 'Laptop' },
+  manufacturer: 'Example Make',
+  model: null,
+  serialNumber: 'SN-TEST-1',
+  description: null,
+  purchaseDate: '2026-01-15',
+  purchaseCost: '1200.00',
+  vendor: null,
+  invoiceNumber: null,
+  warrantyStartDate: null,
+  warrantyEndDate: null,
+  amcDetails: null,
+  location: { id: '00000000-0000-4000-8000-00000000f501', name: 'Head office' },
+  department: { id: '00000000-0000-4000-8000-00000000d501', name: 'Finance' },
+  condition: 'good',
+  status: 'available',
+  remarks: null,
+  customValues: { ram: 16, touchscreen: true, docked: false },
+  currentAssignment: null,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: '2026-12-02T10:00:00.000Z',
+};
+
+const category: AssetCategory = {
+  id: CATEGORY_ID,
+  code: 'LAPTOP',
+  name: 'Laptop',
+  description: null,
+  customFieldDefinitions: [],
+  isSystem: false,
+  isActive: true,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: '2026-12-01T10:00:00.000Z',
+};
+
+const settings: OrganizationSettings = {
+  name: 'Example Org',
+  currency: 'EUR',
+  timeZone: 'UTC',
+  assetTagPrefix: 'AST',
+  allocationApprovalEnabled: false,
+  warrantyReminderDays: [30],
+  updatedAt: '2026-12-01T10:00:00.000Z',
+};
+
+const history: AssetHistoryEntry[] = [
+  {
+    fromStatus: null,
+    toStatus: 'available',
+    reason: null,
+    actorEmail: 'manager@example.test',
+    createdAt: '2026-12-01T10:00:00.000Z',
+  },
+  {
+    fromStatus: 'available',
+    toStatus: 'lost',
+    reason: 'Left on a train',
+    actorEmail: null,
+    createdAt: '2026-12-02T10:00:00.000Z',
+  },
+];
+
+const document: AssetDocument = {
+  id: '00000000-0000-4000-8000-00000000f601',
+  kind: 'invoice',
+  name: 'invoice.pdf',
+  contentType: 'application/pdf',
+  sizeBytes: 2048,
+  scanStatus: 'clean',
+  uploadedBy: 'manager@example.test',
+  uploadedAt: '2026-12-01T11:00:00.000Z',
+};
+
+const transfer: Transfer = {
+  id: '00000000-0000-4000-8000-00000000f701',
+  kind: 'location',
+  status: 'completed',
+  asset: { id: ID, assetTag: asset.assetTag, name: asset.name },
+  fromEmployee: null,
+  toEmployee: null,
+  fromDepartment: null,
+  toDepartment: null,
+  fromLocation: null,
+  toLocation: { id: '00000000-0000-4000-8000-00000000f502', code: 'BR', name: 'Branch office' },
+  fromAssignmentId: null,
+  toAssignmentId: null,
+  transferDate: '2026-12-03',
+  reason: 'Moved desks',
+  requestedBy: 'manager@example.test',
+  requestedAt: '2026-12-03T10:00:00.000Z',
+  decidedBy: null,
+  decidedAt: null,
+  decisionReason: null,
+  acknowledgedAt: null,
+  cancelledBy: null,
+  cancelledAt: null,
+  cancelReason: null,
+  completedAt: '2026-12-03T10:00:00.000Z',
+  updatedAt: '2026-12-03T10:00:00.000Z',
+};
+
+const colleague: Employee = {
+  id: '00000000-0000-4000-8000-00000000e503',
+  employeeCode: 'E-COL',
+  fullName: 'Colleague Person',
+  email: 'colleague@example.test',
+  contactNumber: null,
+  designation: null,
+  department: null,
+  location: null,
+  reportingManager: null,
+  userId: null,
+  userEmail: null,
+  isActive: true,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: '2026-12-01T10:00:00.000Z',
+};
+
+const department = (id: string, code: string, name: string): Department => ({
+  id,
+  code,
+  name,
+  description: null,
+  managerEmployeeId: null,
+  managerName: null,
+  activeEmployeeCount: 0,
+  isActive: true,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: '2026-12-01T10:00:00.000Z',
+});
+
+const location = (id: string, code: string, name: string): Location => ({
+  id,
+  code,
+  name,
+  address: null,
+  activeEmployeeCount: 0,
+  isActive: true,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: '2026-12-01T10:00:00.000Z',
+});
+
+// The asset's own department and location, and one other of each.
+const departments = [
+  department('00000000-0000-4000-8000-00000000d501', 'FIN', 'Finance'),
+  department('00000000-0000-4000-8000-00000000d502', 'OPS', 'Operations'),
+];
+const locations = [
+  location('00000000-0000-4000-8000-00000000f501', 'HQ', 'Head office'),
+  location('00000000-0000-4000-8000-00000000f502', 'BR', 'Branch office'),
+];
+
+const EVERYTHING = [
+  'assets.read',
+  'assets.manage',
+  'assignments.manage',
+  'transfers.read',
+  'transfers.manage',
+];
+
+function routes(
+  overrides: Readonly<Record<string, unknown>> = {},
+  permissions: readonly string[] = EVERYTHING,
+): Record<string, unknown> {
+  return {
+    '/auth/me': userWith(permissions),
+    [`/assets/${ID}`]: asset,
+    [`/assets/${ID}/history`]: history,
+    [`/assets/${ID}/documents`]: [document],
+    '/settings': settings,
+    '/transfers': pageOf([transfer]),
+    [`/asset-categories/${CATEGORY_ID}`]: category,
+    '/employees': pageOf([colleague]),
+    '/departments': pageOf(departments),
+    '/locations': pageOf(locations),
+    ...overrides,
+  };
+}
+
+const fetched = (paths: readonly string[], prefix: string): boolean =>
+  paths.some((path) => path.startsWith(prefix));
+
+describe('asset record page', () => {
+  const props = { params: params({ assetId: ID }) };
+
+  it('shows every panel to a user who can manage, allocate and transfer', async () => {
+    mockApi(routes());
+
+    await renderPage(AssetPage(props));
+
+    expect(screen.getByRole('heading', { name: 'Test laptop' })).toBeTruthy();
+    expect(screen.getByText('€1,200.00')).toBeTruthy();
+    expect(screen.getByText('16')).toBeTruthy();
+    expect(screen.getByText('Yes')).toBeTruthy();
+    expect(screen.getByText('No')).toBeTruthy();
+    expect(screen.getByRole('form', { name: 'Allocate asset' })).toBeTruthy();
+    // An unheld asset changes department; its current department is not offered.
+    const transferForm = within(screen.getByRole('form', { name: 'Transfer asset' }));
+    expect(transferForm.getByRole('option', { name: 'Operations (OPS)' })).toBeTruthy();
+    expect(transferForm.queryByRole('option', { name: 'Finance (FIN)' })).toBeNull();
+    expect(screen.getByRole('table', { name: 'Transfers of this asset' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'To another location' }).getAttribute('href')).toBe(
+      `/transfers/${transfer.id}`,
+    );
+    expect(screen.getByRole('button', { name: 'Mark as lost' })).toBeTruthy();
+    expect(screen.getByRole('form', { name: 'Edit asset' })).toBeTruthy();
+    expect(screen.getByText('invoice.pdf')).toBeTruthy();
+    expect(screen.getByRole('form', { name: 'Upload a document' })).toBeTruthy();
+    expect(screen.getByText('Registered as Available')).toBeTruthy();
+    expect(screen.getByText('Available → Lost')).toBeTruthy();
+    expect(screen.getByText('Left on a train')).toBeTruthy();
+  });
+
+  it('shows a reader the asset without any action or choice loading', async () => {
+    const api = mockApi(routes({}, ['assets.read']));
+
+    await renderPage(AssetPage(props));
+
+    expect(screen.getByRole('heading', { name: 'Test laptop' })).toBeTruthy();
+    expect(screen.getByText('Not allocated.')).toBeTruthy();
+    expect(screen.queryByRole('form', { name: 'Allocate asset' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Transfer' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Transfers' })).toBeNull();
+    expect(screen.queryByRole('form', { name: 'Edit asset' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mark as lost' })).toBeNull();
+    expect(screen.getByText('invoice.pdf')).toBeTruthy();
+    expect(screen.queryByRole('form', { name: 'Upload a document' })).toBeNull();
+    expect(fetched(api.paths, '/transfers')).toBe(false);
+    expect(fetched(api.paths, '/employees')).toBe(false);
+    expect(fetched(api.paths, '/departments')).toBe(false);
+    expect(fetched(api.paths, '/locations')).toBe(false);
+    expect(fetched(api.paths, '/asset-categories')).toBe(false);
+  });
+
+  it('hides documents from someone who sees the asset only as its holder', async () => {
+    const api = mockApi(routes({}, ['assets.read.own']));
+
+    await renderPage(AssetPage(props));
+
+    expect(screen.getByRole('heading', { name: 'Test laptop' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Documents' })).toBeNull();
+    expect(fetched(api.paths, `/assets/${ID}/documents`)).toBe(false);
+  });
+
+  it('shows the holder and offers employee and location transfers for an active allocation', async () => {
+    const held: Asset = {
+      ...asset,
+      status: 'assigned',
+      currentAssignment: {
+        id: ASSIGNMENT_ID,
+        status: 'active',
+        employee: { id: HOLDER_ID, employeeCode: 'E-HOLD', fullName: 'Holder Person' },
+      },
+    };
+    const api = mockApi(
+      routes({ [`/assets/${ID}`]: held }, [
+        'assets.read',
+        'assignments.manage',
+        'transfers.manage',
+      ]),
+    );
+
+    await renderPage(AssetPage(props));
+
+    expect(screen.getByText('Holder Person (E-HOLD)')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open allocation record' }).getAttribute('href')).toBe(
+      `/assignments/${ASSIGNMENT_ID}`,
+    );
+    expect(screen.queryByRole('form', { name: 'Allocate asset' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel allocation' })).toBeNull();
+    expect(screen.getByRole('form', { name: 'Transfer asset' })).toBeTruthy();
+    expect(fetched(api.paths, '/employees')).toBe(true);
+    expect(fetched(api.paths, '/departments')).toBe(false);
+  });
+
+  it('lets the holder acknowledge and the allocator cancel a pending allocation', async () => {
+    const pending: Asset = {
+      ...asset,
+      status: 'reserved',
+      currentAssignment: {
+        id: ASSIGNMENT_ID,
+        status: 'pending_acknowledgement',
+        employee: { id: SELF_ID, employeeCode: 'E-TEST', fullName: 'Test Person' },
+      },
+    };
+    const api = mockApi(
+      routes({ [`/assets/${ID}`]: pending }, [
+        'assets.read',
+        'assignments.manage',
+        'transfers.manage',
+      ]),
+    );
+
+    await renderPage(AssetPage(props));
+
+    expect(screen.getByRole('button', { name: 'Acknowledge receipt' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancel allocation' })).toBeTruthy();
+    // A pending allocation can only change location.
+    expect(fetched(api.paths, '/employees')).toBe(false);
+    expect(fetched(api.paths, '/departments')).toBe(false);
+    expect(fetched(api.paths, '/locations')).toBe(true);
+  });
+
+  it('explains that only an Available asset can be allocated', async () => {
+    const repairing: Asset = { ...asset, status: 'maintenance' };
+    mockApi(
+      routes({ [`/assets/${ID}`]: repairing }, [
+        'assets.read',
+        'assets.manage',
+        'assignments.manage',
+      ]),
+    );
+
+    await renderPage(AssetPage(props));
+
+    expect(screen.getByText('Only an Available asset can be allocated.')).toBeTruthy();
+    expect(screen.getByText("This asset's status changes through its workflow.")).toBeTruthy();
+  });
+
+  it('falls back when settings, history, documents and transfers cannot be read', async () => {
+    mockApi(
+      routes({
+        '/settings': reply(500, apiError('INTERNAL')),
+        [`/assets/${ID}/history`]: reply(500, apiError('INTERNAL')),
+        [`/assets/${ID}/documents`]: reply(500, apiError('INTERNAL')),
+        '/transfers': reply(500, apiError('INTERNAL')),
+        [`/asset-categories/${CATEGORY_ID}`]: reply(500, apiError('INTERNAL')),
+      }),
+    );
+
+    await renderPage(AssetPage(props));
+
+    expect(screen.getByText('US$1,200.00')).toBeTruthy();
+    expect(screen.getByText('No transfers yet.')).toBeTruthy();
+    expect(screen.getByText('No history')).toBeTruthy();
+    expect(screen.getByRole('form', { name: 'Edit asset' })).toBeTruthy();
+  });
+
+  it('says access is denied on a 403', async () => {
+    mockApi({ '/auth/me': userWith([]), [`/assets/${ID}`]: reply(403, apiError('FORBIDDEN')) });
+
+    await renderPage(AssetPage(props));
+
+    expect(screen.getByText('You do not have access to this page')).toBeTruthy();
+  });
+
+  it('shows not-found for an unknown asset', async () => {
+    mockApi({
+      '/auth/me': userWith(EVERYTHING),
+      [`/assets/${ID}`]: reply(404, apiError('NOT_FOUND')),
+    });
+
+    expect(await pageExit(AssetPage(props))).toBe('notFound');
+  });
+});

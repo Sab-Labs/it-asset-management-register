@@ -45,3 +45,14 @@ describe('UserStatusBadges', () => {
     }
   });
 });
+
+describe('UserStatusBadges for a user in good standing', () => {
+  it('shows only Active', () => {
+    render(<UserStatusBadges user={USER} />);
+
+    expect(screen.getByText('Active')).toBeTruthy();
+    for (const text of ['Inactive', 'Locked', 'Password change due']) {
+      expect(screen.queryByText(text)).toBeNull();
+    }
+  });
+});

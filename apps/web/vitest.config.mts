@@ -11,8 +11,14 @@ export default defineConfig({
     restoreMocks: true,
     coverage: {
       provider: 'v8',
-      include: ['src/lib/**', 'src/features/**'],
-      thresholds: { lines: 80, branches: 70 },
+      // Every source file counts (CODING_GUIDELINES.md: exclusions only for generated code).
+      include: ['src/**/*.{ts,tsx}'],
+      thresholds: {
+        lines: 80,
+        branches: 70,
+        // Session, API access and error handling: security-critical code (CC-05).
+        'src/lib/**': { lines: 90, branches: 90 },
+      },
     },
   },
 });
