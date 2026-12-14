@@ -127,6 +127,10 @@ export const PERMISSION_DEFINITIONS = [
     code: 'transfers.approve',
     description: 'Approve or reject transfers into your department',
   },
+  {
+    code: 'warranty.manage',
+    description: 'Record asset warranty and AMC contracts',
+  },
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_DEFINITIONS)[number]['code'];

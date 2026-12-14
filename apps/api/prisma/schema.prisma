@@ -59,6 +59,7 @@ model User {
   transfersRequested   AssetTransfer[]       @relation("transfer_requested_by")
   transfersDecided     AssetTransfer[]       @relation("transfer_decided_by")
   transfersCancelled   AssetTransfer[]       @relation("transfer_cancelled_by")
+  amcContractsCreated  AssetAmcContract[]    @relation("amc_contract_created_by")
 
   @@map("users")
 }
@@ -306,6 +307,8 @@ model Asset {
   invoiceNumber     String?        @map("invoice_number") @db.VarChar(100)
   warrantyStartDate DateTime?      @map("warranty_start_date") @db.Date
   warrantyEndDate   DateTime?      @map("warranty_end_date") @db.Date
+  warrantyProvider  String?        @map("warranty_provider") @db.VarChar(200)
+  warrantyReference String?        @map("warranty_reference") @db.VarChar(100)
   amcDetails        String?        @map("amc_details")
   locationId        String?        @map("location_id") @db.Uuid
   departmentId      String?        @map("department_id") @db.Uuid
@@ -318,19 +321,21 @@ model Asset {
   createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  category    AssetCategory         @relation(fields: [categoryId], references: [id], onDelete: Restrict, map: "fk_assets_category_id")
-  location    Location?             @relation(fields: [locationId], references: [id], onDelete: Restrict, map: "fk_assets_location_id")
-  department  Department?           @relation(fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_assets_department_id")
-  createdBy   User                  @relation("asset_created_by", fields: [createdById], references: [id], onDelete: Restrict, map: "fk_assets_created_by_id")
-  events      AssetLifecycleEvent[]
-  documents   AssetDocument[]
-  assignments AssetAssignment[]
-  transfers   AssetTransfer[]
+  category     AssetCategory         @relation(fields: [categoryId], references: [id], onDelete: Restrict, map: "fk_assets_category_id")
+  location     Location?             @relation(fields: [locationId], references: [id], onDelete: Restrict, map: "fk_assets_location_id")
+  department   Department?           @relation(fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_assets_department_id")
+  createdBy    User                  @relation("asset_created_by", fields: [createdById], references: [id], onDelete: Restrict, map: "fk_assets_created_by_id")
+  events       AssetLifecycleEvent[]
+  documents    AssetDocument[]
+  assignments  AssetAssignment[]
+  transfers    AssetTransfer[]
+  amcContracts AssetAmcContract[]
 
   @@index([categoryId], map: "idx_assets_category_id")
   @@index([locationId], map: "idx_assets_location_id")
   @@index([departmentId], map: "idx_assets_department_id")
   @@index([status], map: "idx_assets_status")
+  @@index([warrantyEndDate], map: "idx_assets_warranty_end_date")
   @@index([createdById], map: "idx_assets_created_by_id")
   @@map("assets")
 }
@@ -585,4 +590,27 @@ model AssetTransfer {
   @@index([decidedById], map: "idx_asset_transfers_decided_by_id")
   @@index([cancelledById], map: "idx_asset_transfers_cancelled_by_id")
   @@map("asset_transfers")
+}
+
+/// An annual maintenance contract for one asset (WAR-1). Rows are never deleted: history is kept.
+model AssetAmcContract {
+  id                String   @id(map: "pk_asset_amc_contracts") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId           String   @map("asset_id") @db.Uuid
+  vendor            String   @db.VarChar(200)
+  contractReference String   @map("contract_reference") @db.VarChar(100)
+  startDate         DateTime @map("start_date") @db.Date
+  endDate           DateTime @map("end_date") @db.Date
+  cost              Decimal? @db.Decimal(14, 2)
+  notes             String?  @db.VarChar(1000)
+  createdById       String   @map("created_by_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  asset     Asset @relation(fields: [assetId], references: [id], onDelete: Restrict, map: "fk_asset_amc_contracts_asset_id")
+  createdBy User  @relation("amc_contract_created_by", fields: [createdById], references: [id], onDelete: Restrict, map: "fk_asset_amc_contracts_created_by_id")
+
+  @@index([assetId, endDate], map: "idx_asset_amc_contracts_asset_end_date")
+  @@index([endDate], map: "idx_asset_amc_contracts_end_date")
+  @@index([createdById], map: "idx_asset_amc_contracts_created_by_id")
+  @@map("asset_amc_contracts")
 }

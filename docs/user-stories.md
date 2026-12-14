@@ -113,13 +113,13 @@ Tests: `apps/api/test/master-data.integration.spec.ts`, `apps/api/src/employees/
 
 ## Modules 9–12: Warranty, maintenance, lifecycle, depreciation (Week 3)
 
-| Id    | Story                                                                        | Priority | Acceptance criteria to refine                                   |
-| ----- | ---------------------------------------------------------------------------- | -------- | --------------------------------------------------------------- |
-| US-50 | As AM, I want to record warranty and AMC contracts and see what is expiring. | P4       | Nearing expiry per intervals (BR-26)                            |
-| US-51 | As EMP, I want to raise a maintenance request for my asset.                  | P4       | Own assets only (BR-30)                                         |
-| US-52 | As AM, I want to assign a request to IT Support; as IT, I update my tickets. | P4       | Allowed transitions only; IT updates own tickets (BR-29, BR-31) |
-| US-53 | As AM, I want to retire and dispose of an asset with a reason.               | P4       | Retired assets cannot be allocated; history kept (BR-34–BR-36)  |
-| US-54 | As AM, I want to see an asset's depreciation and book value.                 | P4       | Straight-line; book value ≥ residual (BR-37–BR-39)              |
+| Id    | Story                                                                        | Priority | Acceptance criteria to refine                                                                                                                                        |
+| ----- | ---------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| US-50 | As AM, I want to record warranty and AMC contracts and see what is expiring. | P4       | Built, Web (M8): warranty provider and reference on the asset; AMC history that never overlaps; expiring and expired views per the reminder intervals (BR-26, WAR-1) |
+| US-51 | As EMP, I want to raise a maintenance request for my asset.                  | P4       | Own assets only (BR-30)                                                                                                                                              |
+| US-52 | As AM, I want to assign a request to IT Support; as IT, I update my tickets. | P4       | Allowed transitions only; IT updates own tickets (BR-29, BR-31)                                                                                                      |
+| US-53 | As AM, I want to retire and dispose of an asset with a reason.               | P4       | Retired assets cannot be allocated; history kept (BR-34–BR-36)                                                                                                       |
+| US-54 | As AM, I want to see an asset's depreciation and book value.                 | P4       | Straight-line; book value ≥ residual (BR-37–BR-39)                                                                                                                   |
 
 ## Modules 2, 13, 14: Dashboard, notifications, reports (Weeks 3–4)
 

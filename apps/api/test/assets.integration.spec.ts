@@ -28,6 +28,8 @@ interface Asset {
   invoiceNumber: string | null;
   warrantyStartDate: string | null;
   warrantyEndDate: string | null;
+  warrantyProvider: string | null;
+  warrantyReference: string | null;
   amcDetails: string | null;
   location: { id: string; name: string } | null;
   department: { id: string; name: string } | null;
@@ -147,6 +149,8 @@ describe('asset register endpoints', () => {
       invoiceNumber: asset.invoiceNumber,
       warrantyStartDate: asset.warrantyStartDate,
       warrantyEndDate: asset.warrantyEndDate,
+      warrantyProvider: asset.warrantyProvider,
+      warrantyReference: asset.warrantyReference,
       amcDetails: asset.amcDetails,
       locationId: asset.location?.id ?? null,
       departmentId: asset.department?.id ?? null,

@@ -41,6 +41,7 @@ Who may do what. Sections 1–3 describe what the code enforces today; section 4
 | `transfers.read.department`   | See transfers into or out of your department                   |             |               |            |         ✔          |          |
 | `transfers.manage`            | Request and cancel transfers                                   |      ✔      |       ✔       |            |                    |          |
 | `transfers.approve`           | Approve or reject transfers into your department               |      ✔      |               |            |         ✔          |          |
+| `warranty.manage`             | Record AMC contracts                                           |      ✔      |       ✔       |            |                    |          |
 
 Every signed-in user, whatever their roles, may also:
 
@@ -91,6 +92,8 @@ Every signed-in user, whatever their roles, may also:
 | `POST /transfers`, `POST /transfers/:id/cancel`                                                | `transfers.manage`                                                               |
 | `POST /transfers/:id/approve`, `POST /transfers/:id/reject`                                    | `transfers.approve` (receiving department only; SOD-2)                           |
 | `POST /transfers/:id/acknowledge`                                                              | `assignments.acknowledge` (the receiver only)                                    |
+| `GET /assets/:assetId/warranty`, `GET /warranties/expiring`, `GET /amc/expiring`               | `assets.read`                                                                    |
+| `POST /assets/:assetId/amc-contracts`, `PATCH /assets/:assetId/amc-contracts/:contractId`      | `warranty.manage`                                                                |
 
 ## 3. Object-level and business rules
 

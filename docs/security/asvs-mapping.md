@@ -52,6 +52,9 @@ Each module adds its rows before its code (SEC §4 step 2). Threats are in `modu
 | V2 Validation and Business Logic        | Transfer state machine; hand-over only on acknowledgement (TRF-2); one open transfer per asset; held asset department follows the holder (TRF-1); separation of duties SOD-1, SOD-2                             | T90, T91, T94, T95 | M7     |
 | V8 Authorization                        | Permission on every transfer endpoint; scope resolver (all, department from or to, own sender or receiver); approve only into own department; acknowledge only as receiver; 404 and `authz.denied` out of scope | T90, T92, T93      | M7     |
 | V16 Security Logging and Error Handling | One audit row per transfer step, ids and statuses only                                                                                                                                                          | T96                | M7     |
+| V2 Validation and Business Logic        | Contract dates and cost checked in DTO and database; no overlapping contracts per asset; expiry state from the organization time zone and configured intervals (BR-26)                                          | T98, T101          | M8     |
+| V8 Authorization                        | `warranty.manage` on contract writes; `assets.read` on contract list and expiry views                                                                                                                           | T97, T99           | M8     |
+| V16 Security Logging and Error Handling | `amc.create` and `amc.update` audit rows, ids and dates only                                                                                                                                                    | T100, T102         | M8     |
 
 ## 2. Known gaps against Level 2
 

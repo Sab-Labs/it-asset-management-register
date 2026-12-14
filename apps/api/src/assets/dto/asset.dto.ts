@@ -139,6 +139,12 @@ function assetFields(mode: Mode) {
     @OptionalDate(mode)
     warrantyEndDate?: string | null;
 
+    @OptionalText(mode, MAX_VENDOR_LENGTH)
+    warrantyProvider?: string | null;
+
+    @OptionalText(mode, MAX_SHORT_TEXT)
+    warrantyReference?: string | null;
+
     @OptionalText(mode, MAX_LONG_TEXT)
     amcDetails?: string | null;
 
@@ -340,6 +346,8 @@ export class AssetResponseDto {
     string | null;
   @ApiProperty({ type: String, format: 'date', nullable: true }) readonly warrantyEndDate:
     string | null;
+  @ApiProperty({ type: String, nullable: true }) readonly warrantyProvider: string | null;
+  @ApiProperty({ type: String, nullable: true }) readonly warrantyReference: string | null;
   @ApiProperty({ type: String, nullable: true }) readonly amcDetails: string | null;
   @ApiProperty({ type: ReferenceDto, nullable: true }) readonly location: ReferenceDto | null;
   @ApiProperty({ type: ReferenceDto, nullable: true }) readonly department: ReferenceDto | null;
@@ -371,6 +379,8 @@ export class AssetResponseDto {
     this.invoiceNumber = asset.invoiceNumber;
     this.warrantyStartDate = dateOnly(asset.warrantyStartDate);
     this.warrantyEndDate = dateOnly(asset.warrantyEndDate);
+    this.warrantyProvider = asset.warrantyProvider;
+    this.warrantyReference = asset.warrantyReference;
     this.amcDetails = asset.amcDetails;
     this.location = asset.location === null ? null : new ReferenceDto(asset.location);
     this.department = asset.department === null ? null : new ReferenceDto(asset.department);

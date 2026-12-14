@@ -13,6 +13,7 @@ const LIST_PAGES = [
   '/assignments',
   '/returns',
   '/transfers',
+  '/warranty',
   '/my-assets',
   '/profile',
   '/settings',

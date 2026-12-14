@@ -107,6 +107,10 @@ describe('assignment access (plan B.1)', () => {
     expect(holders('transfers.read.department')).toEqual(['department_manager', 'super_admin']);
     expect(holders('transfers.approve')).toEqual(['department_manager', 'super_admin']);
   });
+
+  it('lets only Super Admin and Asset Manager manage warranty and AMC contracts (WAR-S06)', () => {
+    expect(holders('warranty.manage')).toEqual(['asset_manager', 'super_admin']);
+  });
 });
 
 describe('ROLE_DEFINITIONS', () => {

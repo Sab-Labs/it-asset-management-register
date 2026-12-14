@@ -43,6 +43,8 @@ export interface AssetInput {
   readonly invoiceNumber: string | null;
   readonly warrantyStartDate: string | null;
   readonly warrantyEndDate: string | null;
+  readonly warrantyProvider: string | null;
+  readonly warrantyReference: string | null;
   readonly amcDetails: string | null;
   readonly locationId: string | null;
   readonly departmentId: string | null;
@@ -64,6 +66,8 @@ const EDITABLE_FIELDS = [
   'invoiceNumber',
   'warrantyStartDate',
   'warrantyEndDate',
+  'warrantyProvider',
+  'warrantyReference',
   'amcDetails',
   'locationId',
   'departmentId',
@@ -113,6 +117,8 @@ function fromRecord(asset: AssetRecord): ComparableAsset {
     invoiceNumber: asset.invoiceNumber,
     warrantyStartDate: dateOnly(asset.warrantyStartDate),
     warrantyEndDate: dateOnly(asset.warrantyEndDate),
+    warrantyProvider: asset.warrantyProvider,
+    warrantyReference: asset.warrantyReference,
     amcDetails: asset.amcDetails,
     locationId: asset.location?.id ?? null,
     departmentId: asset.departmentId,
@@ -139,6 +145,8 @@ function toEditableData(input: AssetInput, customValues: CustomValues): AssetEdi
     invoiceNumber: input.invoiceNumber,
     warrantyStartDate: toDate(input.warrantyStartDate),
     warrantyEndDate: toDate(input.warrantyEndDate),
+    warrantyProvider: input.warrantyProvider,
+    warrantyReference: input.warrantyReference,
     amcDetails: input.amcDetails,
     locationId: input.locationId,
     departmentId: input.departmentId,

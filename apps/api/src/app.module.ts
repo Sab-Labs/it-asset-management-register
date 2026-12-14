@@ -25,6 +25,7 @@ import { HealthModule } from './health/health.module';
 import { RolesModule } from './roles/roles.controller';
 import { SettingsModule } from './settings/settings.controller';
 import { UsersModule } from './users/users.module';
+import { WarrantyModule } from './warranty/warranty.controller';
 
 const ONE_MINUTE_MS = 60_000;
 
@@ -64,6 +65,7 @@ function isStrictlyRateLimited(context: ExecutionContext): boolean {
     AssignmentsModule,
     ReturnsModule,
     TransfersModule,
+    WarrantyModule,
   ],
   providers: [
     // Order matters: rate limit first, then who the caller is, then what they may do.

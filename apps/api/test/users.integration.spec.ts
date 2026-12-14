@@ -896,6 +896,7 @@ describe('user management endpoints', () => {
         'transfers.manage',
         'transfers.read',
         'users.read',
+        'warranty.manage',
       ]);
       expect(assetManager?.permissions[0]?.description).toBe(
         'Export the asset register as a CSV file',

@@ -56,6 +56,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'transfers.read.department',
       'transfers.manage',
       'transfers.approve',
+      'warranty.manage',
     ],
   },
   {
@@ -76,6 +77,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'returns.acknowledge',
       'transfers.read',
       'transfers.manage',
+      'warranty.manage',
     ],
   },
   {

@@ -2,6 +2,7 @@ import { DEFAULT_ASSET_CATEGORIES } from '../../asset-categories/default-categor
 import { hashPassword } from '../../auth/password-hasher';
 import { PERMISSION_DEFINITIONS } from '../../auth/permission-definitions';
 import type { PrismaClient } from '../../generated/prisma/client';
+import { DATABASE_POOL_LIMITS } from '../database-pool';
 import { ROLE_DEFINITIONS, SUPER_ADMIN_ROLE_CODE } from '../../roles/role-definitions';
 import type { SeedAdminInput } from './read-seed-admin-input';
 
@@ -9,6 +10,15 @@ export interface SeedResult {
   /** False when a Super Admin already existed and the seed left accounts untouched. */
   readonly isAdminCreated: boolean;
 }
+
+/**
+ * The seed writes every permission, role and mapping one by one in a single transaction. Prisma's
+ * default limit of 5 seconds is too tight on a busy machine, so the limit is explicit and matches
+ * the database's idle-in-transaction limit.
+ */
+export const SEED_TRANSACTION_OPTIONS = {
+  timeout: DATABASE_POOL_LIMITS.idleInTransactionTimeoutMs,
+} as const;
 
 async function hasSuperAdmin(prisma: Pick<PrismaClient, 'userRole'>): Promise<boolean> {
   const count = await prisma.userRole.count({ where: { role: { code: SUPER_ADMIN_ROLE_CODE } } });
@@ -107,5 +117,5 @@ export async function seedDatabase(
       },
     });
     return { isAdminCreated: true };
-  });
+  }, SEED_TRANSACTION_OPTIONS);
 }

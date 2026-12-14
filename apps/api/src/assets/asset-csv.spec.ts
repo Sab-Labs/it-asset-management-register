@@ -19,6 +19,8 @@ function asset(changes: Partial<AssetRecord> = {}): AssetRecord {
     invoiceNumber: null,
     warrantyStartDate: null,
     warrantyEndDate: new Date('2029-11-29T00:00:00.000Z'),
+    warrantyProvider: null,
+    warrantyReference: null,
     amcDetails: null,
     departmentId: 'd-1',
     condition: 'GOOD',

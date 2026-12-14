@@ -67,6 +67,8 @@ function toInput(body: CreateAssetDto | UpdateAssetDto): AssetInput {
     invoiceNumber: body.invoiceNumber ?? null,
     warrantyStartDate: body.warrantyStartDate ?? null,
     warrantyEndDate: body.warrantyEndDate ?? null,
+    warrantyProvider: body.warrantyProvider ?? null,
+    warrantyReference: body.warrantyReference ?? null,
     amcDetails: body.amcDetails ?? null,
     locationId: body.locationId ?? null,
     departmentId: body.departmentId ?? null,

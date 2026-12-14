@@ -25,6 +25,8 @@ const ASSET_SELECT = {
   invoiceNumber: true,
   warrantyStartDate: true,
   warrantyEndDate: true,
+  warrantyProvider: true,
+  warrantyReference: true,
   amcDetails: true,
   departmentId: true,
   condition: true,
@@ -135,6 +137,8 @@ export interface AssetEditableData {
   readonly invoiceNumber: string | null;
   readonly warrantyStartDate: Date | null;
   readonly warrantyEndDate: Date | null;
+  readonly warrantyProvider: string | null;
+  readonly warrantyReference: string | null;
   readonly amcDetails: string | null;
   readonly locationId: string | null;
   readonly departmentId: string | null;

@@ -992,5 +992,79 @@ describe('database schema constraints', () => {
         ).rejects.toThrow(/ck_asset_assignments_acknowledgement/);
       });
     });
+
+    describe('AMC contracts and warranty fields (M8)', () => {
+      let assetId: string;
+
+      beforeEach(async () => {
+        assetId = (await createAsset()).id;
+      });
+
+      function createContract(data: Partial<Prisma.AssetAmcContractUncheckedCreateInput> = {}) {
+        return prisma.assetAmcContract.create({
+          data: {
+            assetId,
+            vendor: 'Synthetic Service Co',
+            contractReference: 'AMC-1',
+            startDate: new Date('2026-01-01'),
+            endDate: new Date('2026-12-31'),
+            createdById: creatorId,
+            ...data,
+          },
+          select: { id: true },
+        });
+      }
+
+      it('rejects a contract for an unknown asset or creator (WAR-D01)', async () => {
+        await expect(createContract({ assetId: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_amc_contracts_asset|Foreign key/,
+        );
+        await expect(createContract({ createdById: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_amc_contracts_created_by|Foreign key/,
+        );
+      });
+
+      it('rejects an end before the start, and accepts a same-day contract (WAR-D02, WAR-D05)', async () => {
+        await expect(
+          createContract({ startDate: new Date('2026-02-01'), endDate: new Date('2026-01-31') }),
+        ).rejects.toThrow(/ck_asset_amc_contracts_dates/);
+        await expect(
+          createContract({ startDate: new Date('2026-02-01'), endDate: new Date('2026-02-01') }),
+        ).resolves.toEqual({ id: expect.any(String) as string });
+      });
+
+      it('rejects a negative cost (WAR-D03)', async () => {
+        await expect(createContract({ cost: '-0.01' })).rejects.toThrow(
+          /ck_asset_amc_contracts_cost/,
+        );
+      });
+
+      it('rejects a blank vendor or reference (WAR-D04)', async () => {
+        await expect(createContract({ vendor: '  ' })).rejects.toThrow(
+          /ck_asset_amc_contracts_text/,
+        );
+        await expect(createContract({ contractReference: '' })).rejects.toThrow(
+          /ck_asset_amc_contracts_text/,
+        );
+      });
+
+      it('stores an optional warranty provider and reference on the asset (WAR-D06)', async () => {
+        const stored = await prisma.asset.update({
+          where: { id: assetId },
+          data: { warrantyProvider: 'Synthetic Warranty Ltd', warrantyReference: 'W-1' },
+          select: { warrantyProvider: true, warrantyReference: true },
+        });
+        expect(stored).toEqual({
+          warrantyProvider: 'Synthetic Warranty Ltd',
+          warrantyReference: 'W-1',
+        });
+        const cleared = await prisma.asset.update({
+          where: { id: assetId },
+          data: { warrantyProvider: null, warrantyReference: null },
+          select: { warrantyProvider: true, warrantyReference: true },
+        });
+        expect(cleared).toEqual({ warrantyProvider: null, warrantyReference: null });
+      });
+    });
   });
 });
