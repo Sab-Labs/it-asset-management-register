@@ -57,6 +57,11 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'transfers.manage',
       'transfers.approve',
       'warranty.manage',
+      'maintenance.request',
+      'maintenance.read',
+      'maintenance.read.department',
+      'maintenance.manage',
+      'maintenance.work',
     ],
   },
   {
@@ -78,6 +83,9 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'transfers.read',
       'transfers.manage',
       'warranty.manage',
+      'maintenance.request',
+      'maintenance.read',
+      'maintenance.manage',
     ],
   },
   {
@@ -92,6 +100,9 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'assignments.acknowledge',
       'returns.acknowledge',
       'transfers.read',
+      'maintenance.request',
+      'maintenance.read',
+      'maintenance.work',
     ],
   },
   {
@@ -108,6 +119,8 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'returns.acknowledge',
       'transfers.read.department',
       'transfers.approve',
+      'maintenance.request',
+      'maintenance.read.department',
     ],
   },
   {
@@ -119,6 +132,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'assets.read.own',
       'assignments.acknowledge',
       'returns.acknowledge',
+      'maintenance.request',
     ],
   },
 ];

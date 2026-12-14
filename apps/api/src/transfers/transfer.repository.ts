@@ -12,6 +12,7 @@ import type {
 } from '../generated/prisma/enums';
 import { hasEligibleApprover } from '../assignments/eligible-approvers';
 import type { ApproverQuery } from '../assignments/eligible-approvers';
+import { isInRepair } from '../maintenance-requests/in-repair';
 import { OPEN_TRANSFER_STATUSES } from './transfer-rules';
 import type { TransferScope } from './transfer-scope';
 
@@ -213,6 +214,11 @@ export class TransferRepository {
       where: { assetId, status: { in: ['PENDING_APPROVAL', 'PENDING_ACKNOWLEDGEMENT', 'ACTIVE'] } },
     });
     return count > 0;
+  }
+
+  /** MNT-3: work on the asset is under way. */
+  isInRepair(database: DatabaseClient, assetId: string): Promise<boolean> {
+    return isInRepair(database, assetId);
   }
 
   async hasOpenTransfer(database: DatabaseClient, assetId: string): Promise<boolean> {

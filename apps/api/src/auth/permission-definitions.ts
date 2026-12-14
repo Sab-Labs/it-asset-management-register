@@ -131,6 +131,26 @@ export const PERMISSION_DEFINITIONS = [
     code: 'warranty.manage',
     description: 'Record asset warranty and AMC contracts',
   },
+  {
+    code: 'maintenance.request',
+    description: 'Raise maintenance requests for assets you hold',
+  },
+  {
+    code: 'maintenance.read',
+    description: 'View every maintenance request',
+  },
+  {
+    code: 'maintenance.read.department',
+    description: "View maintenance requests for your department's assets",
+  },
+  {
+    code: 'maintenance.manage',
+    description: 'Assign, update and cancel any maintenance request',
+  },
+  {
+    code: 'maintenance.work',
+    description: 'Raise requests for any asset and work on maintenance requests assigned to you',
+  },
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_DEFINITIONS)[number]['code'];

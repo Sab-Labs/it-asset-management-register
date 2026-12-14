@@ -5,6 +5,7 @@ import { badRequest, conflict, forbidden, notFound } from '../../common/app-erro
 import type { AuthContext, RequestOrigin } from '../../common/app-request';
 import { PrismaService } from '../../database/prisma.service';
 import type { DatabaseClient } from '../../database/prisma.service';
+import { maintenanceInProgress } from '../../maintenance-requests/in-repair';
 import {
   assertTransferDate,
   fromDbTransferStatus,
@@ -159,6 +160,9 @@ export class ManageTransferUseCase {
       if (transfer.fromAssignmentId === null || transfer.toEmployeeId === null) {
         changedByOthers();
       }
+      if (await this.transfers.isInRepair(transaction, transfer.asset.id)) {
+        maintenanceInProgress();
+      }
       if (!(await this.transfers.closeAssignment(transaction, transfer.fromAssignmentId))) {
         changedByOthers();
       }
@@ -202,6 +206,9 @@ export class ManageTransferUseCase {
           'ASSET_NOT_HELD',
           'Only an asset someone holds can move to another employee',
         );
+      }
+      if (await this.transfers.isInRepair(database, asset.id)) {
+        maintenanceInProgress();
       }
       if (holding.employeeId === employee.id) {
         throw badRequest('SAME_HOLDER', 'This employee already holds the asset');

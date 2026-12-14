@@ -29,6 +29,36 @@ export interface UploadedFile {
   readonly originalname: string;
 }
 
+/** A maintenance ticket's documents: a service report or an invoice (MNT-6). */
+export type TicketDocumentKind = 'service_report' | 'invoice';
+
+const TICKET_KINDS: Readonly<
+  Record<TicketDocumentKind, { stored: AssetDocumentKind; checkedAs: DocumentKindCode }>
+> = {
+  service_report: { stored: 'SERVICE_REPORT', checkedAs: 'document' },
+  invoice: { stored: 'INVOICE', checkedAs: 'invoice' },
+};
+
+/** Where an upload belongs, and what its audit row says. */
+interface UploadTarget {
+  readonly assetId: string;
+  readonly maintenanceRequestId?: string;
+  readonly action: 'asset.document.upload' | 'maintenance.document.upload';
+  readonly entityType: 'asset' | 'maintenance_request';
+  readonly entityId: string;
+}
+
+/**
+ * Callers who may see maintenance tickets also see their documents on the asset; everyone else
+ * gets the asset's own documents only (MNT-6). A department reader's ticket scope is the same as
+ * its asset scope, so asset visibility (already checked) settles the rest.
+ */
+function seesTicketDocuments(auth: AuthContext): boolean {
+  return (
+    auth.permissions.has('maintenance.read') || auth.permissions.has('maintenance.read.department')
+  );
+}
+
 @Injectable()
 export class ManageDocumentsUseCase {
   constructor(
@@ -49,73 +79,30 @@ export class ManageDocumentsUseCase {
   ): Promise<AssetDocumentRecord> {
     // The asset first: out of scope is 404 before anything about the file is revealed.
     await this.assetQueries.getById(auth, assetId, origin);
-    const { contentType } = inspectFile(file.buffer, kind);
-    const verdict = await this.scanner.scan(file.buffer);
-    if (verdict === 'infected') {
-      await this.audit.record(this.prisma, {
-        actorId: auth.userId,
-        action: 'asset.document.upload',
-        entityType: 'asset',
-        entityId: assetId,
-        outcome: 'FAILURE',
-        metadata: { reason: 'FILE_REJECTED' },
-        origin,
-      });
-      throw new AppError(
-        HttpStatus.UNPROCESSABLE_ENTITY,
-        'FILE_REJECTED',
-        'The file was rejected by the malware scan.',
-      );
-    }
-    const storageName = randomUUID();
-    await this.storage.write(storageName, file.buffer);
-    try {
-      return await this.prisma.$transaction(
-        async (transaction) => {
-          const current = await this.documents.countCurrent(transaction, assetId);
-          if (current >= MAX_DOCUMENTS_PER_ASSET) {
-            throw conflict(
-              'TOO_MANY_DOCUMENTS',
-              `An asset may hold at most ${String(MAX_DOCUMENTS_PER_ASSET)} documents.`,
-            );
-          }
-          const document = await this.documents.create(transaction, {
-            assetId,
-            kind: KINDS[kind],
-            name: displayName(file.originalname),
-            storageName,
-            contentType,
-            sizeBytes: file.buffer.length,
-            sha256: createHash('sha256').update(file.buffer).digest('hex'),
-            scanStatus: verdict === 'clean' ? 'CLEAN' : 'QUARANTINED',
-            uploadedById: auth.userId,
-          });
-          // Kind, type and size only: file names can carry personal data.
-          await this.audit.record(transaction, {
-            actorId: auth.userId,
-            action: 'asset.document.upload',
-            entityType: 'asset',
-            entityId: assetId,
-            outcome: 'SUCCESS',
-            metadata: {
-              documentId: document.id,
-              kind,
-              contentType,
-              sizeBytes: document.sizeBytes,
-              scanStatus: verdict === 'clean' ? 'clean' : 'quarantined',
-            },
-            origin,
-          });
-          return document;
-        },
-        // Serializable, so two uploads cannot both take the 50th place.
-        { isolationLevel: 'Serializable' },
-      );
-    } catch (error) {
-      // No row means no file: a failed write must not leave bytes behind (T76).
-      await this.storage.remove(storageName);
-      throw error;
-    }
+    return this.store(auth, KINDS[kind], kind, file, origin, {
+      assetId,
+      action: 'asset.document.upload',
+      entityType: 'asset',
+      entityId: assetId,
+    });
+  }
+
+  /** For a ticket the caller may work on; the maintenance use case has checked that (MNT-6). */
+  uploadForTicket(
+    auth: AuthContext,
+    ticket: { id: string; assetId: string },
+    kind: TicketDocumentKind,
+    file: UploadedFile,
+    origin: RequestOrigin,
+  ): Promise<AssetDocumentRecord> {
+    const { stored, checkedAs } = TICKET_KINDS[kind];
+    return this.store(auth, stored, checkedAs, file, origin, {
+      assetId: ticket.assetId,
+      maintenanceRequestId: ticket.id,
+      action: 'maintenance.document.upload',
+      entityType: 'maintenance_request',
+      entityId: ticket.id,
+    });
   }
 
   async list(
@@ -124,7 +111,11 @@ export class ManageDocumentsUseCase {
     origin: RequestOrigin,
   ): Promise<AssetDocumentRecord[]> {
     await this.assetQueries.getById(auth, assetId, origin);
-    return this.documents.listCurrent(assetId);
+    return this.documents.listCurrent(assetId, seesTicketDocuments(auth));
+  }
+
+  listForTicket(ticketId: string): Promise<AssetDocumentRecord[]> {
+    return this.documents.listForTicket(ticketId);
   }
 
   async download(
@@ -134,40 +125,21 @@ export class ManageDocumentsUseCase {
     origin: RequestOrigin,
   ): Promise<{ document: AssetDocumentRecord; content: Buffer }> {
     await this.assetQueries.getById(auth, assetId, origin);
-    // Every attempt on a visible asset is audited, and success only once the bytes are in hand
-    // (CC-08). Out-of-scope assets stop at getById, so nothing about them is recorded here.
-    const recordDownload = (outcome: 'SUCCESS' | 'FAILURE', reason?: string) =>
-      this.audit.record(this.prisma, {
-        actorId: auth.userId,
-        action: 'asset.document.download',
-        entityType: 'asset',
-        entityId: assetId,
-        outcome,
-        metadata: reason === undefined ? { documentId } : { documentId, reason },
-        origin,
-      });
-    const document = await this.documents.findCurrent(assetId, documentId);
-    if (document === null) {
-      await recordDownload('FAILURE', 'DOCUMENT_NOT_FOUND');
-      throw notFound('Document not found');
-    }
-    // Fail closed: only files a scanner has passed leave the system (T50, DOC-3).
-    if (document.scanStatus !== 'CLEAN') {
-      await recordDownload('FAILURE', 'DOCUMENT_NOT_AVAILABLE');
-      throw conflict(
-        'DOCUMENT_NOT_AVAILABLE',
-        'This document is waiting for its malware scan and cannot be downloaded yet.',
-      );
-    }
-    let content: Buffer;
-    try {
-      content = await this.storage.read(document.storageName);
-    } catch (error) {
-      await recordDownload('FAILURE', 'FILE_UNREADABLE');
-      throw error;
-    }
-    await recordDownload('SUCCESS');
-    return { document, content };
+    return this.deliver(auth, assetId, documentId, origin, () =>
+      this.documents.findCurrent(assetId, documentId, seesTicketDocuments(auth)),
+    );
+  }
+
+  /** For a ticket the caller may read documents of; checked by the maintenance use case. */
+  downloadForTicket(
+    auth: AuthContext,
+    ticket: { id: string; assetId: string },
+    documentId: string,
+    origin: RequestOrigin,
+  ): Promise<{ document: AssetDocumentRecord; content: Buffer }> {
+    return this.deliver(auth, ticket.assetId, documentId, origin, () =>
+      this.documents.findForTicket(ticket.id, documentId),
+    );
   }
 
   async remove(
@@ -197,5 +169,130 @@ export class ManageDocumentsUseCase {
         origin,
       });
     });
+  }
+
+  private async store(
+    auth: AuthContext,
+    storedKind: AssetDocumentKind,
+    checkedAs: DocumentKindCode,
+    file: UploadedFile,
+    origin: RequestOrigin,
+    target: UploadTarget,
+  ): Promise<AssetDocumentRecord> {
+    const { contentType } = inspectFile(file.buffer, checkedAs);
+    const verdict = await this.scanner.scan(file.buffer);
+    const kind = storedKind.toLowerCase();
+    if (verdict === 'infected') {
+      await this.audit.record(this.prisma, {
+        actorId: auth.userId,
+        action: target.action,
+        entityType: target.entityType,
+        entityId: target.entityId,
+        outcome: 'FAILURE',
+        metadata: { reason: 'FILE_REJECTED' },
+        origin,
+      });
+      throw new AppError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'FILE_REJECTED',
+        'The file was rejected by the malware scan.',
+      );
+    }
+    const storageName = randomUUID();
+    await this.storage.write(storageName, file.buffer);
+    try {
+      return await this.prisma.$transaction(
+        async (transaction) => {
+          const current = await this.documents.countCurrent(transaction, target.assetId);
+          if (current >= MAX_DOCUMENTS_PER_ASSET) {
+            throw conflict(
+              'TOO_MANY_DOCUMENTS',
+              `An asset may hold at most ${String(MAX_DOCUMENTS_PER_ASSET)} documents.`,
+            );
+          }
+          const document = await this.documents.create(transaction, {
+            assetId: target.assetId,
+            kind: storedKind,
+            name: displayName(file.originalname),
+            storageName,
+            contentType,
+            sizeBytes: file.buffer.length,
+            sha256: createHash('sha256').update(file.buffer).digest('hex'),
+            scanStatus: verdict === 'clean' ? 'CLEAN' : 'QUARANTINED',
+            uploadedById: auth.userId,
+            ...(target.maintenanceRequestId === undefined
+              ? {}
+              : { maintenanceRequestId: target.maintenanceRequestId }),
+          });
+          // Kind, type and size only: file names can carry personal data.
+          await this.audit.record(transaction, {
+            actorId: auth.userId,
+            action: target.action,
+            entityType: target.entityType,
+            entityId: target.entityId,
+            outcome: 'SUCCESS',
+            metadata: {
+              documentId: document.id,
+              ...(target.entityType === 'asset' ? {} : { assetId: target.assetId }),
+              kind,
+              contentType,
+              sizeBytes: document.sizeBytes,
+              scanStatus: verdict === 'clean' ? 'clean' : 'quarantined',
+            },
+            origin,
+          });
+          return document;
+        },
+        // Serializable, so two uploads cannot both take the 50th place.
+        { isolationLevel: 'Serializable' },
+      );
+    } catch (error) {
+      // No row means no file: a failed write must not leave bytes behind (T76).
+      await this.storage.remove(storageName);
+      throw error;
+    }
+  }
+
+  private async deliver(
+    auth: AuthContext,
+    assetId: string,
+    documentId: string,
+    origin: RequestOrigin,
+    find: () => Promise<AssetDocumentRecord | null>,
+  ): Promise<{ document: AssetDocumentRecord; content: Buffer }> {
+    // Every attempt on a visible record is audited, and success only once the bytes are in hand
+    // (CC-08). Out-of-scope callers were stopped before this, so nothing about them is recorded.
+    const recordDownload = (outcome: 'SUCCESS' | 'FAILURE', reason?: string) =>
+      this.audit.record(this.prisma, {
+        actorId: auth.userId,
+        action: 'asset.document.download',
+        entityType: 'asset',
+        entityId: assetId,
+        outcome,
+        metadata: reason === undefined ? { documentId } : { documentId, reason },
+        origin,
+      });
+    const document = await find();
+    if (document === null) {
+      await recordDownload('FAILURE', 'DOCUMENT_NOT_FOUND');
+      throw notFound('Document not found');
+    }
+    // Fail closed: only files a scanner has passed leave the system (T50, DOC-3).
+    if (document.scanStatus !== 'CLEAN') {
+      await recordDownload('FAILURE', 'DOCUMENT_NOT_AVAILABLE');
+      throw conflict(
+        'DOCUMENT_NOT_AVAILABLE',
+        'This document is waiting for its malware scan and cannot be downloaded yet.',
+      );
+    }
+    let content: Buffer;
+    try {
+      content = await this.storage.read(document.storageName);
+    } catch (error) {
+      await recordDownload('FAILURE', 'FILE_UNREADABLE');
+      throw error;
+    }
+    await recordDownload('SUCCESS');
+    return { document, content };
   }
 }

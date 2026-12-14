@@ -21,6 +21,7 @@ import { TransfersModule } from './transfers/transfers.controller';
 import { DepartmentsModule } from './departments/departments.controller';
 import { EmployeesModule } from './employees/employees.controller';
 import { LocationsModule } from './locations/locations.controller';
+import { MaintenanceRequestsModule } from './maintenance-requests/maintenance-requests.controller';
 import { HealthModule } from './health/health.module';
 import { RolesModule } from './roles/roles.controller';
 import { SettingsModule } from './settings/settings.controller';
@@ -66,6 +67,7 @@ function isStrictlyRateLimited(context: ExecutionContext): boolean {
     ReturnsModule,
     TransfersModule,
     WarrantyModule,
+    MaintenanceRequestsModule,
   ],
   providers: [
     // Order matters: rate limit first, then who the caller is, then what they may do.

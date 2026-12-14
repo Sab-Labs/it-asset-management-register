@@ -16,6 +16,7 @@ import {
 import type { InspectionOutcomeCode } from '../return-rules';
 import { ReturnRepository } from '../return.repository';
 import type { ReturnRecord } from '../return.repository';
+import { maintenanceInProgress } from '../../maintenance-requests/in-repair';
 
 export interface ReturnInput {
   readonly assignmentId: string;
@@ -73,6 +74,9 @@ export class ManageReturnUseCase {
       // TRF-2: the asset is promised to someone else until that transfer is settled.
       if (await this.returns.hasOpenTransfer(transaction, assignment.assetId)) {
         throw conflict('TRANSFER_PENDING', 'Cancel or finish the waiting transfer first');
+      }
+      if (await this.returns.isInRepair(transaction, assignment.assetId)) {
+        maintenanceInProgress();
       }
       assertReturnDate(
         input.returnedOn,

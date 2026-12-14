@@ -70,7 +70,7 @@ The signed-in area (`src/app/(app)`) has one `loading.tsx` and one `error.tsx` t
 
 ### Planned
 
-`/assets` and asset detail (tabs: details, documents, assignments, maintenance, warranty, lifecycle, depreciation), allocation and return flows, transfers, maintenance requests, notifications panel, dashboard metrics and charts, `/reports`, audit log viewer, organization settings.
+`/assets` and asset detail (tabs: details, documents, assignments, maintenance, warranty, lifecycle, depreciation), allocation and return flows, transfers, maintenance requests (M9: `/maintenance` queue with status, priority and "assigned to me" filters; `/maintenance/[id]` ticket page with its actions, service reports and history; a Maintenance card with "Report a problem" on the asset page; "My maintenance requests" on My assets), notifications panel, dashboard metrics and charts, `/reports`, audit log viewer, organization settings.
 
 ## 5. Navigation by role (Week 1)
 

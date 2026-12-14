@@ -21,6 +21,7 @@ import { runReturns } from './week-2-returns.mjs';
 import { runSettings } from './week-2-settings.mjs';
 import { runTransfers } from './week-3-transfers.mjs';
 import { runWarranty } from './week-3-warranty.mjs';
+import { runMaintenance } from './week-3-maintenance.mjs';
 import { runPageStatus } from './page-status.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -169,6 +170,12 @@ async function checkAuditRows(results, databaseUrl, initialPassword) {
       'the AMC contract is audited exactly once, and the refused ones not at all',
       byAction.get('amc.create SUCCESS') === 1 && !byAction.has('amc.update SUCCESS'),
     );
+    results.check(
+      'each maintenance step is audited exactly once, and the refused ones not at all',
+      ['create', 'assign', 'start', 'pause', 'resume', 'complete'].every(
+        (step) => byAction.get(`maintenance.${step} SUCCESS`) === 1,
+      ) && !byAction.has('maintenance.cancel SUCCESS'),
+    );
   } finally {
     await prisma.$disconnect();
   }
@@ -228,6 +235,7 @@ async function main() {
     await runReturns({ results, admin: state.admin, roleClients: state.roleClients });
     await runTransfers({ results, admin: state.admin, roleClients: state.roleClients });
     await runWarranty({ results, admin: state.admin, roleClients: state.roleClients });
+    await runMaintenance({ results, admin: state.admin, roleClients: state.roleClients });
     await runPageStatus({ results, admin: state.admin });
     await runSignOut({ results, admin: state.admin });
     await checkAuditRows(results, databaseUrl, initialPassword);

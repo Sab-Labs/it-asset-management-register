@@ -12,6 +12,7 @@ import { toSkipTake } from '../common/pagination';
 import type { PageRequest, PageResult } from '../common/pagination';
 import { PrismaService } from '../database/prisma.service';
 import type { DatabaseClient } from '../database/prisma.service';
+import { isInRepair } from '../maintenance-requests/in-repair';
 
 const RETURN_SELECT = {
   id: true,
@@ -129,6 +130,11 @@ export class ReturnRepository {
   }
 
   /** Closes the assignment only if it is still active; false if someone got there first. */
+  /** MNT-3: work on the asset is under way. */
+  isInRepair(database: DatabaseClient, assetId: string): Promise<boolean> {
+    return isInRepair(database, assetId);
+  }
+
   async hasOpenTransfer(database: DatabaseClient, assetId: string): Promise<boolean> {
     const count = await database.assetTransfer.count({
       where: { assetId, status: { in: ['PENDING_APPROVAL', 'PENDING_ACKNOWLEDGEMENT'] } },

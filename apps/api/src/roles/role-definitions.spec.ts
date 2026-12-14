@@ -111,6 +111,14 @@ describe('assignment access (plan B.1)', () => {
   it('lets only Super Admin and Asset Manager manage warranty and AMC contracts (WAR-S06)', () => {
     expect(holders('warranty.manage')).toEqual(['asset_manager', 'super_admin']);
   });
+
+  it('grants the maintenance permissions as decided in MNT-5', () => {
+    expect(holders('maintenance.request')).toHaveLength(5);
+    expect(holders('maintenance.read')).toEqual(['asset_manager', 'it_support', 'super_admin']);
+    expect(holders('maintenance.read.department')).toEqual(['department_manager', 'super_admin']);
+    expect(holders('maintenance.manage')).toEqual(['asset_manager', 'super_admin']);
+    expect(holders('maintenance.work')).toEqual(['it_support', 'super_admin']);
+  });
 });
 
 describe('ROLE_DEFINITIONS', () => {

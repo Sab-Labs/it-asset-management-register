@@ -1066,5 +1066,152 @@ describe('database schema constraints', () => {
         expect(cleared).toEqual({ warrantyProvider: null, warrantyReference: null });
       });
     });
+
+    describe('maintenance requests (M9)', () => {
+      let assetId: string;
+
+      beforeEach(async () => {
+        assetId = (await createAsset()).id;
+      });
+
+      function createRequest(
+        data: Partial<Prisma.AssetMaintenanceRequestUncheckedCreateInput> = {},
+      ) {
+        return prisma.assetMaintenanceRequest.create({
+          data: {
+            assetId,
+            issueDescription: 'Screen flickers',
+            priority: 'HIGH',
+            status: 'OPEN',
+            raisedById: creatorId,
+            ...data,
+          },
+          select: { id: true },
+        });
+      }
+
+      const started = {
+        status: 'IN_PROGRESS',
+        startDate: new Date('2026-12-01'),
+        priorAssetStatus: 'AVAILABLE',
+      } as const;
+
+      it('rejects unknown assets, requesters, technicians and event actors (MNR-D01)', async () => {
+        await expect(createRequest({ assetId: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_maintenance_requests_asset|Foreign key/,
+        );
+        await expect(createRequest({ raisedById: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_maintenance_requests_raised_by|Foreign key/,
+        );
+        await expect(
+          createRequest({ status: 'ASSIGNED', assignedToId: crypto.randomUUID() }),
+        ).rejects.toThrow(/fk_asset_maintenance_requests_assigned_to|Foreign key/);
+        const request = await createRequest();
+        await expect(
+          prisma.assetMaintenanceEvent.create({
+            data: { requestId: request.id, toStatus: 'OPEN', actorId: crypto.randomUUID() },
+          }),
+        ).rejects.toThrow(/fk_asset_maintenance_events_actor|Foreign key/);
+      });
+
+      it('allows one open request per asset, and another after it closes (MNR-D02, MNT-4)', async () => {
+        const first = await createRequest();
+        await expect(createRequest()).rejects.toThrow(
+          /uq_asset_maintenance_requests_open_asset|Unique constraint/,
+        );
+        await prisma.assetMaintenanceRequest.update({
+          where: { id: first.id },
+          data: { status: 'CANCELLED', cancelReason: 'Duplicate' },
+        });
+        await expect(createRequest()).resolves.toEqual({ id: expect.any(String) as string });
+      });
+
+      it('rejects a negative repair cost (MNR-D03)', async () => {
+        await expect(createRequest({ repairCost: '-0.01' })).rejects.toThrow(
+          /ck_asset_maintenance_requests_cost/,
+        );
+      });
+
+      it('rejects a completion before the start (MNR-D04)', async () => {
+        await expect(
+          createRequest({
+            ...started,
+            assignedToId: creatorId,
+            status: 'COMPLETED',
+            resolutionNotes: 'Fixed',
+            completionDate: new Date('2026-11-30'),
+          }),
+        ).rejects.toThrow(/ck_asset_maintenance_requests_dates/);
+      });
+
+      it('rejects a completed request without a date or notes (MNR-D05)', async () => {
+        await expect(
+          createRequest({
+            ...started,
+            assignedToId: creatorId,
+            status: 'COMPLETED',
+            resolutionNotes: 'Fixed',
+          }),
+        ).rejects.toThrow(/ck_asset_maintenance_requests_completion/);
+        await expect(
+          createRequest({
+            ...started,
+            assignedToId: creatorId,
+            status: 'COMPLETED',
+            completionDate: new Date('2026-12-02'),
+          }),
+        ).rejects.toThrow(/ck_asset_maintenance_requests_completion/);
+      });
+
+      it('rejects work statuses without a technician (MNR-D06)', async () => {
+        await expect(createRequest({ status: 'ASSIGNED' })).rejects.toThrow(
+          /ck_asset_maintenance_requests_assignee/,
+        );
+        await expect(createRequest({ ...started })).rejects.toThrow(
+          /ck_asset_maintenance_requests_assignee/,
+        );
+      });
+
+      it('rejects work in progress without a start date or prior status (MNR-D07)', async () => {
+        await expect(
+          createRequest({ status: 'IN_PROGRESS', assignedToId: creatorId }),
+        ).rejects.toThrow(/ck_asset_maintenance_requests_started/);
+        await expect(
+          createRequest({ ...started, assignedToId: creatorId, priorAssetStatus: 'LOST' }),
+        ).rejects.toThrow(/ck_asset_maintenance_requests_started/);
+      });
+
+      it('rejects a cancellation without a reason and blank texts (MNR-D08)', async () => {
+        await expect(createRequest({ status: 'CANCELLED' })).rejects.toThrow(
+          /ck_asset_maintenance_requests_text/,
+        );
+        await expect(createRequest({ issueDescription: '  ' })).rejects.toThrow(
+          /ck_asset_maintenance_requests_text/,
+        );
+      });
+
+      it('links a service report to an existing request only (MNR-D09)', async () => {
+        const request = await createRequest();
+        const document = (maintenanceRequestId: string) =>
+          prisma.assetDocument.create({
+            data: {
+              assetId,
+              kind: 'SERVICE_REPORT',
+              name: 'Report.pdf',
+              storageName: crypto.randomUUID(),
+              contentType: 'application/pdf',
+              sizeBytes: 10,
+              sha256: 'a'.repeat(64),
+              uploadedById: creatorId,
+              maintenanceRequestId,
+            },
+            select: { id: true },
+          });
+        await expect(document(crypto.randomUUID())).rejects.toThrow(
+          /fk_asset_documents_maintenance_request|Foreign key/,
+        );
+        await expect(document(request.id)).resolves.toEqual({ id: expect.any(String) as string });
+      });
+    });
   });
 });

@@ -14,6 +14,7 @@ const LIST_PAGES = [
   '/returns',
   '/transfers',
   '/warranty',
+  '/maintenance',
   '/my-assets',
   '/profile',
   '/settings',
@@ -35,6 +36,7 @@ const RECORD_PAGES = [
   '/assignments',
   '/returns',
   '/transfers',
+  '/maintenance',
 ];
 
 const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';

@@ -267,5 +267,7 @@ export class AssetsController {
     // Fails closed until Security chooses a scanner (SEC-12, DOC-3).
     { provide: FILE_SCANNER, useClass: UnconfiguredFileScanner },
   ],
+  // Maintenance tickets attach service reports through the same checks and storage (MNT-6).
+  exports: [ManageDocumentsUseCase],
 })
 export class AssetsModule {}

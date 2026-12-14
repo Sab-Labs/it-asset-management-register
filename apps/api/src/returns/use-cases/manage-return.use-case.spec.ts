@@ -63,6 +63,7 @@ function setup() {
     findAssignment: jest.fn().mockResolvedValue(ASSIGNMENT),
     timeZone: jest.fn().mockResolvedValue('UTC'),
     hasOpenTransfer: jest.fn().mockResolvedValue(false),
+    isInRepair: jest.fn().mockResolvedValue(false),
     closeAssignment: jest.fn().mockResolvedValue(true),
     moveAsset: jest.fn().mockResolvedValue(false),
     create: jest.fn(),

@@ -59,6 +59,7 @@ function record(status: TransferRecord['status']): TransferRecord {
 function setup(current: TransferRecord) {
   const repository = {
     findById: jest.fn().mockResolvedValue(current),
+    isInRepair: jest.fn().mockResolvedValue(false),
     step: jest.fn().mockResolvedValue(null),
     closeAssignment: jest.fn().mockResolvedValue(true),
     createAssignment: jest.fn().mockResolvedValue({ id: 'assignment-new' }),

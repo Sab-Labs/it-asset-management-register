@@ -42,24 +42,27 @@ model User {
   createdAt                  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  userRoles            UserRole[]            @relation("user_roles_user")
-  roleAssignments      UserRole[]            @relation("user_roles_assigned_by")
+  userRoles            UserRole[]                @relation("user_roles_user")
+  roleAssignments      UserRole[]                @relation("user_roles_assigned_by")
   employee             Employee?
   refreshTokens        RefreshToken[]
   auditLogs            AuditLog[]
-  assetsCreated        Asset[]               @relation("asset_created_by")
+  assetsCreated        Asset[]                   @relation("asset_created_by")
   assetEvents          AssetLifecycleEvent[]
-  documentsUploaded    AssetDocument[]       @relation("asset_document_uploaded_by")
-  documentsRemoved     AssetDocument[]       @relation("asset_document_removed_by")
-  assignmentsAllocated AssetAssignment[]     @relation("assignment_allocated_by")
-  assignmentsDecided   AssetAssignment[]     @relation("assignment_decided_by")
-  assignmentsCancelled AssetAssignment[]     @relation("assignment_cancelled_by")
-  returnsProcessed     AssetReturn[]         @relation("return_processed_by")
-  returnsInspected     AssetReturn[]         @relation("return_inspected_by")
-  transfersRequested   AssetTransfer[]       @relation("transfer_requested_by")
-  transfersDecided     AssetTransfer[]       @relation("transfer_decided_by")
-  transfersCancelled   AssetTransfer[]       @relation("transfer_cancelled_by")
-  amcContractsCreated  AssetAmcContract[]    @relation("amc_contract_created_by")
+  documentsUploaded    AssetDocument[]           @relation("asset_document_uploaded_by")
+  documentsRemoved     AssetDocument[]           @relation("asset_document_removed_by")
+  assignmentsAllocated AssetAssignment[]         @relation("assignment_allocated_by")
+  assignmentsDecided   AssetAssignment[]         @relation("assignment_decided_by")
+  assignmentsCancelled AssetAssignment[]         @relation("assignment_cancelled_by")
+  returnsProcessed     AssetReturn[]             @relation("return_processed_by")
+  returnsInspected     AssetReturn[]             @relation("return_inspected_by")
+  transfersRequested   AssetTransfer[]           @relation("transfer_requested_by")
+  transfersDecided     AssetTransfer[]           @relation("transfer_decided_by")
+  transfersCancelled   AssetTransfer[]           @relation("transfer_cancelled_by")
+  amcContractsCreated  AssetAmcContract[]        @relation("amc_contract_created_by")
+  maintenanceRaised    AssetMaintenanceRequest[] @relation("maintenance_raised_by")
+  maintenanceAssigned  AssetMaintenanceRequest[] @relation("maintenance_assigned_to")
+  maintenanceEvents    AssetMaintenanceEvent[]
 
   @@map("users")
 }
@@ -321,15 +324,16 @@ model Asset {
   createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  category     AssetCategory         @relation(fields: [categoryId], references: [id], onDelete: Restrict, map: "fk_assets_category_id")
-  location     Location?             @relation(fields: [locationId], references: [id], onDelete: Restrict, map: "fk_assets_location_id")
-  department   Department?           @relation(fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_assets_department_id")
-  createdBy    User                  @relation("asset_created_by", fields: [createdById], references: [id], onDelete: Restrict, map: "fk_assets_created_by_id")
+  category     AssetCategory             @relation(fields: [categoryId], references: [id], onDelete: Restrict, map: "fk_assets_category_id")
+  location     Location?                 @relation(fields: [locationId], references: [id], onDelete: Restrict, map: "fk_assets_location_id")
+  department   Department?               @relation(fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_assets_department_id")
+  createdBy    User                      @relation("asset_created_by", fields: [createdById], references: [id], onDelete: Restrict, map: "fk_assets_created_by_id")
   events       AssetLifecycleEvent[]
   documents    AssetDocument[]
   assignments  AssetAssignment[]
   transfers    AssetTransfer[]
   amcContracts AssetAmcContract[]
+  maintenance  AssetMaintenanceRequest[]
 
   @@index([categoryId], map: "idx_assets_category_id")
   @@index([locationId], map: "idx_assets_location_id")
@@ -370,9 +374,10 @@ model AssetLifecycleEvent {
 }
 
 enum AssetDocumentKind {
-  INVOICE  @map("invoice")
-  DOCUMENT @map("document")
-  IMAGE    @map("image")
+  INVOICE        @map("invoice")
+  DOCUMENT       @map("document")
+  IMAGE          @map("image")
+  SERVICE_REPORT @map("service_report")
 
   @@map("asset_document_kind")
 }
@@ -386,29 +391,33 @@ enum DocumentScanStatus {
 
 /// Files attached to an asset (M3, FUN-15). Bytes live in UPLOAD_DIR under storage_name.
 model AssetDocument {
-  id           String             @id(map: "pk_asset_documents") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  assetId      String             @map("asset_id") @db.Uuid
-  kind         AssetDocumentKind
+  id                   String             @id(map: "pk_asset_documents") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId              String             @map("asset_id") @db.Uuid
+  kind                 AssetDocumentKind
   // Sanitized, display-only; never used as a path.
-  name         String             @db.VarChar(200)
-  storageName  String             @map("storage_name") @db.Uuid
-  contentType  String             @map("content_type") @db.VarChar(50)
-  sizeBytes    Int                @map("size_bytes")
-  sha256       String             @db.Char(64)
-  scanStatus   DocumentScanStatus @default(QUARANTINED) @map("scan_status")
-  uploadedById String             @map("uploaded_by_id") @db.Uuid
-  uploadedAt   DateTime           @default(now()) @map("uploaded_at") @db.Timestamptz(3)
-  removedAt    DateTime?          @map("removed_at") @db.Timestamptz(3)
-  removedById  String?            @map("removed_by_id") @db.Uuid
+  name                 String             @db.VarChar(200)
+  storageName          String             @map("storage_name") @db.Uuid
+  contentType          String             @map("content_type") @db.VarChar(50)
+  sizeBytes            Int                @map("size_bytes")
+  sha256               String             @db.Char(64)
+  scanStatus           DocumentScanStatus @default(QUARANTINED) @map("scan_status")
+  uploadedById         String             @map("uploaded_by_id") @db.Uuid
+  uploadedAt           DateTime           @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+  removedAt            DateTime?          @map("removed_at") @db.Timestamptz(3)
+  removedById          String?            @map("removed_by_id") @db.Uuid
+  // Set for a service report or invoice attached to a maintenance request (MNT-6).
+  maintenanceRequestId String?            @map("maintenance_request_id") @db.Uuid
 
-  asset      Asset @relation(fields: [assetId], references: [id], onDelete: Restrict, map: "fk_asset_documents_asset_id")
-  uploadedBy User  @relation("asset_document_uploaded_by", fields: [uploadedById], references: [id], onDelete: Restrict, map: "fk_asset_documents_uploaded_by_id")
-  removedBy  User? @relation("asset_document_removed_by", fields: [removedById], references: [id], onDelete: Restrict, map: "fk_asset_documents_removed_by_id")
+  asset              Asset                    @relation(fields: [assetId], references: [id], onDelete: Restrict, map: "fk_asset_documents_asset_id")
+  uploadedBy         User                     @relation("asset_document_uploaded_by", fields: [uploadedById], references: [id], onDelete: Restrict, map: "fk_asset_documents_uploaded_by_id")
+  removedBy          User?                    @relation("asset_document_removed_by", fields: [removedById], references: [id], onDelete: Restrict, map: "fk_asset_documents_removed_by_id")
+  maintenanceRequest AssetMaintenanceRequest? @relation(fields: [maintenanceRequestId], references: [id], onDelete: Restrict, map: "fk_asset_documents_maintenance_request_id")
 
   @@unique([storageName], map: "uq_asset_documents_storage_name")
   @@index([assetId, uploadedAt], map: "idx_asset_documents_asset_uploaded_at")
   @@index([uploadedById], map: "idx_asset_documents_uploaded_by_id")
   @@index([removedById], map: "idx_asset_documents_removed_by_id")
+  @@index([maintenanceRequestId], map: "idx_asset_documents_maintenance_request_id")
   @@map("asset_documents")
 }
 
@@ -613,4 +622,77 @@ model AssetAmcContract {
   @@index([endDate], map: "idx_asset_amc_contracts_end_date")
   @@index([createdById], map: "idx_asset_amc_contracts_created_by_id")
   @@map("asset_amc_contracts")
+}
+
+enum MaintenancePriority {
+  LOW      @map("low")
+  MEDIUM   @map("medium")
+  HIGH     @map("high")
+  CRITICAL @map("critical")
+
+  @@map("maintenance_priority")
+}
+
+// Open, assigned, in progress and pending parts are open: at most one per asset, enforced by the
+// partial unique index uq_asset_maintenance_requests_open_asset (MNT-4).
+enum MaintenanceStatus {
+  OPEN          @map("open")
+  ASSIGNED      @map("assigned")
+  IN_PROGRESS   @map("in_progress")
+  PENDING_PARTS @map("pending_parts")
+  COMPLETED     @map("completed")
+  CANCELLED     @map("cancelled")
+
+  @@map("maintenance_status")
+}
+
+/// A repair ticket for one asset (REQ Module 10). Rows are never deleted: history is kept.
+model AssetMaintenanceRequest {
+  id               String              @id(map: "pk_asset_maintenance_requests") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId          String              @map("asset_id") @db.Uuid
+  issueDescription String              @map("issue_description") @db.VarChar(2000)
+  priority         MaintenancePriority
+  status           MaintenanceStatus
+  assignedToId     String?             @map("assigned_to_id") @db.Uuid
+  serviceProvider  String?             @map("service_provider") @db.VarChar(200)
+  repairCost       Decimal?            @map("repair_cost") @db.Decimal(14, 2)
+  startDate        DateTime?           @map("start_date") @db.Date
+  completionDate   DateTime?           @map("completion_date") @db.Date
+  // The asset status when work started, restored on completion or cancellation (MNT-2).
+  priorAssetStatus AssetStatus?        @map("prior_asset_status")
+  resolutionNotes  String?             @map("resolution_notes") @db.VarChar(2000)
+  cancelReason     String?             @map("cancel_reason") @db.VarChar(500)
+  raisedById       String              @map("raised_by_id") @db.Uuid
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  asset      Asset                   @relation(fields: [assetId], references: [id], onDelete: Restrict, map: "fk_asset_maintenance_requests_asset_id")
+  assignedTo User?                   @relation("maintenance_assigned_to", fields: [assignedToId], references: [id], onDelete: Restrict, map: "fk_asset_maintenance_requests_assigned_to_id")
+  raisedBy   User                    @relation("maintenance_raised_by", fields: [raisedById], references: [id], onDelete: Restrict, map: "fk_asset_maintenance_requests_raised_by_id")
+  events     AssetMaintenanceEvent[]
+  documents  AssetDocument[]
+
+  @@index([assetId, createdAt], map: "idx_asset_maintenance_requests_asset_created_at")
+  @@index([status], map: "idx_asset_maintenance_requests_status")
+  @@index([assignedToId], map: "idx_asset_maintenance_requests_assigned_to_id")
+  @@index([raisedById], map: "idx_asset_maintenance_requests_raised_by_id")
+  @@map("asset_maintenance_requests")
+}
+
+/// One row per status change or reassignment of a maintenance request (BR-29).
+model AssetMaintenanceEvent {
+  id         String             @id(map: "pk_asset_maintenance_events") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId  String             @map("request_id") @db.Uuid
+  fromStatus MaintenanceStatus? @map("from_status")
+  toStatus   MaintenanceStatus  @map("to_status")
+  note       String?            @db.VarChar(500)
+  actorId    String             @map("actor_id") @db.Uuid
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  request AssetMaintenanceRequest @relation(fields: [requestId], references: [id], onDelete: Restrict, map: "fk_asset_maintenance_events_request_id")
+  actor   User                    @relation(fields: [actorId], references: [id], onDelete: Restrict, map: "fk_asset_maintenance_events_actor_id")
+
+  @@index([requestId, createdAt], map: "idx_asset_maintenance_events_request_created_at")
+  @@index([actorId], map: "idx_asset_maintenance_events_actor_id")
+  @@map("asset_maintenance_events")
 }

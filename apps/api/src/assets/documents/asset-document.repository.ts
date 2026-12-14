@@ -31,6 +31,7 @@ export interface NewAssetDocument {
   readonly sha256: string;
   readonly scanStatus: DocumentScanStatus;
   readonly uploadedById: string;
+  readonly maintenanceRequestId?: string;
 }
 
 /** The only code that reads or writes asset documents in the database. */
@@ -46,9 +47,14 @@ export class AssetDocumentRepository {
     return database.assetDocument.create({ data, select: DOCUMENT_SELECT });
   }
 
-  listCurrent(assetId: string): Promise<AssetDocumentRecord[]> {
+  /** `includeTickets` false hides service reports and invoices of maintenance tickets (MNT-6). */
+  listCurrent(assetId: string, includeTickets: boolean): Promise<AssetDocumentRecord[]> {
     return this.prisma.assetDocument.findMany({
-      where: { assetId, removedAt: null },
+      where: {
+        assetId,
+        removedAt: null,
+        ...(includeTickets ? {} : { maintenanceRequestId: null }),
+      },
       select: DOCUMENT_SELECT,
       orderBy: [{ uploadedAt: 'desc' }, { id: 'desc' }],
     });
@@ -58,10 +64,33 @@ export class AssetDocumentRepository {
   findCurrent(
     assetId: string,
     documentId: string,
-    database: DatabaseClient = this.prisma,
+    includeTickets: boolean,
   ): Promise<AssetDocumentRecord | null> {
-    return database.assetDocument.findFirst({
-      where: { id: documentId, assetId, removedAt: null },
+    return this.prisma.assetDocument.findFirst({
+      where: {
+        id: documentId,
+        assetId,
+        removedAt: null,
+        ...(includeTickets ? {} : { maintenanceRequestId: null }),
+      },
+      select: DOCUMENT_SELECT,
+    });
+  }
+
+  listForTicket(maintenanceRequestId: string): Promise<AssetDocumentRecord[]> {
+    return this.prisma.assetDocument.findMany({
+      where: { maintenanceRequestId, removedAt: null },
+      select: DOCUMENT_SELECT,
+      orderBy: [{ uploadedAt: 'desc' }, { id: 'desc' }],
+    });
+  }
+
+  findForTicket(
+    maintenanceRequestId: string,
+    documentId: string,
+  ): Promise<AssetDocumentRecord | null> {
+    return this.prisma.assetDocument.findFirst({
+      where: { id: documentId, maintenanceRequestId, removedAt: null },
       select: DOCUMENT_SELECT,
     });
   }
