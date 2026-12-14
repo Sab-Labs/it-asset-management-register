@@ -8,6 +8,7 @@ export const ASSIGNMENT_STATUS_LABELS: Readonly<Record<AssignmentStatus, string>
   rejected: 'Rejected',
   cancelled: 'Cancelled',
   returned: 'Returned',
+  transferred: 'Transferred',
 };
 
 export const ASSIGNMENT_STATUS_TONES: Readonly<Record<AssignmentStatus, Tone>> = {
@@ -17,6 +18,7 @@ export const ASSIGNMENT_STATUS_TONES: Readonly<Record<AssignmentStatus, Tone>> =
   rejected: 'danger',
   cancelled: 'neutral',
   returned: 'neutral',
+  transferred: 'neutral',
 };
 
 export function isPending(status: AssignmentStatus): boolean {

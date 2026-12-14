@@ -36,6 +36,13 @@ describe('visibleNavItems', () => {
     expect(hrefs(['assignments.acknowledge'])).not.toContain('/assignments');
   });
 
+  it('shows transfers to their readers only (TRF-F05)', () => {
+    expect(hrefs(['transfers.read'])).toContain('/transfers');
+    expect(hrefs(['transfers.read.department'])).toContain('/transfers');
+    expect(hrefs(['transfers.manage'])).not.toContain('/transfers');
+    expect(hrefs(['assets.read.own'])).not.toContain('/transfers');
+  });
+
   it('shows returns to the same readers as assignments (RET-F05)', () => {
     expect(hrefs(['assignments.read'])).toContain('/returns');
     expect(hrefs(['assignments.read.department'])).toContain('/returns');

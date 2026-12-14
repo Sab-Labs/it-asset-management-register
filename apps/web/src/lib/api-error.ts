@@ -45,7 +45,21 @@ const MESSAGES: Readonly<Record<string, string>> = {
   NO_APPROVER:
     'Approval is on, and this employee has no department whose manager could approve. Give them a department first.',
   SELF_ALLOCATION: 'You cannot allocate an asset to yourself.',
-  SELF_APPROVAL: 'You cannot decide on an allocation made to you.',
+  SELF_APPROVAL: 'You cannot decide on an allocation or transfer made to you.',
+  SELF_TRANSFER: 'You cannot transfer an asset to yourself.',
+  ASSET_NOT_HELD: 'Only an asset someone holds can move to another employee.',
+  SAME_HOLDER: 'This employee already holds the asset.',
+  TRANSFER_FOLLOWS_HOLDER:
+    "A held asset belongs to its holder's department. Transfer it to another employee instead.",
+  SAME_DEPARTMENT: 'The asset is already in this department.',
+  SAME_LOCATION: 'The asset is already at this location.',
+  TRANSFER_PENDING:
+    'This asset already has a transfer waiting. Finish or cancel that transfer first.',
+  INVALID_TRANSFER_TARGET: 'Choose where the asset should go.',
+  INVALID_TRANSFER_DATE:
+    'The transfer date cannot be in the future or before the asset was allocated to its holder.',
+  INVALID_TRANSFER_STATE:
+    'This transfer has changed since you opened it. Reload the page to see where it stands.',
   INVALID_ASSIGNMENT: 'That allocation no longer exists. Reload the page.',
   ASSIGNMENT_NOT_ACTIVE:
     'Only an active allocation can be returned. Reload the page to see where it stands.',

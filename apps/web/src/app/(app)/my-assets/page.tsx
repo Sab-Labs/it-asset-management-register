@@ -15,7 +15,9 @@ import { AssignmentStatusBadge } from '@/features/assignments/assignment-status-
 import { AcknowledgeReturnButton } from '@/features/returns/acknowledge-return-button';
 import { ReturnStatusBadge } from '@/features/returns/return-status-badge';
 import { AccessDenied } from '@/features/shared/access-denied';
-import type { AssetReturn, Assignment, Page } from '@/lib/api-types';
+import { TransferActions } from '@/features/transfers/transfer-actions';
+import { describeMove } from '@/features/transfers/transfer-format';
+import type { AssetReturn, Assignment, Page, Transfer } from '@/lib/api-types';
 import { pageData } from '@/lib/page-data';
 import { readPage, toQuery } from '@/lib/query';
 import type { SearchParams } from '@/lib/query';
@@ -37,6 +39,12 @@ export default async function MyAssetsPage({
   // Returns of assets I held; acknowledging one is optional and never blocks inspection (RET-3).
   const returns = pageData(
     await serverGet<Page<AssetReturn>>(`/me/returns${toQuery({ pageSize: 20 })}`),
+  );
+  // Assets on their way to me from another employee; they become mine when I acknowledge (TRF-2).
+  const incoming = pageData(
+    await serverGet<Page<Transfer>>(
+      `/me/transfers${toQuery({ status: 'pending_acknowledgement', pageSize: 20 })}`,
+    ),
   );
 
   return (
@@ -90,6 +98,42 @@ export default async function MyAssetsPage({
         totalItems={data.totalItems}
         hrefFor={(target) => `/my-assets${toQuery({ page: target })}`}
       />
+      {incoming === null || incoming.items.length === 0 ? null : (
+        <Card
+          title="Incoming transfers"
+          description="Assets another employee is handing to you. Acknowledge once you have them."
+        >
+          <DataTable
+            caption="Incoming transfers"
+            rows={incoming.items}
+            rowKey={(transfer) => transfer.id}
+            columns={[
+              {
+                header: 'Asset',
+                cell: (transfer) => (
+                  <TextLink href={`/transfers/${transfer.id}`}>
+                    {`${transfer.asset.assetTag} · ${transfer.asset.name}`}
+                  </TextLink>
+                ),
+              },
+              { header: 'From', cell: (transfer) => describeMove(transfer).from },
+              { header: 'Date', cell: (transfer) => formatDate(transfer.transferDate) },
+              {
+                header: 'Action',
+                cell: (transfer) => (
+                  <TransferActions
+                    transferId={transfer.id}
+                    status={transfer.status}
+                    canApprove={false}
+                    canAcknowledge
+                    canCancel={false}
+                  />
+                ),
+              },
+            ]}
+          />
+        </Card>
+      )}
       <Card title="My returns" description="Assets you have handed back, newest first.">
         {returns === null || returns.items.length === 0 ? (
           <Text muted>You have not returned any assets.</Text>

@@ -149,7 +149,13 @@ export type AssetStatus =
 export type AssetCondition = 'new' | 'good' | 'fair' | 'damaged';
 
 export type AssignmentStatus =
-  'pending_approval' | 'pending_acknowledgement' | 'active' | 'rejected' | 'cancelled' | 'returned';
+  | 'pending_approval'
+  | 'pending_acknowledgement'
+  | 'active'
+  | 'rejected'
+  | 'cancelled'
+  | 'returned'
+  | 'transferred';
 
 export interface EmployeeReference {
   readonly id: string;
@@ -253,5 +259,45 @@ export interface AssetReturn {
   readonly inspectedBy: string | null;
   readonly inspectedAt: string | null;
   readonly acknowledgedAt: string | null;
+  readonly updatedAt: string;
+}
+
+export type TransferKind = 'employee' | 'department' | 'location';
+
+export type TransferStatus =
+  'pending_approval' | 'pending_acknowledgement' | 'completed' | 'rejected' | 'cancelled';
+
+export interface PlaceReference {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+}
+
+/** A move between employees, departments or locations (REQ Module 8). */
+export interface Transfer {
+  readonly id: string;
+  readonly kind: TransferKind;
+  readonly status: TransferStatus;
+  readonly asset: { readonly id: string; readonly assetTag: string; readonly name: string };
+  readonly fromEmployee: EmployeeReference | null;
+  readonly toEmployee: EmployeeReference | null;
+  readonly fromDepartment: PlaceReference | null;
+  readonly toDepartment: PlaceReference | null;
+  readonly fromLocation: PlaceReference | null;
+  readonly toLocation: PlaceReference | null;
+  readonly fromAssignmentId: string | null;
+  readonly toAssignmentId: string | null;
+  readonly transferDate: string;
+  readonly reason: string;
+  readonly requestedBy: string | null;
+  readonly requestedAt: string;
+  readonly decidedBy: string | null;
+  readonly decidedAt: string | null;
+  readonly decisionReason: string | null;
+  readonly acknowledgedAt: string | null;
+  readonly cancelledBy: string | null;
+  readonly cancelledAt: string | null;
+  readonly cancelReason: string | null;
+  readonly completedAt: string | null;
   readonly updatedAt: string;
 }

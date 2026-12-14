@@ -23,12 +23,18 @@ import {
 } from '@/features/master-data/options';
 import { RecordHeader } from '@/features/master-data/record-header';
 import { AccessDenied } from '@/features/shared/access-denied';
+import { describeMove, TRANSFER_KIND_LABELS } from '@/features/transfers/transfer-format';
+import { TransferForm } from '@/features/transfers/transfer-form';
+import { TransferStatusBadge } from '@/features/transfers/transfer-status-badge';
 import type {
   Asset,
   AssetCategory,
   AssetDocument,
   AssetHistoryEntry,
   OrganizationSettings,
+  Page,
+  Transfer,
+  TransferKind,
 } from '@/lib/api-types';
 import { hasAnyPermission } from '@/lib/navigation';
 import { pageData } from '@/lib/page-data';
@@ -58,14 +64,22 @@ export default async function AssetPage({
     'assets.read',
     'assets.read.department',
   ]);
-  const [history, settings, documents] = await Promise.all([
+  const canSeeTransfers = hasAnyPermission(user.permissions, [
+    'transfers.read',
+    'transfers.read.department',
+  ]);
+  const [history, settings, documents, transfers] = await Promise.all([
     serverGet<AssetHistoryEntry[]>(`${apiPath}/history`),
     serverGet<OrganizationSettings>('/settings'),
     canSeeDocuments ? serverGet<AssetDocument[]>(`${apiPath}/documents`) : null,
+    canSeeTransfers
+      ? serverGet<Page<Transfer>>(`/transfers?assetId=${encodeURIComponent(asset.id)}&pageSize=20`)
+      : null,
   ]);
   const currency = settings.ok ? settings.data.currency : 'USD';
   const canManage = hasAnyPermission(user.permissions, ['assets.manage']);
   const canAllocate = hasAnyPermission(user.permissions, ['assignments.manage']);
+  const canTransfer = hasAnyPermission(user.permissions, ['transfers.manage']);
   const today = todayIn(settings.ok ? settings.data.timeZone : 'UTC');
   const customEntries = Object.entries(asset.customValues);
 
@@ -115,6 +129,48 @@ export default async function AssetPage({
           userEmployeeId={user.employee?.id}
         />
       </Card>
+      {canTransfer ? (
+        <Card
+          title="Transfer"
+          description="Move the asset to another employee, department or location."
+        >
+          <TransferPanel asset={asset} today={today} userEmployeeId={user.employee?.id} />
+        </Card>
+      ) : null}
+      {transfers === null ? null : (
+        <Card title="Transfers" description="Transfers of this asset, newest first.">
+          {!transfers.ok || transfers.data.items.length === 0 ? (
+            <Text muted>No transfers yet.</Text>
+          ) : (
+            <DataTable
+              caption="Transfers of this asset"
+              rows={transfers.data.items}
+              rowKey={(transfer) => transfer.id}
+              columns={[
+                {
+                  header: 'Transfer',
+                  cell: (transfer) => (
+                    <TextLink href={`/transfers/${transfer.id}`}>
+                      {TRANSFER_KIND_LABELS[transfer.kind]}
+                    </TextLink>
+                  ),
+                },
+                { header: 'From', cell: (transfer) => describeMove(transfer).from },
+                { header: 'To', cell: (transfer) => describeMove(transfer).to },
+                {
+                  header: 'Status',
+                  cell: (transfer) => <TransferStatusBadge status={transfer.status} />,
+                },
+                {
+                  header: 'Date',
+                  cell: (transfer) => formatDate(transfer.transferDate),
+                  muted: true,
+                },
+              ]}
+            />
+          )}
+        </Card>
+      )}
       {canManage ? (
         <Stack>
           <Card title="Status" description="Mark the asset lost or found, with a reason.">
@@ -180,6 +236,47 @@ async function EditForm({ asset }: { readonly asset: Asset }): Promise<ReactNode
       categories={category.ok ? [category.data] : []}
       locations={withCurrent(locations, asset.location)}
       departments={withCurrent(departments, asset.department)}
+    />
+  );
+}
+
+/**
+ * Which transfers the asset allows (TRF-1): a held asset moves to another employee and keeps its
+ * holder's department; an unheld one changes department. Any asset can change location.
+ */
+function transferKinds(asset: Asset): readonly TransferKind[] {
+  const current = asset.currentAssignment;
+  if (current === null) return ['department', 'location'];
+  return current.status === 'active' ? ['employee', 'location'] : ['location'];
+}
+
+async function TransferPanel({
+  asset,
+  today,
+  userEmployeeId,
+}: {
+  readonly asset: Asset;
+  readonly today: string;
+  readonly userEmployeeId: string | undefined;
+}): Promise<ReactNode> {
+  const kinds = transferKinds(asset);
+  const [employees, departments, locations] = await Promise.all([
+    // SOD-1: the requester is left out of the choices; the API refuses it anyway.
+    kinds.includes('employee') ? employeeOptions(userEmployeeId) : [],
+    kinds.includes('department') ? departmentOptions() : [],
+    locationOptions(),
+  ]);
+  const holderId = asset.currentAssignment?.employee.id;
+  return (
+    <TransferForm
+      assetId={asset.id}
+      kinds={kinds}
+      options={{
+        employee: employees.filter((option) => option.value !== holderId),
+        department: departments.filter((option) => option.value !== asset.department?.id),
+        location: locations.filter((option) => option.value !== asset.location?.id),
+      }}
+      today={today}
     />
   );
 }
