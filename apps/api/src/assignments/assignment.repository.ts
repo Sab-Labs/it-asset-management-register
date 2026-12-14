@@ -6,6 +6,8 @@ import type { DatabaseClient } from '../database/prisma.service';
 import type { Prisma } from '../generated/prisma/client';
 import type { AssetCondition, AssetStatus, AssignmentStatus } from '../generated/prisma/enums';
 import type { AssignmentScope } from './assignment-scope';
+import { hasEligibleApprover } from './eligible-approvers';
+import type { ApproverQuery } from './eligible-approvers';
 
 const ASSIGNMENT_SELECT = {
   id: true,
@@ -149,6 +151,11 @@ export class AssignmentRepository {
           active: employee.employmentStatus === 'ACTIVE',
           departmentId: employee.departmentId,
         };
+  }
+
+  /** CC-01: whether someone in the department could approve this allocation. */
+  hasEligibleApprover(database: DatabaseClient, query: ApproverQuery): Promise<boolean> {
+    return hasEligibleApprover(database, query);
   }
 
   async approvalEnabled(database: DatabaseClient): Promise<{ enabled: boolean; timeZone: string }> {

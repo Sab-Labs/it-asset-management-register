@@ -43,7 +43,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   INVALID_ALLOCATION_DATE:
     'The allocation date cannot be in the future or before the purchase date.',
   NO_APPROVER:
-    'Approval is on, and this employee has no department whose manager could approve. Give them a department first.',
+    "Approval is on, and nobody in this employee's department can approve. Give the department an active Department Manager first.",
   SELF_ALLOCATION: 'You cannot allocate an asset to yourself.',
   SELF_APPROVAL: 'You cannot decide on an allocation or transfer made to you.',
   SELF_TRANSFER: 'You cannot transfer an asset to yourself.',

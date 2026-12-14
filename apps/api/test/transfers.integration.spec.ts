@@ -375,6 +375,58 @@ describe('asset transfer endpoints', () => {
     });
   });
 
+  // CC-01: an employee transfer into another department needs someone there who may approve.
+  describe('eligible approvers (CC-01)', () => {
+    async function expectNoApprover(to: Caller): Promise<void> {
+      const { assetId } = await held();
+      await approvalOn();
+
+      const response = await manager.agent.post(PATH).send(toEmployee(assetId, to));
+
+      expect(response.status).toBe(409);
+      expect(response.body).toMatchObject({ code: 'NO_APPROVER' });
+      expect(await testApp.prisma.assetTransfer.count({ where: { assetId } })).toBe(0);
+      expect(await testApp.prisma.auditLog.count({ where: { action: 'transfer.create' } })).toBe(0);
+    }
+
+    it('refuses when nobody in the receiving department may approve', async () => {
+      await caller('dm-it@example.test', 'department_manager', itDepartment);
+      const hrEmployee = await caller('hr@example.test', 'employee', hrDepartment);
+
+      await expectNoApprover(hrEmployee);
+    });
+
+    it('does not count the receiver as their own approver (SOD-2)', async () => {
+      const onlyManager = await caller('dm-hr@example.test', 'department_manager', hrDepartment);
+
+      await expectNoApprover(onlyManager);
+    });
+
+    it('does not count a deactivated manager or a user without the approve permission', async () => {
+      await caller('dm-hr@example.test', 'department_manager', hrDepartment);
+      await testApp.prisma.user.update({
+        where: { email: 'dm-hr@example.test' },
+        data: { isActive: false },
+      });
+      await caller('hr-staff@example.test', 'it_support', hrDepartment);
+      const hrEmployee = await caller('hr@example.test', 'employee', hrDepartment);
+
+      await expectNoApprover(hrEmployee);
+    });
+
+    it('accepts when an eligible manager exists in the receiving department', async () => {
+      await caller('dm-hr@example.test', 'department_manager', hrDepartment);
+      const hrEmployee = await caller('hr@example.test', 'employee', hrDepartment);
+      const { assetId } = await held();
+      await approvalOn();
+
+      const response = await manager.agent.post(PATH).send(toEmployee(assetId, hrEmployee));
+
+      expect(response.status).toBe(201);
+      expect(response.body).toMatchObject({ status: 'pending_approval' });
+    });
+  });
+
   describe('refusals', () => {
     it('refuses transfers the rules do not allow (TRF-I05)', async () => {
       const free = await asset({ departmentId: itDepartment, locationId: headOffice });
@@ -631,6 +683,8 @@ describe('asset transfer endpoints', () => {
     it.each(ROLE_CODES)('%s calling every transfer endpoint (TRF-S01)', async (role) => {
       const who = await caller(`${role}-x@example.test`, role, itDepartment);
       const hrEmployee = await caller('hr@example.test', 'employee', hrDepartment);
+      // An HR manager makes the transfer into HR approvable at all (CC-01).
+      await caller('dm-hr@example.test', 'department_manager', hrDepartment);
       const approvalAsset = await held();
       const cancelAsset = await held();
       const { assetId } = await held();
@@ -683,6 +737,8 @@ describe('asset transfer endpoints', () => {
 
     it('refuses transferring to oneself and approving a transfer to oneself (TRF-S03, SOD-1, SOD-2)', async () => {
       const hrManager = await caller('dm-hr@example.test', 'department_manager', hrDepartment);
+      // A second HR manager makes the transfer approvable at all (CC-01); only they may approve it.
+      await caller('dm-hr2@example.test', 'department_manager', hrDepartment);
       const { assetId } = await held();
       await approvalOn();
 

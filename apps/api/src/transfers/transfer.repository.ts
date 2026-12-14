@@ -10,6 +10,8 @@ import type {
   TransferKind,
   TransferStatus,
 } from '../generated/prisma/enums';
+import { hasEligibleApprover } from '../assignments/eligible-approvers';
+import type { ApproverQuery } from '../assignments/eligible-approvers';
 import { OPEN_TRANSFER_STATUSES } from './transfer-rules';
 import type { TransferScope } from './transfer-scope';
 
@@ -172,6 +174,11 @@ export class TransferRepository {
 
   findById(id: string, database: DatabaseClient = this.prisma): Promise<TransferRecord | null> {
     return database.assetTransfer.findUnique({ where: { id }, select: TRANSFER_SELECT });
+  }
+
+  /** CC-01: whether someone in the receiving department could approve this transfer. */
+  hasEligibleApprover(database: DatabaseClient, query: ApproverQuery): Promise<boolean> {
+    return hasEligibleApprover(database, query);
   }
 
   findAsset(database: DatabaseClient, id: string): Promise<TransferableAsset | null> {

@@ -216,11 +216,19 @@ export class ManageTransferUseCase {
         holding.employeeDepartmentId,
         employee.departmentId,
       );
-      // Fail closed rather than create a transfer nobody can approve (as ALC-3).
-      if (status === 'pending_approval' && employee.departmentId === null) {
+      // Fail closed rather than create a transfer nobody can approve (as ALC-3; CC-01).
+      if (
+        status === 'pending_approval' &&
+        (employee.departmentId === null ||
+          !(await this.transfers.hasEligibleApprover(database, {
+            departmentId: employee.departmentId,
+            permission: 'transfers.approve',
+            recipientEmployeeId: employee.id,
+          })))
+      ) {
         throw conflict(
           'NO_APPROVER',
-          'Approval is on, and this employee has no department whose manager could approve',
+          "Approval is on, and nobody in the receiving employee's department can approve the transfer",
         );
       }
       return {

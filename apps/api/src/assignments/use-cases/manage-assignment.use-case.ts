@@ -86,11 +86,19 @@ export class ManageAssignmentUseCase {
         dateOnly(asset.purchaseDate),
       );
       const status = initialAssignmentStatus(settings.enabled);
-      // ALC-3: fail closed rather than create an assignment nobody can approve.
-      if (status === 'pending_approval' && employee.departmentId === null) {
+      // ALC-3, CC-01: fail closed rather than create an assignment nobody can approve.
+      if (
+        status === 'pending_approval' &&
+        (employee.departmentId === null ||
+          !(await this.assignments.hasEligibleApprover(transaction, {
+            departmentId: employee.departmentId,
+            permission: 'assignments.approve',
+            recipientEmployeeId: employee.id,
+          })))
+      ) {
         throw conflict(
           'NO_APPROVER',
-          'Approval is on, and this employee has no department whose manager could approve',
+          "Approval is on, and nobody in this employee's department can approve the allocation",
         );
       }
       if (!(await this.assignments.moveAsset(transaction, asset.id, 'AVAILABLE', 'RESERVED'))) {

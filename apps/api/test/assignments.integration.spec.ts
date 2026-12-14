@@ -257,6 +257,73 @@ describe('asset allocation endpoints', () => {
       expect(await auditCount('assignment.reject')).toBe(1);
     });
 
+    // CC-01: a department alone is not enough; someone in it must be able to approve.
+    describe('eligible approvers (CC-01)', () => {
+      async function expectNoApprover(employeeId: string | undefined): Promise<void> {
+        const item = await asset();
+
+        const response = await manager.agent.post(PATH).send(body(item.id, employeeId));
+
+        expect(response.status).toBe(409);
+        expect(response.body).toMatchObject({ code: 'NO_APPROVER' });
+        expect(await assetStatus(item.id)).toBe('AVAILABLE');
+        expect(await testApp.prisma.assetAssignment.count({ where: { assetId: item.id } })).toBe(0);
+        expect(await auditCount('assignment.create')).toBe(0);
+      }
+
+      it('refuses when nobody in the assignee department may approve', async () => {
+        await approvalOn();
+        await caller('dm-hr@example.test', 'department_manager', hrDepartment);
+
+        await expectNoApprover(holder.employeeId);
+      });
+
+      it('does not count the assignee as their own approver (SOD-2)', async () => {
+        await approvalOn();
+        const onlyManager = await caller('dm@example.test', 'department_manager', itDepartment);
+
+        await expectNoApprover(onlyManager.employeeId);
+      });
+
+      it('does not count a deactivated manager', async () => {
+        await approvalOn();
+        await caller('dm@example.test', 'department_manager', itDepartment);
+        await testApp.prisma.user.update({
+          where: { email: 'dm@example.test' },
+          data: { isActive: false },
+        });
+
+        await expectNoApprover(holder.employeeId);
+      });
+
+      it('does not count a user in the department without the approve permission', async () => {
+        await approvalOn();
+        await caller('it-staff@example.test', 'it_support', itDepartment);
+
+        await expectNoApprover(holder.employeeId);
+      });
+
+      it('accepts when one eligible manager exists, and that manager can approve', async () => {
+        await approvalOn();
+        const approver = await caller('dm@example.test', 'department_manager', itDepartment);
+        const item = await asset();
+
+        const created = await allocate(item.id, holder.employeeId);
+        const approved = await approver.agent.post(`${PATH}/${created.id}/approve`).send({});
+
+        expect(created.status).toBe('pending_approval');
+        expect(approved.status).toBe(200);
+      });
+
+      it('ignores approvers while approval is off', async () => {
+        const item = await asset();
+
+        const created = await allocate(item.id, holder.employeeId);
+
+        expect(created.status).toBe('pending_acknowledgement');
+      });
+    });
+
     it('refuses an assignee with no department while approval is on (ALC-3)', async () => {
       await approvalOn();
       const item = await asset();
@@ -608,6 +675,8 @@ describe('asset allocation endpoints', () => {
     it('refuses a Department Manager approving their own allocation (ALC-S03, SOD-2)', async () => {
       await approvalOn();
       const approver = await caller('dm@example.test', 'department_manager', itDepartment);
+      // A second manager makes the allocation approvable at all (CC-01); only they may approve it.
+      await caller('dm2@example.test', 'department_manager', itDepartment);
       const created = await allocate((await asset()).id, approver.employeeId);
 
       const response = await approver.agent.post(`${PATH}/${created.id}/approve`).send({});
@@ -619,6 +688,8 @@ describe('asset allocation endpoints', () => {
     it('hides another department from an approver (ALC-S04)', async () => {
       await approvalOn();
       const outsider = await caller('dm-hr@example.test', 'department_manager', hrDepartment);
+      // The IT manager makes the allocation approvable at all (CC-01); the HR one is the outsider.
+      await caller('dm@example.test', 'department_manager', itDepartment);
       const created = await allocate((await asset()).id, holder.employeeId);
 
       const approve = await outsider.agent.post(`${PATH}/${created.id}/approve`).send({});
