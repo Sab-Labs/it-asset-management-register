@@ -56,6 +56,9 @@ model User {
   assignmentsCancelled AssetAssignment[]     @relation("assignment_cancelled_by")
   returnsProcessed     AssetReturn[]         @relation("return_processed_by")
   returnsInspected     AssetReturn[]         @relation("return_inspected_by")
+  transfersRequested   AssetTransfer[]       @relation("transfer_requested_by")
+  transfersDecided     AssetTransfer[]       @relation("transfer_decided_by")
+  transfersCancelled   AssetTransfer[]       @relation("transfer_cancelled_by")
 
   @@map("users")
 }
@@ -124,9 +127,11 @@ model Department {
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  employees Employee[] @relation("employee_department")
-  assets    Asset[]
-  manager   Employee?  @relation("department_manager", fields: [managerEmployeeId], references: [id], onDelete: Restrict, map: "fk_departments_manager_employee_id")
+  employees     Employee[]      @relation("employee_department")
+  assets        Asset[]
+  transfersFrom AssetTransfer[] @relation("transfer_from_department")
+  transfersTo   AssetTransfer[] @relation("transfer_to_department")
+  manager       Employee?       @relation("department_manager", fields: [managerEmployeeId], references: [id], onDelete: Restrict, map: "fk_departments_manager_employee_id")
 
   @@index([managerEmployeeId], map: "idx_departments_manager_employee_id")
   @@map("departments")
@@ -141,8 +146,10 @@ model Location {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  employees Employee[]
-  assets    Asset[]
+  employees     Employee[]
+  assets        Asset[]
+  transfersFrom AssetTransfer[] @relation("transfer_from_location")
+  transfersTo   AssetTransfer[] @relation("transfer_to_location")
 
   @@map("locations")
 }
@@ -188,6 +195,8 @@ model Employee {
   reportingManager   Employee?         @relation("employee_reporting_manager", fields: [reportingManagerId], references: [id], onDelete: Restrict, map: "fk_employees_reporting_manager_id")
   directReports      Employee[]        @relation("employee_reporting_manager")
   assignments        AssetAssignment[]
+  transfersFrom      AssetTransfer[]   @relation("transfer_from_employee")
+  transfersTo        AssetTransfer[]   @relation("transfer_to_employee")
 
   @@index([departmentId], map: "idx_employees_department_id")
   @@index([reportingManagerId], map: "idx_employees_reporting_manager_id")
@@ -316,6 +325,7 @@ model Asset {
   events      AssetLifecycleEvent[]
   documents   AssetDocument[]
   assignments AssetAssignment[]
+  transfers   AssetTransfer[]
 
   @@index([categoryId], map: "idx_assets_category_id")
   @@index([locationId], map: "idx_assets_location_id")
@@ -406,6 +416,8 @@ enum AssignmentStatus {
   REJECTED                @map("rejected")
   CANCELLED               @map("cancelled")
   RETURNED                @map("returned")
+  // TRF-2: closed when the receiver of a transfer acknowledged it.
+  TRANSFERRED             @map("transferred")
 
   @@map("assignment_status")
 }
@@ -432,12 +444,14 @@ model AssetAssignment {
   cancelReason          String?          @map("cancel_reason") @db.VarChar(500)
   updatedAt             DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  asset       Asset        @relation(fields: [assetId], references: [id], onDelete: Restrict, map: "fk_asset_assignments_asset_id")
-  employee    Employee     @relation(fields: [employeeId], references: [id], onDelete: Restrict, map: "fk_asset_assignments_employee_id")
-  allocatedBy User         @relation("assignment_allocated_by", fields: [allocatedById], references: [id], onDelete: Restrict, map: "fk_asset_assignments_allocated_by_id")
-  decidedBy   User?        @relation("assignment_decided_by", fields: [decidedById], references: [id], onDelete: Restrict, map: "fk_asset_assignments_decided_by_id")
-  cancelledBy User?        @relation("assignment_cancelled_by", fields: [cancelledById], references: [id], onDelete: Restrict, map: "fk_asset_assignments_cancelled_by_id")
-  return      AssetReturn?
+  asset        Asset           @relation(fields: [assetId], references: [id], onDelete: Restrict, map: "fk_asset_assignments_asset_id")
+  employee     Employee        @relation(fields: [employeeId], references: [id], onDelete: Restrict, map: "fk_asset_assignments_employee_id")
+  allocatedBy  User            @relation("assignment_allocated_by", fields: [allocatedById], references: [id], onDelete: Restrict, map: "fk_asset_assignments_allocated_by_id")
+  decidedBy    User?           @relation("assignment_decided_by", fields: [decidedById], references: [id], onDelete: Restrict, map: "fk_asset_assignments_decided_by_id")
+  cancelledBy  User?           @relation("assignment_cancelled_by", fields: [cancelledById], references: [id], onDelete: Restrict, map: "fk_asset_assignments_cancelled_by_id")
+  return       AssetReturn?
+  transfersOut AssetTransfer[] @relation("transfer_from_assignment")
+  transferIn   AssetTransfer?  @relation("transfer_to_assignment")
 
   @@index([assetId, allocatedAt], map: "idx_asset_assignments_asset_allocated_at")
   @@index([employeeId, allocatedAt], map: "idx_asset_assignments_employee_allocated_at")
@@ -495,4 +509,80 @@ model AssetReturn {
   @@index([processedById], map: "idx_asset_returns_processed_by_id")
   @@index([inspectedById], map: "idx_asset_returns_inspected_by_id")
   @@map("asset_returns")
+}
+
+// M7: what a transfer moves (REQ Module 8).
+enum TransferKind {
+  EMPLOYEE   @map("employee")
+  DEPARTMENT @map("department")
+  LOCATION   @map("location")
+
+  @@map("transfer_kind")
+}
+
+enum TransferStatus {
+  PENDING_APPROVAL        @map("pending_approval")
+  PENDING_ACKNOWLEDGEMENT @map("pending_acknowledgement")
+  COMPLETED               @map("completed")
+  REJECTED                @map("rejected")
+  CANCELLED               @map("cancelled")
+
+  @@map("transfer_status")
+}
+
+/// A move of an asset between employees, departments or locations. The from columns keep the
+/// previous ownership (REQ Module 8); an employee transfer hands over only on acknowledgement (TRF-2).
+model AssetTransfer {
+  id               String         @id(map: "pk_asset_transfers") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId          String         @map("asset_id") @db.Uuid
+  kind             TransferKind
+  status           TransferStatus
+  transferDate     DateTime       @map("transfer_date") @db.Date
+  reason           String         @db.VarChar(500)
+  fromAssignmentId String?        @map("from_assignment_id") @db.Uuid
+  toAssignmentId   String?        @unique(map: "uq_asset_transfers_to_assignment_id") @map("to_assignment_id") @db.Uuid
+  fromEmployeeId   String?        @map("from_employee_id") @db.Uuid
+  toEmployeeId     String?        @map("to_employee_id") @db.Uuid
+  fromDepartmentId String?        @map("from_department_id") @db.Uuid
+  toDepartmentId   String?        @map("to_department_id") @db.Uuid
+  fromLocationId   String?        @map("from_location_id") @db.Uuid
+  toLocationId     String?        @map("to_location_id") @db.Uuid
+  requestedById    String         @map("requested_by_id") @db.Uuid
+  requestedAt      DateTime       @default(now()) @map("requested_at") @db.Timestamptz(3)
+  decidedById      String?        @map("decided_by_id") @db.Uuid
+  decidedAt        DateTime?      @map("decided_at") @db.Timestamptz(3)
+  decisionReason   String?        @map("decision_reason") @db.VarChar(500)
+  acknowledgedAt   DateTime?      @map("acknowledged_at") @db.Timestamptz(3)
+  cancelledById    String?        @map("cancelled_by_id") @db.Uuid
+  cancelledAt      DateTime?      @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason     String?        @map("cancel_reason") @db.VarChar(500)
+  completedAt      DateTime?      @map("completed_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  asset          Asset            @relation(fields: [assetId], references: [id], onDelete: Restrict, map: "fk_asset_transfers_asset_id")
+  fromAssignment AssetAssignment? @relation("transfer_from_assignment", fields: [fromAssignmentId], references: [id], onDelete: Restrict, map: "fk_asset_transfers_from_assignment_id")
+  toAssignment   AssetAssignment? @relation("transfer_to_assignment", fields: [toAssignmentId], references: [id], onDelete: Restrict, map: "fk_asset_transfers_to_assignment_id")
+  fromEmployee   Employee?        @relation("transfer_from_employee", fields: [fromEmployeeId], references: [id], onDelete: Restrict, map: "fk_asset_transfers_from_employee_id")
+  toEmployee     Employee?        @relation("transfer_to_employee", fields: [toEmployeeId], references: [id], onDelete: Restrict, map: "fk_asset_transfers_to_employee_id")
+  fromDepartment Department?      @relation("transfer_from_department", fields: [fromDepartmentId], references: [id], onDelete: Restrict, map: "fk_asset_transfers_from_department_id")
+  toDepartment   Department?      @relation("transfer_to_department", fields: [toDepartmentId], references: [id], onDelete: Restrict, map: "fk_asset_transfers_to_department_id")
+  fromLocation   Location?        @relation("transfer_from_location", fields: [fromLocationId], references: [id], onDelete: Restrict, map: "fk_asset_transfers_from_location_id")
+  toLocation     Location?        @relation("transfer_to_location", fields: [toLocationId], references: [id], onDelete: Restrict, map: "fk_asset_transfers_to_location_id")
+  requestedBy    User             @relation("transfer_requested_by", fields: [requestedById], references: [id], onDelete: Restrict, map: "fk_asset_transfers_requested_by_id")
+  decidedBy      User?            @relation("transfer_decided_by", fields: [decidedById], references: [id], onDelete: Restrict, map: "fk_asset_transfers_decided_by_id")
+  cancelledBy    User?            @relation("transfer_cancelled_by", fields: [cancelledById], references: [id], onDelete: Restrict, map: "fk_asset_transfers_cancelled_by_id")
+
+  @@index([assetId, requestedAt], map: "idx_asset_transfers_asset_requested_at")
+  @@index([status], map: "idx_asset_transfers_status")
+  @@index([fromAssignmentId], map: "idx_asset_transfers_from_assignment_id")
+  @@index([fromEmployeeId], map: "idx_asset_transfers_from_employee_id")
+  @@index([toEmployeeId], map: "idx_asset_transfers_to_employee_id")
+  @@index([fromDepartmentId], map: "idx_asset_transfers_from_department_id")
+  @@index([toDepartmentId], map: "idx_asset_transfers_to_department_id")
+  @@index([fromLocationId], map: "idx_asset_transfers_from_location_id")
+  @@index([toLocationId], map: "idx_asset_transfers_to_location_id")
+  @@index([requestedById], map: "idx_asset_transfers_requested_by_id")
+  @@index([decidedById], map: "idx_asset_transfers_decided_by_id")
+  @@index([cancelledById], map: "idx_asset_transfers_cancelled_by_id")
+  @@map("asset_transfers")
 }

@@ -10,6 +10,7 @@ export const ASSIGNMENT_STATUS_CODES = [
   'rejected',
   'cancelled',
   'returned',
+  'transferred',
 ] as const;
 export type AssignmentStatusCode = (typeof ASSIGNMENT_STATUS_CODES)[number];
 
@@ -51,6 +52,7 @@ const STATUS_TO_DB: Readonly<Record<AssignmentStatusCode, AssignmentStatus>> = {
   rejected: 'REJECTED',
   cancelled: 'CANCELLED',
   returned: 'RETURNED',
+  transferred: 'TRANSFERRED',
 };
 
 const ASSET_AFTER: Readonly<Record<AssignmentAction, AssetStatusCode | null>> = {

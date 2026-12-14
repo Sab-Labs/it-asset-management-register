@@ -107,6 +107,10 @@
       "./src/returns/": {
         "lines": 90,
         "branches": 90
+      },
+      "./src/transfers/": {
+        "lines": 90,
+        "branches": 90
       }
     },
     "globalSetup": "<rootDir>/test/support/global-setup.ts",

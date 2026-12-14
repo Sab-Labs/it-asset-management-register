@@ -111,6 +111,22 @@ export const PERMISSION_DEFINITIONS = [
     code: 'returns.acknowledge',
     description: 'Acknowledge the return of an asset you held',
   },
+  {
+    code: 'transfers.read',
+    description: 'View all asset transfers',
+  },
+  {
+    code: 'transfers.read.department',
+    description: 'View transfers into or out of your department',
+  },
+  {
+    code: 'transfers.manage',
+    description: 'Request and cancel asset transfers',
+  },
+  {
+    code: 'transfers.approve',
+    description: 'Approve or reject transfers into your department',
+  },
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_DEFINITIONS)[number]['code'];

@@ -19,6 +19,7 @@ import { runAllocation } from './week-2-allocation.mjs';
 import { runDocuments } from './week-2-documents.mjs';
 import { runReturns } from './week-2-returns.mjs';
 import { runSettings } from './week-2-settings.mjs';
+import { runTransfers } from './week-3-transfers.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const apiDir = resolve(root, 'apps/api');
@@ -142,9 +143,10 @@ async function checkAuditRows(results, databaseUrl, initialPassword) {
     );
     results.check('the export is audited exactly once', byAction.get('asset.export SUCCESS') === 1);
     results.check(
-      'the allocation and its acknowledgement are audited exactly once',
-      byAction.get('assignment.create SUCCESS') === 1 &&
-        byAction.get('assignment.acknowledge SUCCESS') === 1,
+      // One allocation in the allocation scenario and one in the transfers scenario.
+      'each allocation and its acknowledgement are audited exactly once',
+      byAction.get('assignment.create SUCCESS') === 2 &&
+        byAction.get('assignment.acknowledge SUCCESS') === 2,
     );
     results.check(
       'the return, its acknowledgement and inspection are each audited once',
@@ -155,6 +157,11 @@ async function checkAuditRows(results, databaseUrl, initialPassword) {
     results.check(
       'the upload is audited exactly once',
       byAction.get('asset.document.upload SUCCESS') === 1,
+    );
+    results.check(
+      'the two transfers and the acknowledgement are each audited once',
+      byAction.get('transfer.create SUCCESS') === 2 &&
+        byAction.get('transfer.acknowledge SUCCESS') === 1,
     );
   } finally {
     await prisma.$disconnect();
@@ -213,6 +220,7 @@ async function main() {
     await runDocuments({ results, roleClients: state.roleClients });
     await runAllocation({ results, admin: state.admin, roleClients: state.roleClients });
     await runReturns({ results, admin: state.admin, roleClients: state.roleClients });
+    await runTransfers({ results, admin: state.admin, roleClients: state.roleClients });
     await runSignOut({ results, admin: state.admin });
     await checkAuditRows(results, databaseUrl, initialPassword);
   } catch (error) {

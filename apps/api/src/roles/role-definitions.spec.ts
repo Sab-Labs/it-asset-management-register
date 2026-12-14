@@ -97,6 +97,16 @@ describe('assignment access (plan B.1)', () => {
   it('lets every role acknowledge a return of their own (RET-5)', () => {
     expect(holders('returns.acknowledge')).toHaveLength(5);
   });
+
+  it('lets only Super Admin and Asset Manager request and cancel transfers (TRF-U07)', () => {
+    expect(holders('transfers.manage')).toEqual(['asset_manager', 'super_admin']);
+  });
+
+  it('gives transfer reading and approval the same reach as assignments (TRF-U07)', () => {
+    expect(holders('transfers.read')).toEqual(['asset_manager', 'it_support', 'super_admin']);
+    expect(holders('transfers.read.department')).toEqual(['department_manager', 'super_admin']);
+    expect(holders('transfers.approve')).toEqual(['department_manager', 'super_admin']);
+  });
 });
 
 describe('ROLE_DEFINITIONS', () => {

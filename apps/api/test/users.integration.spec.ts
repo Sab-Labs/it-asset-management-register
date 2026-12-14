@@ -869,6 +869,8 @@ describe('user management endpoints', () => {
         'returns.acknowledge',
         'returns.manage',
         'settings.read',
+        'transfers.manage',
+        'transfers.read',
         'users.read',
       ]);
       expect(assetManager?.permissions[0]?.description).toBe(

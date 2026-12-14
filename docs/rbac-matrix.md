@@ -37,6 +37,10 @@ Who may do what. Sections 1–3 describe what the code enforces today; section 4
 | `assignments.acknowledge`     | Acknowledge allocations made to you                            |      ✔      |       ✔       |     ✔      |         ✔          |    ✔     |
 | `returns.manage`              | Process asset returns and inspect returned assets              |      ✔      |       ✔       |            |                    |          |
 | `returns.acknowledge`         | Acknowledge the return of an asset you held                    |      ✔      |       ✔       |     ✔      |         ✔          |    ✔     |
+| `transfers.read`              | See every transfer                                             |      ✔      |       ✔       |     ✔      |                    |          |
+| `transfers.read.department`   | See transfers into or out of your department                   |             |               |            |         ✔          |          |
+| `transfers.manage`            | Request and cancel transfers                                   |      ✔      |       ✔       |            |                    |          |
+| `transfers.approve`           | Approve or reject transfers into your department               |      ✔      |               |            |         ✔          |          |
 
 Every signed-in user, whatever their roles, may also:
 
@@ -81,6 +85,12 @@ Every signed-in user, whatever their roles, may also:
 | `GET /me/returns`                                                                              | `assets.read.own`                                                                |
 | `POST /returns`, `POST /returns/:id/inspect`                                                   | `returns.manage`                                                                 |
 | `POST /returns/:id/acknowledge`                                                                | `returns.acknowledge`                                                            |
+| `GET /transfers`                                                                               | `transfers.read` **or** `transfers.read.department`                              |
+| `GET /transfers/:id`                                                                           | `transfers.read` **or** `transfers.read.department` **or** `assets.read.own`     |
+| `GET /me/transfers`                                                                            | `assets.read.own`                                                                |
+| `POST /transfers`, `POST /transfers/:id/cancel`                                                | `transfers.manage`                                                               |
+| `POST /transfers/:id/approve`, `POST /transfers/:id/reject`                                    | `transfers.approve` (receiving department only; SOD-2)                           |
+| `POST /transfers/:id/acknowledge`                                                              | `assignments.acknowledge` (the receiver only)                                    |
 
 ## 3. Object-level and business rules
 

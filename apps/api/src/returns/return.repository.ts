@@ -129,6 +129,13 @@ export class ReturnRepository {
   }
 
   /** Closes the assignment only if it is still active; false if someone got there first. */
+  async hasOpenTransfer(database: DatabaseClient, assetId: string): Promise<boolean> {
+    const count = await database.assetTransfer.count({
+      where: { assetId, status: { in: ['PENDING_APPROVAL', 'PENDING_ACKNOWLEDGEMENT'] } },
+    });
+    return count > 0;
+  }
+
   async closeAssignment(database: DatabaseClient, id: string): Promise<boolean> {
     const { count } = await database.assetAssignment.updateMany({
       where: { id, status: 'ACTIVE' },

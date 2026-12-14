@@ -830,5 +830,167 @@ describe('database schema constraints', () => {
         ).rejects.toThrow(/ck_asset_returns_text_not_blank/);
       });
     });
+
+    describe('asset transfers', () => {
+      let assetId: string;
+      let fromAssignmentId: string;
+      let sender: string;
+      let receiver: string;
+      let departmentId: string;
+      let locationId: string;
+
+      beforeEach(async () => {
+        assetId = (await createAsset()).id;
+        const employee = (code: string) =>
+          prisma.employee.create({
+            data: { employeeCode: code, fullName: 'Synthetic', email: `${code}@example.test` },
+            select: { id: true },
+          });
+        sender = (await employee('E-SEND')).id;
+        receiver = (await employee('E-RECV')).id;
+        departmentId = (
+          await prisma.department.create({ data: { code: 'TRF', name: 'Transfers' } })
+        ).id;
+        locationId = (await prisma.location.create({ data: { code: 'HQ', name: 'Head office' } }))
+          .id;
+        fromAssignmentId = (
+          await prisma.assetAssignment.create({
+            data: {
+              assetId,
+              employeeId: sender,
+              status: 'ACTIVE',
+              allocatedOn: new Date('2026-12-01'),
+              conditionAtAllocation: 'GOOD',
+              allocatedById: creatorId,
+              acknowledgedAt: new Date(),
+            },
+            select: { id: true },
+          })
+        ).id;
+      });
+
+      function createTransfer(data: Partial<Prisma.AssetTransferUncheckedCreateInput> = {}) {
+        return prisma.assetTransfer.create({
+          data: {
+            assetId,
+            kind: 'EMPLOYEE',
+            status: 'PENDING_ACKNOWLEDGEMENT',
+            transferDate: new Date('2026-12-05'),
+            reason: 'Synthetic reason',
+            fromAssignmentId,
+            fromEmployeeId: sender,
+            toEmployeeId: receiver,
+            requestedById: creatorId,
+            ...data,
+          },
+          select: { id: true },
+        });
+      }
+
+      it('rejects unknown references (TRF-D01)', async () => {
+        await expect(createTransfer({ assetId: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_transfers_asset_id|Foreign key/,
+        );
+        await expect(createTransfer({ toEmployeeId: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_transfers_to_employee_id|Foreign key/,
+        );
+        await expect(createTransfer({ requestedById: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_transfers_requested_by_id|Foreign key/,
+        );
+        await expect(createTransfer({ fromAssignmentId: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_transfers_from_assignment_id|Foreign key/,
+        );
+      });
+
+      it('allows one open transfer per asset (TRF-D02, T91)', async () => {
+        await createTransfer();
+        await expect(createTransfer({ status: 'PENDING_APPROVAL' })).rejects.toThrow(
+          /uq_asset_transfers_open_asset|Unique constraint/,
+        );
+        await createTransfer({
+          status: 'CANCELLED',
+          cancelledAt: new Date(),
+          cancelledById: creatorId,
+          cancelReason: 'Synthetic',
+        });
+      });
+
+      it('keeps the target consistent with the kind (TRF-D03)', async () => {
+        await expect(createTransfer({ toEmployeeId: null })).rejects.toThrow(
+          /ck_asset_transfers_target/,
+        );
+        await expect(createTransfer({ toLocationId: locationId })).rejects.toThrow(
+          /ck_asset_transfers_target/,
+        );
+        const unheld = {
+          fromAssignmentId: null,
+          fromEmployeeId: null,
+          toEmployeeId: null,
+          status: 'COMPLETED',
+          completedAt: new Date(),
+        } as const;
+        await expect(createTransfer({ ...unheld, kind: 'DEPARTMENT' })).rejects.toThrow(
+          /ck_asset_transfers_target/,
+        );
+        await expect(
+          createTransfer({
+            ...unheld,
+            kind: 'LOCATION',
+            toLocationId: locationId,
+            toDepartmentId: departmentId,
+          }),
+        ).rejects.toThrow(/ck_asset_transfers_target/);
+        await createTransfer({ ...unheld, kind: 'DEPARTMENT', toDepartmentId: departmentId });
+        await createTransfer({ ...unheld, kind: 'LOCATION', toLocationId: locationId });
+      });
+
+      it('ties completion, decision and cancellation fields to the status (TRF-D04)', async () => {
+        await expect(createTransfer({ status: 'COMPLETED' })).rejects.toThrow(
+          /ck_asset_transfers_completion/,
+        );
+        await expect(createTransfer({ completedAt: new Date() })).rejects.toThrow(
+          /ck_asset_transfers_completion/,
+        );
+        await expect(createTransfer({ decidedAt: new Date() })).rejects.toThrow(
+          /ck_asset_transfers_decision/,
+        );
+        await expect(
+          createTransfer({ status: 'REJECTED', decidedAt: new Date(), decidedById: creatorId }),
+        ).rejects.toThrow(/ck_asset_transfers_decision/);
+        await expect(createTransfer({ status: 'CANCELLED' })).rejects.toThrow(
+          /ck_asset_transfers_cancellation/,
+        );
+        await expect(
+          createTransfer({ cancelledAt: new Date(), cancelledById: creatorId, cancelReason: 'x' }),
+        ).rejects.toThrow(/ck_asset_transfers_cancellation/);
+      });
+
+      it('rejects blank text (TRF-D05)', async () => {
+        await expect(createTransfer({ reason: '  ' })).rejects.toThrow(
+          /ck_asset_transfers_text_not_blank/,
+        );
+        await expect(
+          createTransfer({
+            status: 'REJECTED',
+            decidedAt: new Date(),
+            decidedById: creatorId,
+            decisionReason: ' ',
+          }),
+        ).rejects.toThrow(/ck_asset_transfers_text_not_blank/);
+      });
+
+      it('lets an assignment end as transferred, acknowledged (TRF-D06)', async () => {
+        await prisma.assetAssignment.update({
+          where: { id: fromAssignmentId },
+          data: { status: 'TRANSFERRED' },
+        });
+        await expect(
+          prisma.assetAssignment.update({
+            where: { id: fromAssignmentId },
+            data: { acknowledgedAt: null },
+          }),
+        ).rejects.toThrow(/ck_asset_assignments_acknowledgement/);
+      });
+    });
   });
 });

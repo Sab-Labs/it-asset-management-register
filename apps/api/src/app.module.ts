@@ -17,6 +17,7 @@ import { AssetCategoriesModule } from './asset-categories/asset-categories.contr
 import { AssetsModule } from './assets/assets.controller';
 import { AssignmentsModule } from './assignments/assignments.controller';
 import { ReturnsModule } from './returns/returns.controller';
+import { TransfersModule } from './transfers/transfers.controller';
 import { DepartmentsModule } from './departments/departments.controller';
 import { EmployeesModule } from './employees/employees.controller';
 import { LocationsModule } from './locations/locations.controller';
@@ -62,6 +63,7 @@ function isStrictlyRateLimited(context: ExecutionContext): boolean {
     AssetsModule,
     AssignmentsModule,
     ReturnsModule,
+    TransfersModule,
   ],
   providers: [
     // Order matters: rate limit first, then who the caller is, then what they may do.

@@ -43,6 +43,16 @@ Mapped on 2026-12-10, before any Week 2 code (SEC §4 step 2). Each row's eviden
 | V14 Data Protection                     | Cost, invoice and holder visible only within scope; export capped and audited                                                                                                                                                | T54                                           | M2b     |                                 |                                         |
 | V16 Security Logging and Error Handling | `authz.denied` security events; audit rows for every workflow step, download and export, in the same transaction                                                                                                             | T56, T59, T65, T70, T74                       | M1–M5   |                                 |                                         |
 
+## 1b. Week 3 additions (planned before code)
+
+Each module adds its rows before its code (SEC §4 step 2). Threats are in `module-04-lifecycle-threat-model.md`.
+
+| ASVS 5.0 chapter                        | Planned control                                                                                                                                                                                                 | Threats            | Module |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------ |
+| V2 Validation and Business Logic        | Transfer state machine; hand-over only on acknowledgement (TRF-2); one open transfer per asset; held asset department follows the holder (TRF-1); separation of duties SOD-1, SOD-2                             | T90, T91, T94, T95 | M7     |
+| V8 Authorization                        | Permission on every transfer endpoint; scope resolver (all, department from or to, own sender or receiver); approve only into own department; acknowledge only as receiver; 404 and `authz.denied` out of scope | T90, T92, T93      | M7     |
+| V16 Security Logging and Error Handling | One audit row per transfer step, ids and statuses only                                                                                                                                                          | T96                | M7     |
+
 ## 2. Known gaps against Level 2
 
 | Gap                                                             | Chapter  | Plan                                                |

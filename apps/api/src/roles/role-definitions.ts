@@ -52,6 +52,10 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'assignments.acknowledge',
       'returns.manage',
       'returns.acknowledge',
+      'transfers.read',
+      'transfers.read.department',
+      'transfers.manage',
+      'transfers.approve',
     ],
   },
   {
@@ -70,6 +74,8 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'assignments.acknowledge',
       'returns.manage',
       'returns.acknowledge',
+      'transfers.read',
+      'transfers.manage',
     ],
   },
   {
@@ -83,6 +89,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'assignments.read',
       'assignments.acknowledge',
       'returns.acknowledge',
+      'transfers.read',
     ],
   },
   {
@@ -97,6 +104,8 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'assignments.approve',
       'assignments.acknowledge',
       'returns.acknowledge',
+      'transfers.read.department',
+      'transfers.approve',
     ],
   },
   {

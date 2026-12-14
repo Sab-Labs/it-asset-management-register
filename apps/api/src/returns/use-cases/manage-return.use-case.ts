@@ -70,6 +70,10 @@ export class ManageReturnUseCase {
       if (assignment.status !== 'ACTIVE') {
         throw conflict('ASSIGNMENT_NOT_ACTIVE', 'Only an active assignment can be returned');
       }
+      // TRF-2: the asset is promised to someone else until that transfer is settled.
+      if (await this.returns.hasOpenTransfer(transaction, assignment.assetId)) {
+        throw conflict('TRANSFER_PENDING', 'Cancel or finish the waiting transfer first');
+      }
       assertReturnDate(
         input.returnedOn,
         todayInTimeZone(await this.returns.timeZone(transaction), new Date()),
