@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { DatabaseClient } from '../database/prisma.service';
 import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
+import type { AssetStatus } from '../generated/prisma/enums';
 
 const CONTRACT_SELECT = {
   id: true,
@@ -30,6 +31,7 @@ export interface ContractData {
 
 export interface AssetWarrantyRecord {
   readonly id: string;
+  readonly status: AssetStatus;
   readonly warrantyProvider: string | null;
   readonly warrantyReference: string | null;
   readonly warrantyStartDate: Date | null;
@@ -75,6 +77,7 @@ export class WarrantyRepository {
       where: { id: assetId },
       select: {
         id: true,
+        status: true,
         warrantyProvider: true,
         warrantyReference: true,
         warrantyStartDate: true,
@@ -97,6 +100,14 @@ export class WarrantyRepository {
       orderBy: [{ endDate: 'desc' }, { createdAt: 'desc' }],
       select: CONTRACT_SELECT,
     });
+  }
+
+  async assetStatus(database: DatabaseClient, assetId: string): Promise<AssetStatus> {
+    const asset = await database.asset.findUniqueOrThrow({
+      where: { id: assetId },
+      select: { status: true },
+    });
+    return asset.status;
   }
 
   findContract(

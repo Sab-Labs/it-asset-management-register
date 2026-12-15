@@ -1,4 +1,4 @@
-import { badRequest } from '../common/app-error';
+import { badRequest, conflict } from '../common/app-error';
 import type { AssetCondition, AssetStatus } from '../generated/prisma/enums';
 
 /** The values the API speaks; the database enums are their upper-case forms. */
@@ -89,5 +89,12 @@ export function isValidCost(text: string): boolean {
 export function assertWarrantyDates(start: string | null, end: string | null): void {
   if (start !== null && end !== null && end < start) {
     throw badRequest('INVALID_WARRANTY_DATES', 'The warranty cannot end before it starts.');
+  }
+}
+
+/** RTR-3, BR-34: a retired asset keeps its history but takes no further changes. */
+export function assertNotRetired(status: AssetStatus): void {
+  if (status === 'RETIRED') {
+    throw conflict('ASSET_RETIRED', 'This asset is retired and can no longer be changed');
   }
 }

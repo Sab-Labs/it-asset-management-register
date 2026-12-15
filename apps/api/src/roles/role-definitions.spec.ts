@@ -119,6 +119,10 @@ describe('assignment access (plan B.1)', () => {
     expect(holders('maintenance.manage')).toEqual(['asset_manager', 'super_admin']);
     expect(holders('maintenance.work')).toEqual(['it_support', 'super_admin']);
   });
+
+  it('grants assets.retire to the Super Admin and Asset Manager only (RTR-S01)', () => {
+    expect(holders('assets.retire')).toEqual(['asset_manager', 'super_admin']);
+  });
 });
 
 describe('ROLE_DEFINITIONS', () => {

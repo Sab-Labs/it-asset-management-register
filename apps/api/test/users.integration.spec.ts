@@ -883,6 +883,7 @@ describe('user management endpoints', () => {
         'assets.manage',
         'assets.read',
         'assets.read.own',
+        'assets.retire',
         'assignments.acknowledge',
         'assignments.manage',
         'assignments.read',

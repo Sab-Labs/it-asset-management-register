@@ -21,7 +21,7 @@ import {
   fromDbOutcome,
   fromDbReturnStatus,
 } from '../return-rules';
-import type { InspectionOutcomeCode, ReturnStatusCode } from '../return-rules';
+import type { InspectionOutcomeCode, RecordedOutcomeCode, ReturnStatusCode } from '../return-rules';
 import type { ReturnRecord } from '../return.repository';
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -133,8 +133,8 @@ export class ReturnResponseDto {
   @ApiProperty({ type: String, nullable: true, description: 'Email of the processor.' })
   readonly processedBy: string | null;
   @ApiProperty({ format: 'date-time' }) readonly processedAt: string;
-  @ApiProperty({ enum: INSPECTION_OUTCOMES, nullable: true })
-  readonly inspectionOutcome: InspectionOutcomeCode | null;
+  @ApiProperty({ enum: [...INSPECTION_OUTCOMES, 'retired'], nullable: true })
+  readonly inspectionOutcome: RecordedOutcomeCode | null;
   @ApiProperty({ enum: ASSET_CONDITIONS, nullable: true })
   readonly inspectionCondition: AssetConditionCode | null;
   @ApiProperty({ type: String, nullable: true }) readonly inspectionNotes: string | null;

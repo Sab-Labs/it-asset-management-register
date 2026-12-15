@@ -267,7 +267,8 @@ export class AssetsController {
     // Fails closed until Security chooses a scanner (SEC-12, DOC-3).
     { provide: FILE_SCANNER, useClass: UnconfiguredFileScanner },
   ],
-  // Maintenance tickets attach service reports through the same checks and storage (MNT-6).
-  exports: [ManageDocumentsUseCase],
+  // Maintenance tickets attach service reports through the same checks and storage (MNT-6);
+  // retirement reuses the asset read scope (RTR-4).
+  exports: [ManageDocumentsUseCase, AssetQueriesUseCase],
 })
 export class AssetsModule {}

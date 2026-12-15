@@ -170,6 +170,17 @@ A return takes `assignmentId`, `returnedOn` (YYYY-MM-DD, not in the future in th
 
 A request takes `assetId`, `issueDescription` (≤ 2,000) and `priority`. Starting work records the asset's status and moves it to Maintenance (FUN-18); completing or cancelling after a start restores it: Assigned only if its allocation is still active, otherwise Available, and an asset that was already in Maintenance (sent by a return inspection) becomes Available on completion and stays in Maintenance on cancellation (MNT-2). Completion takes `completionDate` (not before the start, not in the future), `resolutionNotes`, and optional `repairCost`, `serviceProvider` and `condition`. While a request is In Progress or Pending Parts, processing a return and requesting or acknowledging an employee transfer answer 409 `MAINTENANCE_IN_PROGRESS` (MNT-3). Ticket documents are hidden from the asset document routes unless the caller can read maintenance (MNT-6).
 
+### Lifecycle and retirement (M10, REQ Module 11)
+
+| Method | Path                          | Permission                              | Success                                                                                      | Errors                                                                                                                                        |
+| ------ | ----------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/assets/:assetId/retirement` | `assets.retire`                         | 201 retirement                                                                               | 400 `VALIDATION_FAILED`, `INVALID_RETIREMENT_DATE`, `INVALID_DISPOSAL_DATE`; 401, 403, 404; 409 `ASSET_HELD`, `ASSET_RETIRED`, `STALE_UPDATE` |
+| GET    | `/assets/:assetId/retirement` | any asset read permission, within scope | 200 retirement                                                                               | 401, 403, 404 (also when the asset is not retired)                                                                                            |
+| PATCH  | `/assets/:assetId/retirement` | `assets.retire`                         | 200 retirement (disposal method, date and value, all sent; null clears; `expectedUpdatedAt`) | 400 `INVALID_DISPOSAL_DATE`, 401, 403, 404, 409 `STALE_UPDATE`                                                                                |
+| GET    | `/assets/:assetId/lifecycle`  | any asset read permission, within scope | 200 `{ currentStage, stages: [{ stage, reachedAt }] }`, nine stages                          | 401, 403, 404                                                                                                                                 |
+
+Retirement takes `reason` (≤ 500), `retirementDate` (not in the future), and optional `disposalMethod` (sold, donated, recycled, scrapped, returned_to_vendor, other), `disposalDate` (from the retirement date to today), `disposalValue` and `notes` (≤ 1,000). Available, Pending Inspection, Maintenance and Lost assets can be retired; a held or reserved asset answers `ASSET_HELD` (BR-36). Retiring completes a waiting return with outcome `retired` (RTR-1) and cancels an open maintenance request with the reason "Asset retired" (RTR-5). A retired asset answers 409 `ASSET_RETIRED` to edits, AMC contract changes and transfers; allocation, status changes and maintenance keep their own refusals; documents can still be uploaded (RTR-3).
+
 ### Master data
 
 Each of the four resources has the same five endpoints.
@@ -236,6 +247,10 @@ Employee lists also accept `departmentId` and `locationId` filters.
 | `ASSET_NOT_SERVICEABLE`                                                             | 409  | Lost, retired, reserved or pending-inspection assets cannot be repaired                                                                                        |
 | `INVALID_TECHNICIAN`                                                                | 400  | The user is not an active technician                                                                                                                           |
 | `INVALID_COMPLETION_DATE`                                                           | 400  | Completion is before the start or in the future                                                                                                                |
+| `ASSET_HELD`                                                                        | 409  | Someone holds or is about to receive the asset; return it before retiring (BR-36)                                                                              |
+| `ASSET_RETIRED`                                                                     | 409  | The asset is retired and takes no further changes (RTR-3, BR-34)                                                                                               |
+| `INVALID_RETIREMENT_DATE`                                                           | 400  | The retirement date is in the future                                                                                                                           |
+| `INVALID_DISPOSAL_DATE`                                                             | 400  | The disposal date is before the retirement date or in the future                                                                                               |
 | `EMPLOYEE_HOLDS_ASSETS`                                                             | 409  | The employee holds or is about to receive assets                                                                                                               |
 | `INVALID_ASSET`, `INVALID_EMPLOYEE`                                                 | 400  | The asset or employee does not exist                                                                                                                           |
 | `INVALID_ALLOCATION_DATE`                                                           | 400  | In the future, or before the purchase date                                                                                                                     |
@@ -273,12 +288,12 @@ Codes are stable: clients may depend on them; messages may change.
 
 Named now so the shape stays consistent; details are fixed when each module is designed.
 
-| Week | Module                  | Endpoints                                                                 |
-| ---- | ----------------------- | ------------------------------------------------------------------------- |
-| 3    | Transfers               | `/transfers` (create, acknowledge, approve, list)                         |
-| 3    | Maintenance             | `/maintenance-requests` (create, assign, update status, attachments)      |
-| 3    | Warranty and AMC        | `/assets/:id/warranties`, `/assets/:id/amc`, `/warranties/expiring`       |
-| 3    | Lifecycle, depreciation | `/assets/:id/lifecycle`, `/assets/:id/retire`, `/assets/:id/depreciation` |
-| 3    | Notifications           | `/notifications` (list, mark read)                                        |
-| 4    | Dashboard, reports      | `/dashboard/summary`, `/reports/:reportId` (+ CSV and Excel export)       |
-| 4    | Audit, settings         | `/audit-logs` (Super Admin), `/settings`                                  |
+| Week | Module             | Endpoints                                                              |
+| ---- | ------------------ | ---------------------------------------------------------------------- |
+| 3    | Transfers          | `/transfers` (create, acknowledge, approve, list)                      |
+| 3    | Maintenance        | `/maintenance-requests` (create, assign, update status, attachments)   |
+| 3    | Warranty and AMC   | `/assets/:id/warranties`, `/assets/:id/amc`, `/warranties/expiring`    |
+| 3    | Depreciation       | `/assets/:id/depreciation` (lifecycle and retirement are built, above) |
+| 3    | Notifications      | `/notifications` (list, mark read)                                     |
+| 4    | Dashboard, reports | `/dashboard/summary`, `/reports/:reportId` (+ CSV and Excel export)    |
+| 4    | Audit, settings    | `/audit-logs` (Super Admin), `/settings`                               |

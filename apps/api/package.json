@@ -119,6 +119,10 @@
       "./src/maintenance-requests/": {
         "lines": 90,
         "branches": 90
+      },
+      "./src/retirements/": {
+        "lines": 90,
+        "branches": 90
       }
     },
     "globalSetup": "<rootDir>/test/support/global-setup.ts",

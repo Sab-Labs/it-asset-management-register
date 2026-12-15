@@ -793,6 +793,14 @@ describe('database schema constraints', () => {
         ).rejects.toThrow(/fk_asset_returns_inspected_by_id|Foreign key/);
       });
 
+      it('accepts a return closed by retirement (RTR-D05, RTR-1)', async () => {
+        await createReturn({
+          ...inspected,
+          inspectionOutcome: 'RETIRED',
+          inspectedById: creatorId,
+        });
+      });
+
       it('allows one return per assignment (RET-D02, T87)', async () => {
         await createReturn();
         await expect(createReturn()).rejects.toThrow(
@@ -1211,6 +1219,63 @@ describe('database schema constraints', () => {
           /fk_asset_documents_maintenance_request|Foreign key/,
         );
         await expect(document(request.id)).resolves.toEqual({ id: expect.any(String) as string });
+      });
+    });
+
+    describe('asset retirements (M10)', () => {
+      let assetId: string;
+
+      beforeEach(async () => {
+        assetId = (await createAsset()).id;
+      });
+
+      function createRetirement(data: Partial<Prisma.AssetRetirementUncheckedCreateInput> = {}) {
+        return prisma.assetRetirement.create({
+          data: {
+            assetId,
+            reason: 'End of life',
+            retirementDate: new Date('2026-12-01'),
+            retiredById: creatorId,
+            ...data,
+          },
+          select: { id: true },
+        });
+      }
+
+      it('allows one retirement per asset (RTR-D01, T119)', async () => {
+        await createRetirement();
+        await expect(createRetirement()).rejects.toThrow(
+          /uq_asset_retirements_asset_id|Unique constraint/,
+        );
+      });
+
+      it('refuses a disposal date before the retirement date (RTR-D02)', async () => {
+        await expect(createRetirement({ disposalDate: new Date('2026-11-30') })).rejects.toThrow(
+          /ck_asset_retirements_dates/,
+        );
+        await createRetirement({ disposalDate: new Date('2026-12-01') });
+      });
+
+      it('refuses a negative disposal value (RTR-D03)', async () => {
+        await expect(createRetirement({ disposalValue: '-0.01' })).rejects.toThrow(
+          /ck_asset_retirements_value/,
+        );
+      });
+
+      it('refuses blank text (RTR-D04)', async () => {
+        await expect(createRetirement({ reason: '   ' })).rejects.toThrow(
+          /ck_asset_retirements_text/,
+        );
+        await expect(createRetirement({ notes: ' ' })).rejects.toThrow(/ck_asset_retirements_text/);
+      });
+
+      it('rejects an unknown asset or retiring user', async () => {
+        await expect(createRetirement({ assetId: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_retirements_asset_id|Foreign key/,
+        );
+        await expect(createRetirement({ retiredById: crypto.randomUUID() })).rejects.toThrow(
+          /fk_asset_retirements_retired_by_id|Foreign key/,
+        );
       });
     });
   });

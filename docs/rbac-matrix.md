@@ -29,6 +29,7 @@ Who may do what. Sections 1–3 describe what the code enforces today; section 4
 | `assets.read.department`      | View the assets of your own department only                    |      ✔      |               |            |         ✔          |          |
 | `assets.manage`               | Register assets, edit them and mark them lost or found         |      ✔      |       ✔       |            |                    |          |
 | `assets.export`               | Export the asset register as a CSV file                        |      ✔      |       ✔       |            |                    |          |
+| `assets.retire`               | Retire assets and record their disposal (M10)                  |      ✔      |       ✔       |            |                    |          |
 | `assets.read.own`             | View the assets you currently hold                             |      ✔      |       ✔       |     ✔      |         ✔          |    ✔     |
 | `assignments.read`            | View every asset assignment                                    |      ✔      |       ✔       |     ✔      |                    |          |
 | `assignments.read.department` | View the assignments of your own department's employees        |      ✔      |               |            |         ✔          |          |
@@ -56,56 +57,58 @@ Every signed-in user, whatever their roles, may also:
 
 ## 2. Endpoint → permission
 
-| Endpoint                                                                                              | Requires                                                                                        |
-| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /health`                                    | Public                                                                                          |
-| `GET /auth/me`, `POST /auth/change-password`                                                          | Session (allowed while a password change is pending)                                            |
-| `GET`, `PATCH /profile`                                                                               | Session                                                                                         |
-| `GET /users`, `GET /users/:id`                                                                        | `users.read`                                                                                    |
-| `POST /users`, `PATCH /users/:id`, `PATCH /users/:id/status`, `POST /users/:id/reset-password`        | `admin.users.manage`                                                                            |
-| `PUT /users/:id/roles`                                                                                | `admin.roles.assign`                                                                            |
-| `GET /roles`                                                                                          | `roles.read`                                                                                    |
-| `GET /departments`, `/departments/:id`                                                                | `departments.read`                                                                              |
-| `POST`, `PATCH /departments…`                                                                         | `admin.departments.manage`                                                                      |
-| `GET /locations`, `/locations/:id`                                                                    | `locations.read`                                                                                |
-| `POST`, `PATCH /locations…`                                                                           | `admin.locations.manage`                                                                        |
-| `GET /asset-categories`, `/asset-categories/:id`                                                      | `categories.read`                                                                               |
-| `POST`, `PATCH /asset-categories…`                                                                    | `admin.categories.manage`                                                                       |
-| `GET /employees`, `/employees/:id`                                                                    | `employees.read` **or** `employees.read.department`                                             |
-| `POST`, `PATCH /employees…`                                                                           | `admin.employees.manage`                                                                        |
-| `GET /settings`                                                                                       | `settings.read`                                                                                 |
-| `PATCH /settings`                                                                                     | `admin.settings.manage`                                                                         |
-| `GET /assets`, `/assets/:id`, `/assets/:id/history`                                                   | `assets.read` **or** `assets.read.department` **or** `assets.read.own`                          |
-| `POST /assets`, `PATCH /assets/:id`, `PATCH /assets/:id/status`                                       | `assets.manage`                                                                                 |
-| `GET /assets/export`                                                                                  | `assets.export`, then the asset read scope                                                      |
-| `POST /assets/:id/documents`, `DELETE /assets/:id/documents/:documentId`                              | `assets.manage`, then the asset read scope                                                      |
-| `GET /assets/:id/documents`, `GET /assets/:id/documents/:documentId/download`                         | `assets.read` **or** `assets.read.department`, then the asset read scope                        |
-| `GET /assignments`                                                                                    | `assignments.read` **or** `assignments.read.department`                                         |
-| `GET /assignments/:id`                                                                                | `assignments.read` **or** `assignments.read.department` **or** `assets.read.own`                |
-| `GET /me/assignments`                                                                                 | `assets.read.own`                                                                               |
-| `POST /assignments`, `POST /assignments/:id/cancel`                                                   | `assignments.manage`                                                                            |
-| `POST /assignments/:id/approve`, `/reject`                                                            | `assignments.approve`                                                                           |
-| `POST /assignments/:id/acknowledge`                                                                   | `assignments.acknowledge`                                                                       |
-| `GET /returns`                                                                                        | `assignments.read` **or** `assignments.read.department`                                         |
-| `GET /returns/:id`                                                                                    | `assignments.read` **or** `assignments.read.department` **or** `assets.read.own`                |
-| `GET /me/returns`                                                                                     | `assets.read.own`                                                                               |
-| `POST /returns`, `POST /returns/:id/inspect`                                                          | `returns.manage`                                                                                |
-| `POST /returns/:id/acknowledge`                                                                       | `returns.acknowledge`                                                                           |
-| `GET /transfers`                                                                                      | `transfers.read` **or** `transfers.read.department`                                             |
-| `GET /transfers/:id`                                                                                  | `transfers.read` **or** `transfers.read.department` **or** `assets.read.own`                    |
-| `GET /me/transfers`                                                                                   | `assets.read.own`                                                                               |
-| `POST /transfers`, `POST /transfers/:id/cancel`                                                       | `transfers.manage`                                                                              |
-| `POST /transfers/:id/approve`, `POST /transfers/:id/reject`                                           | `transfers.approve` (receiving department only; SOD-2)                                          |
-| `POST /transfers/:id/acknowledge`                                                                     | `assignments.acknowledge` (the receiver only)                                                   |
-| `GET /assets/:assetId/warranty`, `GET /warranties/expiring`, `GET /amc/expiring`                      | `assets.read`                                                                                   |
-| `POST /assets/:assetId/amc-contracts`, `PATCH /assets/:assetId/amc-contracts/:contractId`             | `warranty.manage`                                                                               |
-| `GET /maintenance-requests`, its documents                                                            | `maintenance.read` **or** `maintenance.read.department` **or** `maintenance.work` (scoped)      |
-| `GET /maintenance-requests/:id`, `/history`                                                           | any of the above **or** `maintenance.request` (own tickets only)                                |
-| `POST /maintenance-requests`                                                                          | `maintenance.request` (held assets only unless also `maintenance.manage` or `maintenance.work`) |
-| `GET /me/maintenance-requests`                                                                        | `maintenance.request` **or** `maintenance.work`                                                 |
-| `GET /maintenance-requests/technicians`, `POST /maintenance-requests/:id/assign`                      | `maintenance.manage`                                                                            |
-| `PATCH /maintenance-requests/:id`, `POST …/start`, `…/pause`, `…/resume`, `…/complete`, `…/documents` | `maintenance.manage` **or** `maintenance.work` (assigned technician only)                       |
-| `POST /maintenance-requests/:id/cancel`                                                               | `maintenance.manage` **or** `maintenance.request` (the requester, while Open)                   |
+| Endpoint                                                                                              | Requires                                                                                          |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /health`                                    | Public                                                                                            |
+| `GET /auth/me`, `POST /auth/change-password`                                                          | Session (allowed while a password change is pending)                                              |
+| `GET`, `PATCH /profile`                                                                               | Session                                                                                           |
+| `GET /users`, `GET /users/:id`                                                                        | `users.read`                                                                                      |
+| `POST /users`, `PATCH /users/:id`, `PATCH /users/:id/status`, `POST /users/:id/reset-password`        | `admin.users.manage`                                                                              |
+| `PUT /users/:id/roles`                                                                                | `admin.roles.assign`                                                                              |
+| `GET /roles`                                                                                          | `roles.read`                                                                                      |
+| `GET /departments`, `/departments/:id`                                                                | `departments.read`                                                                                |
+| `POST`, `PATCH /departments…`                                                                         | `admin.departments.manage`                                                                        |
+| `GET /locations`, `/locations/:id`                                                                    | `locations.read`                                                                                  |
+| `POST`, `PATCH /locations…`                                                                           | `admin.locations.manage`                                                                          |
+| `GET /asset-categories`, `/asset-categories/:id`                                                      | `categories.read`                                                                                 |
+| `POST`, `PATCH /asset-categories…`                                                                    | `admin.categories.manage`                                                                         |
+| `GET /employees`, `/employees/:id`                                                                    | `employees.read` **or** `employees.read.department`                                               |
+| `POST`, `PATCH /employees…`                                                                           | `admin.employees.manage`                                                                          |
+| `GET /settings`                                                                                       | `settings.read`                                                                                   |
+| `PATCH /settings`                                                                                     | `admin.settings.manage`                                                                           |
+| `GET /assets`, `/assets/:id`, `/assets/:id/history`                                                   | `assets.read` **or** `assets.read.department` **or** `assets.read.own`                            |
+| `POST /assets`, `PATCH /assets/:id`, `PATCH /assets/:id/status`                                       | `assets.manage`                                                                                   |
+| `GET /assets/export`                                                                                  | `assets.export`, then the asset read scope                                                        |
+| `POST /assets/:id/retirement`, `PATCH /assets/:id/retirement`                                         | `assets.retire`                                                                                   |
+| `GET /assets/:id/retirement`, `GET /assets/:id/lifecycle`                                             | `assets.read` **or** `assets.read.department` **or** `assets.read.own`, then the asset read scope |
+| `POST /assets/:id/documents`, `DELETE /assets/:id/documents/:documentId`                              | `assets.manage`, then the asset read scope                                                        |
+| `GET /assets/:id/documents`, `GET /assets/:id/documents/:documentId/download`                         | `assets.read` **or** `assets.read.department`, then the asset read scope                          |
+| `GET /assignments`                                                                                    | `assignments.read` **or** `assignments.read.department`                                           |
+| `GET /assignments/:id`                                                                                | `assignments.read` **or** `assignments.read.department` **or** `assets.read.own`                  |
+| `GET /me/assignments`                                                                                 | `assets.read.own`                                                                                 |
+| `POST /assignments`, `POST /assignments/:id/cancel`                                                   | `assignments.manage`                                                                              |
+| `POST /assignments/:id/approve`, `/reject`                                                            | `assignments.approve`                                                                             |
+| `POST /assignments/:id/acknowledge`                                                                   | `assignments.acknowledge`                                                                         |
+| `GET /returns`                                                                                        | `assignments.read` **or** `assignments.read.department`                                           |
+| `GET /returns/:id`                                                                                    | `assignments.read` **or** `assignments.read.department` **or** `assets.read.own`                  |
+| `GET /me/returns`                                                                                     | `assets.read.own`                                                                                 |
+| `POST /returns`, `POST /returns/:id/inspect`                                                          | `returns.manage`                                                                                  |
+| `POST /returns/:id/acknowledge`                                                                       | `returns.acknowledge`                                                                             |
+| `GET /transfers`                                                                                      | `transfers.read` **or** `transfers.read.department`                                               |
+| `GET /transfers/:id`                                                                                  | `transfers.read` **or** `transfers.read.department` **or** `assets.read.own`                      |
+| `GET /me/transfers`                                                                                   | `assets.read.own`                                                                                 |
+| `POST /transfers`, `POST /transfers/:id/cancel`                                                       | `transfers.manage`                                                                                |
+| `POST /transfers/:id/approve`, `POST /transfers/:id/reject`                                           | `transfers.approve` (receiving department only; SOD-2)                                            |
+| `POST /transfers/:id/acknowledge`                                                                     | `assignments.acknowledge` (the receiver only)                                                     |
+| `GET /assets/:assetId/warranty`, `GET /warranties/expiring`, `GET /amc/expiring`                      | `assets.read`                                                                                     |
+| `POST /assets/:assetId/amc-contracts`, `PATCH /assets/:assetId/amc-contracts/:contractId`             | `warranty.manage`                                                                                 |
+| `GET /maintenance-requests`, its documents                                                            | `maintenance.read` **or** `maintenance.read.department` **or** `maintenance.work` (scoped)        |
+| `GET /maintenance-requests/:id`, `/history`                                                           | any of the above **or** `maintenance.request` (own tickets only)                                  |
+| `POST /maintenance-requests`                                                                          | `maintenance.request` (held assets only unless also `maintenance.manage` or `maintenance.work`)   |
+| `GET /me/maintenance-requests`                                                                        | `maintenance.request` **or** `maintenance.work`                                                   |
+| `GET /maintenance-requests/technicians`, `POST /maintenance-requests/:id/assign`                      | `maintenance.manage`                                                                              |
+| `PATCH /maintenance-requests/:id`, `POST …/start`, `…/pause`, `…/resume`, `…/complete`, `…/documents` | `maintenance.manage` **or** `maintenance.work` (assigned technician only)                         |
+| `POST /maintenance-requests/:id/cancel`                                                               | `maintenance.manage` **or** `maintenance.request` (the requester, while Open)                     |
 
 ## 3. Object-level and business rules
 
@@ -153,7 +156,7 @@ From the Stage 01 analysis. `Full` create, update and act. `Read` view only. `De
 | Raise a maintenance request                              | Full     | Full      | Full (any serviceable asset, MNT-5) | Own assets (MNT-1) | Own assets      |                                        |
 | Assign maintenance to IT Support                         | Full     | Full      | —                                   | —                  | —               |                                        |
 | Update maintenance records                               | Full     | Full      | Tkt                                 | —                  | —               |                                        |
-| Retire and dispose                                       | Full*    | Full      | —                                   | —                  | —               |                                        |
+| Retire and dispose                                       | Full     | Full      | —                                   | —                  | —               |                                        |
 | Configure and view depreciation                          | Full*    | Full*     | —                                   | —                  | —               |                                        |
 | Dashboard                                                | Org-wide | Org-wide* | Maintenance view*                   | Dept*              | Own*            |                                        |
 | Reports                                                  | All 14   | All 14*   | Maintenance only*                   | Dept               | —               |                                        |

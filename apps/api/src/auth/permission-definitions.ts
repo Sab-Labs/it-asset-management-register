@@ -80,6 +80,10 @@ export const PERMISSION_DEFINITIONS = [
     description: 'Export the asset register as a CSV file',
   },
   {
+    code: 'assets.retire',
+    description: 'Retire assets and record their disposal',
+  },
+  {
     code: 'assets.read.own',
     description: 'View the assets you currently hold',
   },

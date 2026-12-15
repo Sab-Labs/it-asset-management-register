@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { conflict, notFound } from '../../common/app-error';
 import type { AuthContext, RequestOrigin } from '../../common/app-request';
 import { staleUnlessWritten } from '../../common/master-data';
+import { assertNotRetired } from '../../assets/asset-rules';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../database/prisma.service';
 import type { DatabaseClient } from '../../database/prisma.service';
@@ -53,9 +54,11 @@ export class ManageAmcContractUseCase {
   ): Promise<ContractRecord> {
     assertContractDates(input.startDate, input.endDate);
     return this.prisma.$transaction(async (transaction) => {
-      if ((await this.warranty.findAsset(assetId, transaction)) === null) {
+      const asset = await this.warranty.findAsset(assetId, transaction);
+      if (asset === null) {
         throw notFound('Asset not found');
       }
+      assertNotRetired(asset.status);
       await this.assertNoOverlap(transaction, assetId, input, undefined);
       const created = await this.warranty.createContract(
         transaction,
@@ -81,6 +84,8 @@ export class ManageAmcContractUseCase {
       if ((await this.warranty.findContract(transaction, assetId, contractId)) === null) {
         throw notFound('Contract not found');
       }
+      // The contract belongs to the asset, so the asset exists.
+      assertNotRetired(await this.warranty.assetStatus(transaction, assetId));
       await this.assertNoOverlap(transaction, assetId, input, contractId);
       const updated = staleUnlessWritten(
         await this.warranty.updateContract(

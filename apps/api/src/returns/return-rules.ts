@@ -10,6 +10,9 @@ export type ReturnStatusCode = (typeof RETURN_STATUS_CODES)[number];
 export const INSPECTION_OUTCOMES = ['available', 'maintenance', 'lost'] as const;
 export type InspectionOutcomeCode = (typeof INSPECTION_OUTCOMES)[number];
 
+/** RTR-1: retirement can also close a waiting return; that outcome is never chosen by an inspector. */
+export type RecordedOutcomeCode = InspectionOutcomeCode | 'retired';
+
 const STATUS_TO_DB: Readonly<Record<ReturnStatusCode, ReturnStatus>> = {
   pending_inspection: 'PENDING_INSPECTION',
   completed: 'COMPLETED',
@@ -26,10 +29,11 @@ const STATUS_FROM_DB: Readonly<Record<ReturnStatus, ReturnStatusCode>> = {
   COMPLETED: 'completed',
 };
 
-const OUTCOME_FROM_DB: Readonly<Record<InspectionOutcome, InspectionOutcomeCode>> = {
+const OUTCOME_FROM_DB: Readonly<Record<InspectionOutcome, RecordedOutcomeCode>> = {
   AVAILABLE: 'available',
   MAINTENANCE: 'maintenance',
   LOST: 'lost',
+  RETIRED: 'retired',
 };
 
 export function toDbReturnStatus(status: ReturnStatusCode): ReturnStatus {
@@ -44,7 +48,7 @@ export function toDbOutcome(outcome: InspectionOutcomeCode): InspectionOutcome {
   return OUTCOME_TO_DB[outcome];
 }
 
-export function fromDbOutcome(outcome: InspectionOutcome): InspectionOutcomeCode {
+export function fromDbOutcome(outcome: InspectionOutcome): RecordedOutcomeCode {
   return OUTCOME_FROM_DB[outcome];
 }
 

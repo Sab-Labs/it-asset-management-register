@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { todayInTimeZone } from '../../assignments/assignment-rules';
+import { assertNotRetired } from '../../assets/asset-rules';
 import { AuditService } from '../../audit/audit.service';
 import { badRequest, conflict, forbidden, notFound } from '../../common/app-error';
 import type { AuthContext, RequestOrigin } from '../../common/app-request';
@@ -72,6 +73,7 @@ export class ManageTransferUseCase {
       if (asset === null) {
         throw badRequest('INVALID_ASSET', 'The asset does not exist');
       }
+      assertNotRetired(asset.status);
       const settings = await this.transfers.settings(transaction);
       const today = todayInTimeZone(settings.timeZone, new Date());
       const data = await this.plan(transaction, auth, asset, input, target, today, settings);

@@ -8,6 +8,7 @@ import type { PageResult } from '../../common/pagination';
 import { PrismaService } from '../../database/prisma.service';
 import type { DatabaseClient } from '../../database/prisma.service';
 import {
+  assertNotRetired,
   assertWarrantyDates,
   canChangeStatus,
   formatAssetTag,
@@ -261,6 +262,7 @@ export class ManageAssetUseCase {
     assertWarrantyDates(input.warrantyStartDate, input.warrantyEndDate);
     return this.prisma.$transaction(async (transaction) => {
       const current = await this.load(transaction, id);
+      assertNotRetired(current.status);
       assertNotStale(current, expectedUpdatedAt, LABEL);
       const definitions = readCustomFieldDefinitions(current.category.customFieldDefinitions);
       const customValues = validateCustomValues(definitions, input.customValues);
