@@ -473,3 +473,32 @@ export interface AssetDepreciation {
   readonly schedule: readonly DepreciationYear[];
   readonly updatedAt: string;
 }
+
+export type NotificationType =
+  | 'asset_allocated'
+  | 'asset_returned'
+  | 'asset_transferred'
+  | 'maintenance_created'
+  | 'maintenance_completed'
+  | 'asset_retired'
+  | 'warranty_expiry'
+  | 'amc_expiry';
+
+export type NotificationEntityType =
+  'asset' | 'assignment' | 'return' | 'transfer' | 'maintenance_request' | 'amc_contract';
+
+export interface Notification {
+  readonly id: string;
+  readonly type: NotificationType;
+  readonly title: string;
+  readonly message: string;
+  readonly assetId: string | null;
+  readonly entityType: NotificationEntityType | null;
+  readonly entityId: string | null;
+  readonly readAt: string | null;
+  readonly createdAt: string;
+}
+
+export interface Count {
+  readonly count: number;
+}

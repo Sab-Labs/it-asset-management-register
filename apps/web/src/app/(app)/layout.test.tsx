@@ -47,6 +47,42 @@ describe('signed-in layout', () => {
     expect(screen.getAllByRole('button', { name: 'Sign out' }).length).toBeGreaterThan(0);
   });
 
+  it('shows the unread count beside Notifications, and none when zero or unavailable (NOT-F01)', async () => {
+    const nav = (): ReturnType<typeof within> =>
+      within(screen.getByRole('navigation', { name: 'Main' }));
+    const api = mockApi({
+      '/auth/me': userWith(['notifications.read']),
+      '/notifications/unread-count': { count: 4 },
+    });
+    await renderPage(SignedInLayout({ children: body }));
+    expect(api.paths).toContain('/notifications/unread-count');
+    expect(nav().getByRole('link', { name: 'Notifications (4 unread)' })).toBeTruthy();
+    cleanup();
+
+    mockApi({
+      '/auth/me': userWith(['notifications.read']),
+      '/notifications/unread-count': { count: 0 },
+    });
+    await renderPage(SignedInLayout({ children: body }));
+    expect(nav().getByRole('link', { name: 'Notifications' })).toBeTruthy();
+    cleanup();
+
+    mockApi({
+      '/auth/me': userWith(['notifications.read']),
+      '/notifications/unread-count': reply(503, apiError('SERVICE_UNAVAILABLE')),
+    });
+    await renderPage(SignedInLayout({ children: body }));
+    expect(nav().getByRole('link', { name: 'Notifications' })).toBeTruthy();
+  });
+
+  it('asks for no count without notifications.read', async () => {
+    const api = mockApi({ '/auth/me': userWith(['assets.read']) });
+
+    await renderPage(SignedInLayout({ children: body }));
+
+    expect(api.paths).not.toContain('/notifications/unread-count');
+  });
+
   it('labels a user without an employee record by email', async () => {
     mockApi({ '/auth/me': userWith([], null) });
 

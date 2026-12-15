@@ -8,6 +8,8 @@ import { cn } from './cn';
 export interface NavLink {
   readonly href: string;
   readonly label: string;
+  /** A count shown beside the label, such as unread notifications; hidden when zero. */
+  readonly badge?: number;
 }
 
 export interface AppShellProps {
@@ -73,12 +75,26 @@ export function AppShell({
                 key={link.href}
                 href={link.href}
                 aria-current={current ? 'page' : undefined}
+                // The visible count is hidden from screen readers; the name carries it instead.
+                aria-label={
+                  link.badge === undefined || link.badge === 0
+                    ? undefined
+                    : `${link.label} (${link.badge > 99 ? 'over 99' : String(link.badge)} unread)`
+                }
                 className={cn(
                   'rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap',
                   current ? 'bg-blue-50 text-blue-800' : 'text-slate-700 hover:bg-slate-100',
                 )}
               >
                 {link.label}
+                {link.badge === undefined || link.badge === 0 ? null : (
+                  <span
+                    aria-hidden="true"
+                    className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-blue-600 px-1.5 text-xs font-semibold text-white"
+                  >
+                    {link.badge > 99 ? '99+' : link.badge}
+                  </span>
+                )}
                 <PendingMark />
               </Link>
             );

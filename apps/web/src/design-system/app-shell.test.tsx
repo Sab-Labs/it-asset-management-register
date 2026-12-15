@@ -60,6 +60,39 @@ describe('AppShell', () => {
     expect(screen.getAllByRole('status')[0]?.textContent).toBe('Loading');
   });
 
+  it('shows a link badge with an accessible unread label, and none at zero (NOT-F01)', () => {
+    const { rerender } = render(
+      <AppShell
+        appName="IT Asset Register"
+        links={[
+          { href: '/notifications', label: 'Notifications', badge: 3 },
+          { href: '/users', label: 'Users', badge: 0 },
+        ]}
+        userLabel="Test User"
+        userDetail="Employee"
+        footer={null}
+      >
+        <p>Page body</p>
+      </AppShell>,
+    );
+    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
+    expect(nav.getByRole('link', { name: 'Notifications (3 unread)' })).toBeTruthy();
+    expect(nav.getByRole('link', { name: 'Users' })).toBeTruthy();
+
+    rerender(
+      <AppShell
+        appName="IT Asset Register"
+        links={[{ href: '/notifications', label: 'Notifications', badge: 150 }]}
+        userLabel="Test User"
+        userDetail="Employee"
+        footer={null}
+      >
+        <p>Page body</p>
+      </AppShell>,
+    );
+    expect(nav.getByRole('link', { name: 'Notifications (over 99 unread)' })).toBeTruthy();
+  });
+
   it('offers a skip link to the main content', () => {
     renderShell();
     expect(screen.getByRole('link', { name: 'Skip to content' }).getAttribute('href')).toBe(

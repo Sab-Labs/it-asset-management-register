@@ -71,6 +71,11 @@ describe('visibleNavItems', () => {
     expect(hrefs([])).not.toContain('/my-assets');
   });
 
+  it('shows notifications to holders of notifications.read only (NOT-F01)', () => {
+    expect(hrefs(['notifications.read'])).toContain('/notifications');
+    expect(hrefs([])).not.toContain('/notifications');
+  });
+
   it('shows settings only to holders of admin.settings.manage', () => {
     expect(hrefs(['admin.settings.manage'])).toContain('/settings');
     expect(hrefs(['settings.read'])).not.toContain('/settings');
