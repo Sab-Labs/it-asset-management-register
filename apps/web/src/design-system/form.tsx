@@ -122,7 +122,7 @@ export function FilterBar(props: FormProps): ReactNode {
       role="search"
       {...props}
       className={cn(
-        'flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-3',
+        'flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-3 print:hidden',
       )}
     />
   );

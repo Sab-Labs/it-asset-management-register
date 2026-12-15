@@ -38,7 +38,7 @@ export function PageHeader({ title, description, actions }: PageHeaderProps): Re
           <p className="mt-1 text-sm text-slate-600">{description}</p>
         )}
       </div>
-      {actions === undefined ? null : <div className="flex gap-2">{actions}</div>}
+      {actions === undefined ? null : <div className="flex gap-2 print:hidden">{actions}</div>}
     </header>
   );
 }

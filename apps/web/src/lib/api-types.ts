@@ -554,3 +554,26 @@ export interface Dashboard {
     readonly assignedToMe: number | null;
   } | null;
 }
+
+/** How a report cell is shown: money in the organization currency, dates as calendar days. */
+export type ReportColumnType = 'text' | 'date' | 'money' | 'number';
+
+export interface ReportColumn {
+  readonly key: string;
+  readonly label: string;
+  readonly type: ReportColumnType;
+}
+
+export interface ReportSummary {
+  readonly id: string;
+  readonly title: string;
+  /** What the date filter applies to in this report. */
+  readonly dateFilter: string;
+  readonly columns: readonly ReportColumn[];
+}
+
+export type ReportCell = string | number | null;
+
+export interface ReportPage extends ReportSummary, PageMeta {
+  readonly rows: readonly Readonly<Record<string, ReportCell>>[];
+}

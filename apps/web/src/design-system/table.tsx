@@ -69,7 +69,10 @@ export function Pagination({ page, totalPages, totalItems, hrefFor }: Pagination
     'rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50';
   const disabledClass = 'rounded-md border border-slate-200 px-3 py-1.5 text-sm text-slate-400';
   return (
-    <nav aria-label="Pagination" className="flex flex-wrap items-center justify-between gap-3">
+    <nav
+      aria-label="Pagination"
+      className="flex flex-wrap items-center justify-between gap-3 print:hidden"
+    >
       <p className="text-sm text-slate-600">
         {totalItems === 1 ? '1 result' : `${String(totalItems)} results`}
         {totalPages > 1 ? ` · page ${String(page)} of ${String(totalPages)}` : ''}

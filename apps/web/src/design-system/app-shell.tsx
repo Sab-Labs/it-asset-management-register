@@ -51,14 +51,14 @@ export function AppShell({
 }: AppShellProps): ReactNode {
   const pathname = usePathname();
   return (
-    <div className="min-h-screen bg-slate-50 lg:flex">
+    <div className="min-h-screen bg-slate-50 lg:flex print:block print:bg-white">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:rounded focus:bg-white focus:px-3 focus:py-2"
       >
         Skip to content
       </a>
-      <aside className="border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:flex-col lg:border-r lg:border-b-0">
+      <aside className="border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:flex-col lg:border-r lg:border-b-0 print:hidden">
         <div className="px-5 py-4">
           <Link href="/" className="text-base font-semibold text-slate-900">
             {appName}
@@ -106,9 +106,9 @@ export function AppShell({
           <div className="mt-3">{footer}</div>
         </div>
       </aside>
-      <main id="main" className="flex-1 px-4 py-6 lg:px-8">
+      <main id="main" className="flex-1 px-4 py-6 lg:px-8 print:p-0">
         <div className="mx-auto flex max-w-6xl flex-col gap-6">{children}</div>
-        <div className="mt-8 border-t border-slate-200 pt-4 lg:hidden">{footer}</div>
+        <div className="mt-8 border-t border-slate-200 pt-4 lg:hidden print:hidden">{footer}</div>
       </main>
     </div>
   );
