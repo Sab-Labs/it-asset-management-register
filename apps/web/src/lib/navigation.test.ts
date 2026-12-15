@@ -51,6 +51,12 @@ describe('visibleNavItems', () => {
     expect(hrefs(['assets.read.own'])).not.toContain('/warranty');
   });
 
+  it('shows the audit log to holders of admin.audit.read only (AUD-F04)', () => {
+    expect(hrefs(['admin.audit.read'])).toContain('/audit-log');
+    expect(hrefs(['admin.settings.manage'])).not.toContain('/audit-log');
+    expect(hrefs(['reports.read'])).not.toContain('/audit-log');
+  });
+
   it('shows transfers to their readers only (TRF-F05)', () => {
     expect(hrefs(['transfers.read'])).toContain('/transfers');
     expect(hrefs(['transfers.read.department'])).toContain('/transfers');

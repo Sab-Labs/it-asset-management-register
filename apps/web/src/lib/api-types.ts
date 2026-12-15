@@ -577,3 +577,23 @@ export type ReportCell = string | number | null;
 export interface ReportPage extends ReportSummary, PageMeta {
   readonly rows: readonly Readonly<Record<string, ReportCell>>[];
 }
+
+export type AuditOutcome = 'success' | 'failure';
+
+/** A JSON value as the audit log stores it in `metadata`. */
+export type AuditJson =
+  string | number | boolean | null | readonly AuditJson[] | { readonly [key: string]: AuditJson };
+
+export interface AuditLogEntry {
+  readonly id: string;
+  readonly createdAt: string;
+  /** Null for system actions, such as the daily expiry job. */
+  readonly actor: { readonly id: string; readonly email: string } | null;
+  readonly action: string;
+  readonly entityType: string;
+  readonly entityId: string | null;
+  readonly outcome: AuditOutcome;
+  readonly ipAddress: string | null;
+  readonly traceId: string | null;
+  readonly metadata: AuditJson;
+}

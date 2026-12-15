@@ -46,6 +46,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: '/locations', label: 'Locations', anyOf: ['locations.read'] },
   { href: '/asset-categories', label: 'Asset categories', anyOf: ['categories.read'] },
   { href: '/settings', label: 'Settings', anyOf: ['admin.settings.manage'] },
+  { href: '/audit-log', label: 'Audit log', anyOf: ['admin.audit.read'] },
   { href: '/profile', label: 'My profile', anyOf: [] },
 ];
 
