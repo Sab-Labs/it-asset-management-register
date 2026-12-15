@@ -74,10 +74,7 @@ The developer approved the Week 3 decisions, all recorded in `docs/decisions.md`
 - Excel export XLS-1;
 - Playwright DEP-04.
 
-Two things were recorded but not yet done:
-
-- `docs/test-plan.md` §4 still lists no tests for "Asset transfer" and "Warranty expiry", although M7 and M8 have them.
-- The test plan's execution report (§8) and `docs/claude-code-usage.md` have not been updated for Week 3.
+Test results for every Week 3 module are recorded in `docs/test-plan.md` (§4 scenario map and §8 execution report), and the prompts, decisions and problems in `docs/claude-code-usage.md`.
 
 These items need the team lead or Security:
 
