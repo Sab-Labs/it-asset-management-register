@@ -59,4 +59,13 @@ describe('InspectForm (RET-F02)', () => {
     expect(await screen.findByText(/already been inspected/i)).toBeDefined();
     expect(router.refresh).not.toHaveBeenCalled();
   });
+
+  it('never offers Retired as an inspection outcome (RTR-1)', () => {
+    render(<InspectForm returnId="rt-1" />);
+
+    expect(screen.queryByRole('option', { name: 'Retired' })).toBeNull();
+    expect(
+      screen.getAllByRole('option', { name: /Available again|Needs maintenance|Lost/ }),
+    ).toHaveLength(3);
+  });
 });

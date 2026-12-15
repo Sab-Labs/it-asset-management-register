@@ -6,6 +6,8 @@ import type {
   AssetCategory,
   AssetDocument,
   AssetHistoryEntry,
+  AssetLifecycle,
+  AssetRetirement,
   AssetWarranty,
   Department,
   Employee,
@@ -548,6 +550,132 @@ describe('asset record page', () => {
 
       expect(screen.getByText('No maintenance requests yet.')).toBeTruthy();
       expect(screen.queryByRole('form', { name: 'Report a problem' })).toBeNull();
+    });
+  });
+
+  describe('retirement and lifecycle (RTR-F03 to RTR-F05)', () => {
+    const retired: Asset = { ...asset, status: 'retired' };
+    const retirement: AssetRetirement = {
+      assetId: ID,
+      reason: 'End of life',
+      retirementDate: '2026-12-10',
+      disposalMethod: 'recycled',
+      disposalDate: null,
+      disposalValue: '15.50',
+      notes: null,
+      retiredBy: 'manager@example.test',
+      createdAt: '2026-12-10T10:00:00.000Z',
+      updatedAt: '2026-12-10T10:00:00.000Z',
+    };
+    const lifecycle: AssetLifecycle = {
+      currentStage: 'retirement',
+      stages: [
+        { stage: 'procurement', reachedAt: '2026-01-15T00:00:00.000Z' },
+        { stage: 'registration', reachedAt: '2026-12-01T10:00:00.000Z' },
+        { stage: 'available', reachedAt: '2026-12-01T10:00:00.000Z' },
+        { stage: 'allocation', reachedAt: null },
+        { stage: 'active_usage', reachedAt: null },
+        { stage: 'maintenance', reachedAt: null },
+        { stage: 'return', reachedAt: null },
+        { stage: 'reallocation', reachedAt: null },
+        { stage: 'retirement', reachedAt: '2026-12-10T10:00:00.000Z' },
+      ],
+    };
+    const MANAGER = [...EVERYTHING, 'assets.retire', 'warranty.manage', 'maintenance.manage'];
+
+    it('freezes a retired asset but keeps its documents and shows the retirement (RTR-F03)', async () => {
+      mockApi(
+        routes(
+          {
+            [`/assets/${ID}`]: retired,
+            [`/assets/${ID}/retirement`]: retirement,
+            [`/assets/${ID}/lifecycle`]: lifecycle,
+            [`/assets/${ID}/warranty`]: warranty,
+            '/maintenance-requests': pageOf([]),
+          },
+          MANAGER,
+        ),
+      );
+
+      await renderPage(AssetPage(props));
+
+      expect(screen.getByRole('heading', { name: 'Retirement' })).toBeTruthy();
+      expect(screen.getByText('End of life')).toBeTruthy();
+      expect(screen.getByText('Recycled', { selector: ':not(option)' })).toBeTruthy();
+      expect(screen.getByText('€15.50')).toBeTruthy();
+      expect(screen.getByRole('form', { name: 'Record disposal' })).toBeTruthy();
+      expect(screen.queryByRole('form', { name: 'Edit asset' })).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Status' })).toBeNull();
+      expect(screen.queryByRole('form', { name: 'Allocate asset' })).toBeNull();
+      expect(screen.queryByRole('form', { name: 'Transfer asset' })).toBeNull();
+      expect(screen.queryByRole('form', { name: 'Report a problem' })).toBeNull();
+      expect(screen.queryByRole('form', { name: 'Add AMC contract' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Retire asset' })).toBeNull();
+      expect(screen.getByRole('form', { name: 'Upload a document' })).toBeTruthy();
+    });
+
+    it('shows the retirement read-only without assets.retire (RTR-F03)', async () => {
+      mockApi(
+        routes(
+          {
+            [`/assets/${ID}`]: retired,
+            [`/assets/${ID}/retirement`]: retirement,
+            [`/assets/${ID}/lifecycle`]: lifecycle,
+          },
+          ['assets.read'],
+        ),
+      );
+
+      await renderPage(AssetPage(props));
+
+      expect(screen.getByRole('heading', { name: 'Retirement' })).toBeTruthy();
+      expect(screen.queryByRole('form', { name: 'Record disposal' })).toBeNull();
+    });
+
+    it('offers Retire only with assets.retire and a retirable status (RTR-F04)', async () => {
+      mockApi(routes({ [`/assets/${ID}/lifecycle`]: lifecycle }, [...EVERYTHING, 'assets.retire']));
+      await renderPage(AssetPage(props));
+      expect(screen.getByRole('button', { name: 'Retire asset' })).toBeTruthy();
+      cleanup();
+
+      mockApi(routes({}, EVERYTHING));
+      await renderPage(AssetPage(props));
+      expect(screen.queryByRole('heading', { name: 'Retire' })).toBeNull();
+      cleanup();
+
+      const held: Asset = { ...asset, status: 'assigned' };
+      mockApi(routes({ [`/assets/${ID}`]: held }, ['assets.read', 'assets.retire']));
+      await renderPage(AssetPage(props));
+      expect(screen.queryByRole('button', { name: 'Retire asset' })).toBeNull();
+      expect(screen.getByText("Process the asset's return before retiring it.")).toBeTruthy();
+    });
+
+    it('lists the nine lifecycle stages and marks the current one (RTR-F05)', async () => {
+      mockApi(routes({ [`/assets/${ID}/lifecycle`]: lifecycle }, ['assets.read']));
+
+      await renderPage(AssetPage(props));
+
+      const table = within(screen.getByRole('table', { name: 'Lifecycle stages' }));
+      expect(table.getAllByRole('row')).toHaveLength(10);
+      expect(table.getByText('Active usage')).toBeTruthy();
+      expect(table.getAllByText('Not reached')).toHaveLength(5);
+      expect(table.getAllByText('Current')).toHaveLength(1);
+      expect(screen.queryByText(/outside the lifecycle/)).toBeNull();
+    });
+
+    it('explains that a lost asset has no current stage (RTR-F05)', async () => {
+      mockApi(
+        routes({ [`/assets/${ID}/lifecycle`]: { ...lifecycle, currentStage: null } }, [
+          'assets.read',
+        ]),
+      );
+
+      await renderPage(AssetPage(props));
+
+      expect(
+        screen.getByText('The asset is lost, so it is outside the lifecycle for now.'),
+      ).toBeTruthy();
+      expect(screen.queryByText('Current')).toBeNull();
     });
   });
 });

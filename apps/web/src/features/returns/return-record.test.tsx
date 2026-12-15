@@ -103,4 +103,21 @@ describe('ReturnRecord', () => {
       expect(valueOf(label)).toBe('—');
     }
   });
+
+  it('labels a return closed by retirement as Retired (RTR-F06, RTR-1)', () => {
+    render(
+      <ReturnRecord
+        record={{
+          ...pending,
+          status: 'completed',
+          inspectionOutcome: 'retired',
+          inspectionCondition: 'fair',
+          inspectedBy: 'manager@example.test',
+          inspectedAt: INSPECTED_AT,
+        }}
+      />,
+    );
+
+    expect(valueOf('Inspection outcome')).toBe('Retired');
+  });
 });

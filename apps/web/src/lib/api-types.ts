@@ -240,7 +240,8 @@ export interface AssetDocument {
 
 export type ReturnStatus = 'pending_inspection' | 'completed';
 
-export type InspectionOutcome = 'available' | 'maintenance' | 'lost';
+/** 'retired' is recorded only when retirement closes a waiting return (RTR-1). */
+export type InspectionOutcome = 'available' | 'maintenance' | 'lost' | 'retired';
 
 export interface AssetReturn {
   readonly id: string;
@@ -405,4 +406,36 @@ export interface Technician {
   readonly id: string;
   readonly email: string;
   readonly fullName: string | null;
+}
+
+export type DisposalMethod =
+  'sold' | 'donated' | 'recycled' | 'scrapped' | 'returned_to_vendor' | 'other';
+
+export interface AssetRetirement {
+  readonly assetId: string;
+  readonly reason: string;
+  readonly retirementDate: string;
+  readonly disposalMethod: DisposalMethod | null;
+  readonly disposalDate: string | null;
+  readonly disposalValue: string | null;
+  readonly notes: string | null;
+  readonly retiredBy: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export type LifecycleStage =
+  | 'procurement'
+  | 'registration'
+  | 'available'
+  | 'allocation'
+  | 'active_usage'
+  | 'maintenance'
+  | 'return'
+  | 'reallocation'
+  | 'retirement';
+
+export interface AssetLifecycle {
+  readonly currentStage: LifecycleStage | null;
+  readonly stages: readonly { readonly stage: LifecycleStage; readonly reachedAt: string | null }[];
 }

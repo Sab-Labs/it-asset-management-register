@@ -39,6 +39,10 @@ const MESSAGES: Readonly<Record<string, string>> = {
   INVALID_MAINTENANCE_STATE:
     'This maintenance request has moved on. Reload the page to see its current state.',
   ASSET_NOT_SERVICEABLE: 'This asset cannot be sent for maintenance in its current status.',
+  ASSET_HELD: 'Someone holds this asset. Process its return before retiring it.',
+  ASSET_RETIRED: 'This asset is retired and can no longer be changed.',
+  INVALID_RETIREMENT_DATE: 'The retirement date cannot be in the future.',
+  INVALID_DISPOSAL_DATE: 'The disposal date must be between the retirement date and today.',
   INVALID_TECHNICIAN: 'Choose an active user who works on maintenance requests.',
   INVALID_COMPLETION_DATE: 'The completion date cannot be before work started or in the future.',
   AMC_OVERLAP: 'This contract overlaps another AMC contract for the same asset. Change the dates.',

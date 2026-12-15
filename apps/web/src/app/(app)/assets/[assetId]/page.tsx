@@ -30,11 +30,20 @@ import { MAINTENANCE_PRIORITY_LABELS } from '@/features/maintenance/maintenance-
 import { MaintenanceStatusBadge } from '@/features/maintenance/maintenance-status-badge';
 import { ReportProblemForm } from '@/features/maintenance/report-problem-form';
 import { AssetWarrantyCard } from '@/features/warranty/asset-warranty-card';
+import { DisposalForm } from '@/features/retirements/disposal-form';
+import { LifecycleCard } from '@/features/retirements/lifecycle-card';
+import { RetireForm } from '@/features/retirements/retire-form';
+import {
+  DISPOSAL_METHOD_LABELS,
+  RETIRABLE_STATUSES,
+} from '@/features/retirements/retirement-format';
 import type {
   Asset,
   AssetCategory,
   AssetDocument,
   AssetHistoryEntry,
+  AssetLifecycle,
+  AssetRetirement,
   AssetWarranty,
   MaintenanceRequest,
   OrganizationSettings,
@@ -80,24 +89,33 @@ export default async function AssetPage({
     'maintenance.read',
     'maintenance.read.department',
   ]);
-  const [history, settings, documents, transfers, warranty, maintenance] = await Promise.all([
-    serverGet<AssetHistoryEntry[]>(`${apiPath}/history`),
-    serverGet<OrganizationSettings>('/settings'),
-    canSeeDocuments ? serverGet<AssetDocument[]>(`${apiPath}/documents`) : null,
-    canSeeTransfers
-      ? serverGet<Page<Transfer>>(`/transfers?assetId=${encodeURIComponent(asset.id)}&pageSize=20`)
-      : null,
-    canSeeWarranty ? serverGet<AssetWarranty>(`${apiPath}/warranty`) : null,
-    canSeeMaintenance
-      ? serverGet<Page<MaintenanceRequest>>(
-          `/maintenance-requests?assetId=${encodeURIComponent(asset.id)}&pageSize=20`,
-        )
-      : null,
-  ]);
+  const isRetired = asset.status === 'retired';
+  const [history, settings, documents, transfers, warranty, maintenance, lifecycle, retirement] =
+    await Promise.all([
+      serverGet<AssetHistoryEntry[]>(`${apiPath}/history`),
+      serverGet<OrganizationSettings>('/settings'),
+      canSeeDocuments ? serverGet<AssetDocument[]>(`${apiPath}/documents`) : null,
+      canSeeTransfers
+        ? serverGet<Page<Transfer>>(
+            `/transfers?assetId=${encodeURIComponent(asset.id)}&pageSize=20`,
+          )
+        : null,
+      canSeeWarranty ? serverGet<AssetWarranty>(`${apiPath}/warranty`) : null,
+      canSeeMaintenance
+        ? serverGet<Page<MaintenanceRequest>>(
+            `/maintenance-requests?assetId=${encodeURIComponent(asset.id)}&pageSize=20`,
+          )
+        : null,
+      serverGet<AssetLifecycle>(`${apiPath}/lifecycle`),
+      isRetired ? serverGet<AssetRetirement>(`${apiPath}/retirement`) : null,
+    ]);
   const currency = settings.ok ? settings.data.currency : 'USD';
   const canManage = hasAnyPermission(user.permissions, ['assets.manage']);
+  // RTR-3, BR-34: a retired asset takes no further changes, except documents.
+  const canChange = !isRetired;
+  const canRetire = hasAnyPermission(user.permissions, ['assets.retire']);
   const canAllocate = hasAnyPermission(user.permissions, ['assignments.manage']);
-  const canTransfer = hasAnyPermission(user.permissions, ['transfers.manage']);
+  const canTransfer = canChange && hasAnyPermission(user.permissions, ['transfers.manage']);
   const today = todayIn(settings.ok ? settings.data.timeZone : 'UTC');
   const customEntries = Object.entries(asset.customValues);
   // MNT-5: managers and technicians report for any asset; anyone else for what they hold.
@@ -105,8 +123,9 @@ export default async function AssetPage({
     asset.currentAssignment?.status === 'active' &&
     asset.currentAssignment.employee.id === user.employee?.id;
   const canReport =
-    hasAnyPermission(user.permissions, ['maintenance.manage', 'maintenance.work']) ||
-    (isHolder && hasAnyPermission(user.permissions, ['maintenance.request']));
+    canChange &&
+    (hasAnyPermission(user.permissions, ['maintenance.manage', 'maintenance.work']) ||
+      (isHolder && hasAnyPermission(user.permissions, ['maintenance.request'])));
 
   return (
     <>
@@ -243,10 +262,18 @@ export default async function AssetPage({
           assetId={asset.id}
           data={warranty.data}
           currency={currency}
-          canManage={hasAnyPermission(user.permissions, ['warranty.manage'])}
+          canManage={canChange && hasAnyPermission(user.permissions, ['warranty.manage'])}
         />
       )}
-      {canManage ? (
+      <RetirementPanel
+        asset={asset}
+        retirement={retirement !== null && retirement.ok ? retirement.data : null}
+        canRetire={canRetire}
+        today={today}
+        currency={currency}
+      />
+      {lifecycle.ok ? <LifecycleCard lifecycle={lifecycle.data} /> : null}
+      {canManage && canChange ? (
         <Stack>
           <Card title="Status" description="Mark the asset lost or found, with a reason.">
             <AssetStatusPanel asset={asset} />
@@ -408,5 +435,60 @@ async function AssignmentPanel({
       employees={await employeeOptions(userEmployeeId)}
       today={today}
     />
+  );
+}
+
+/** FUN-22, RTR-2: the retirement record of a retired asset, or the way to retire one. */
+function RetirementPanel({
+  asset,
+  retirement,
+  canRetire,
+  today,
+  currency,
+}: {
+  readonly asset: Asset;
+  readonly retirement: AssetRetirement | null;
+  readonly canRetire: boolean;
+  readonly today: string;
+  readonly currency: string;
+}): ReactNode {
+  if (retirement !== null) {
+    return (
+      <Card title="Retirement" description="Why and when the asset was retired, and how it left.">
+        <Stack>
+          <DetailList
+            items={[
+              { label: 'Reason', value: retirement.reason },
+              { label: 'Retired on', value: formatDate(retirement.retirementDate) },
+              { label: 'Retired by', value: retirement.retiredBy },
+              {
+                label: 'Disposal method',
+                value:
+                  retirement.disposalMethod === null
+                    ? 'Not recorded yet'
+                    : DISPOSAL_METHOD_LABELS[retirement.disposalMethod],
+              },
+              { label: 'Disposal date', value: formatDate(retirement.disposalDate) },
+              { label: 'Disposal value', value: formatMoney(retirement.disposalValue, currency) },
+              { label: 'Notes', value: text(retirement.notes) },
+            ]}
+          />
+          {canRetire ? (
+            <DisposalForm retirement={retirement} today={today} currency={currency} />
+          ) : null}
+        </Stack>
+      </Card>
+    );
+  }
+  if (!canRetire || asset.status === 'retired') return null;
+  const retirable = RETIRABLE_STATUSES.some((status) => status === asset.status);
+  return (
+    <Card title="Retire" description="Take the asset out of service for good.">
+      {retirable ? (
+        <RetireForm asset={asset} today={today} currency={currency} />
+      ) : (
+        <Text muted>Process the asset&apos;s return before retiring it.</Text>
+      )}
+    </Card>
   );
 }
