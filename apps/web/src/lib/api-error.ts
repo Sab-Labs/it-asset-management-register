@@ -41,6 +41,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   ASSET_NOT_SERVICEABLE: 'This asset cannot be sent for maintenance in its current status.',
   ASSET_HELD: 'Someone holds this asset. Process its return before retiring it.',
   ASSET_RETIRED: 'This asset is retired and can no longer be changed.',
+  INVALID_RESIDUAL_VALUE: 'The residual value needs a purchase cost and may not be more than it.',
   INVALID_RETIREMENT_DATE: 'The retirement date cannot be in the future.',
   INVALID_DISPOSAL_DATE: 'The disposal date must be between the retirement date and today.',
   INVALID_TECHNICIAN: 'Choose an active user who works on maintenance requests.',

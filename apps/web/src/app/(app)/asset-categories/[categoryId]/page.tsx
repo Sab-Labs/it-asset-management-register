@@ -53,6 +53,20 @@ export default async function CategoryPage({
             { label: 'Status', value: <ActiveBadge isActive={category.isActive} /> },
             { label: 'Description', value: category.description ?? '—' },
             { label: 'Custom fields', value: customFields === '' ? 'None' : customFields },
+            {
+              label: 'Default useful life',
+              value:
+                category.defaultUsefulLifeYears === null
+                  ? 'Not set'
+                  : `${String(category.defaultUsefulLifeYears)} years`,
+            },
+            {
+              label: 'Default residual value',
+              value:
+                category.defaultResidualPercent === null
+                  ? 'Not set'
+                  : `${category.defaultResidualPercent}% of cost`,
+            },
             { label: 'Last changed', value: formatDateTime(category.updatedAt) },
           ]}
         />
@@ -64,6 +78,10 @@ export default async function CategoryPage({
               fields={CATEGORY_FIELDS}
               initial={initialValues(CATEGORY_FIELDS, { ...category })}
               initialCustomFields={category.customFieldDefinitions}
+              initialDefaults={{
+                usefulLifeYears: category.defaultUsefulLifeYears,
+                residualPercent: category.defaultResidualPercent,
+              }}
               mode="update"
               apiPath={apiPath}
               expectedUpdatedAt={category.updatedAt}

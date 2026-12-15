@@ -18,6 +18,8 @@ const laptops: AssetCategory = {
   name: 'Laptops',
   description: null,
   customFieldDefinitions: [],
+  defaultUsefulLifeYears: null,
+  defaultResidualPercent: null,
   isSystem: false,
   isActive: true,
   createdAt: '2026-12-01T10:00:00.000Z',

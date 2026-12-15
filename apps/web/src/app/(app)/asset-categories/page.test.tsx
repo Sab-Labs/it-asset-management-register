@@ -22,6 +22,8 @@ const category: AssetCategory = {
   name: 'Laptops',
   description: null,
   customFieldDefinitions: [{ key: 'ram', label: 'RAM', type: 'number', required: true }],
+  defaultUsefulLifeYears: null,
+  defaultResidualPercent: null,
   isSystem: true,
   isActive: true,
   createdAt: '2026-12-01T10:00:00.000Z',
@@ -34,6 +36,8 @@ const custom: AssetCategory = {
   code: 'DOCK',
   name: 'Docks',
   customFieldDefinitions: [],
+  defaultUsefulLifeYears: null,
+  defaultResidualPercent: null,
   isSystem: false,
 };
 

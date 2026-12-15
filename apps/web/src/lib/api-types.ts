@@ -110,6 +110,8 @@ export interface AssetCategory {
   readonly name: string;
   readonly description: string | null;
   readonly customFieldDefinitions: readonly CustomFieldDefinition[];
+  readonly defaultUsefulLifeYears: number | null;
+  readonly defaultResidualPercent: string | null;
   readonly isSystem: boolean;
   readonly isActive: boolean;
   readonly createdAt: string;
@@ -208,6 +210,8 @@ export interface Asset {
   readonly warrantyProvider: string | null;
   readonly warrantyReference: string | null;
   readonly amcDetails: string | null;
+  readonly usefulLifeYears: number | null;
+  readonly residualValue: string | null;
   readonly location: NamedReference | null;
   readonly department: NamedReference | null;
   readonly condition: AssetCondition;
@@ -438,4 +442,34 @@ export type LifecycleStage =
 export interface AssetLifecycle {
   readonly currentStage: LifecycleStage | null;
   readonly stages: readonly { readonly stage: LifecycleStage; readonly reachedAt: string | null }[];
+}
+
+export type DepreciationMissing = 'purchaseCost' | 'purchaseDate' | 'usefulLifeYears';
+
+export interface DepreciationYear {
+  readonly year: number;
+  readonly startDate: string;
+  readonly endDate: string;
+  readonly depreciation: string;
+  readonly closingBookValue: string;
+}
+
+/** Straight-line figures, calculated by the API on read (DEP-1). */
+export interface AssetDepreciation {
+  readonly assetId: string;
+  readonly usefulLifeYears: number | null;
+  readonly residualValue: string | null;
+  readonly configured: boolean;
+  readonly missing: readonly DepreciationMissing[];
+  readonly purchaseCost: string | null;
+  readonly startDate: string | null;
+  readonly endDate: string | null;
+  readonly asOf: string | null;
+  readonly monthsElapsed: number | null;
+  readonly annualDepreciation: string | null;
+  readonly accumulatedDepreciation: string | null;
+  readonly bookValue: string | null;
+  readonly fullyDepreciated: boolean | null;
+  readonly schedule: readonly DepreciationYear[];
+  readonly updatedAt: string;
 }

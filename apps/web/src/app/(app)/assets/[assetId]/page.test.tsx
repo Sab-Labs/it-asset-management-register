@@ -4,6 +4,7 @@ import type {
   MaintenanceRequest,
   Asset,
   AssetCategory,
+  AssetDepreciation,
   AssetDocument,
   AssetHistoryEntry,
   AssetLifecycle,
@@ -59,6 +60,8 @@ const asset: Asset = {
   warrantyProvider: null,
   warrantyReference: null,
   amcDetails: null,
+  usefulLifeYears: null,
+  residualValue: null,
   location: { id: '00000000-0000-4000-8000-00000000f501', name: 'Head office' },
   department: { id: '00000000-0000-4000-8000-00000000d501', name: 'Finance' },
   condition: 'good',
@@ -76,6 +79,8 @@ const category: AssetCategory = {
   name: 'Laptop',
   description: null,
   customFieldDefinitions: [],
+  defaultUsefulLifeYears: null,
+  defaultResidualPercent: null,
   isSystem: false,
   isActive: true,
   createdAt: '2026-12-01T10:00:00.000Z',
@@ -676,6 +681,91 @@ describe('asset record page', () => {
         screen.getByText('The asset is lost, so it is outside the lifecycle for now.'),
       ).toBeTruthy();
       expect(screen.queryByText('Current')).toBeNull();
+    });
+  });
+
+  describe('depreciation (DPR-F01, DPR-F03, DPR-F04)', () => {
+    const depreciation: AssetDepreciation = {
+      assetId: ID,
+      usefulLifeYears: 5,
+      residualValue: '200.00',
+      configured: true,
+      missing: [],
+      purchaseCost: '1200.00',
+      startDate: '2026-01-15',
+      endDate: '2031-01-15',
+      asOf: '2027-07-15',
+      monthsElapsed: 18,
+      annualDepreciation: '200.00',
+      accumulatedDepreciation: '300.00',
+      bookValue: '900.00',
+      fullyDepreciated: false,
+      schedule: [
+        {
+          year: 1,
+          startDate: '2026-01-15',
+          endDate: '2027-01-15',
+          depreciation: '200.00',
+          closingBookValue: '1000.00',
+        },
+      ],
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    };
+
+    it('shows the figures and the settings form to a manager (DPR-F01)', async () => {
+      mockApi(
+        routes({ [`/assets/${ID}/depreciation`]: depreciation }, [
+          ...EVERYTHING,
+          'depreciation.read',
+          'depreciation.manage',
+        ]),
+      );
+
+      await renderPage(AssetPage(props));
+
+      expect(screen.getByRole('heading', { name: 'Depreciation' })).toBeTruthy();
+      expect(screen.getByText('€900.00')).toBeTruthy();
+      expect(screen.getByRole('table', { name: 'Depreciation schedule' })).toBeTruthy();
+      expect(screen.getByRole('form', { name: 'Depreciation settings' })).toBeTruthy();
+    });
+
+    it('keeps the figures but hides the form on a retired asset (DPR-F03)', async () => {
+      mockApi(
+        routes(
+          {
+            [`/assets/${ID}`]: { ...asset, status: 'retired' },
+            [`/assets/${ID}/depreciation`]: depreciation,
+          },
+          ['assets.read', 'depreciation.read', 'depreciation.manage'],
+        ),
+      );
+
+      await renderPage(AssetPage(props));
+
+      expect(screen.getByRole('heading', { name: 'Depreciation' })).toBeTruthy();
+      expect(screen.queryByRole('form', { name: 'Depreciation settings' })).toBeNull();
+    });
+
+    it('neither asks for nor shows depreciation without depreciation.read (DPR-F04)', async () => {
+      const { paths } = mockApi(routes({}, ['assets.read']));
+
+      await renderPage(AssetPage(props));
+
+      expect(screen.queryByRole('heading', { name: 'Depreciation' })).toBeNull();
+      expect(paths.some((path) => path.endsWith('/depreciation'))).toBe(false);
+    });
+
+    it('shows nothing when the figures cannot be read', async () => {
+      mockApi(
+        routes({ [`/assets/${ID}/depreciation`]: reply(500, apiError('INTERNAL')) }, [
+          'assets.read',
+          'depreciation.read',
+        ]),
+      );
+
+      await renderPage(AssetPage(props));
+
+      expect(screen.queryByRole('heading', { name: 'Depreciation' })).toBeNull();
     });
   });
 });

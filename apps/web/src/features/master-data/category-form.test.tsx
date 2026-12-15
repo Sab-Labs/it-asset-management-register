@@ -55,6 +55,51 @@ describe('CategoryForm', () => {
       name: 'Rugged laptop',
       description: null,
       customFieldDefinitions: [{ key: 'ramGb', label: 'RAM', type: 'text', required: false }],
+      defaultUsefulLifeYears: null,
+      defaultResidualPercent: null,
+    });
+  });
+
+  it('sends the depreciation defaults, keeping typed text the API must check (DPR-F05)', async () => {
+    const { calls } = mockFetchSequence(
+      { status: 200, body: { id: 'cat-1' } },
+      { status: 200, body: { id: 'cat-1' } },
+    );
+    render(
+      <CategoryForm
+        fields={CATEGORY_FIELDS}
+        initial={{ code: 'LAPTOP', name: 'Laptop', description: '' }}
+        initialCustomFields={[]}
+        initialDefaults={{ usefulLifeYears: 4, residualPercent: '10.00' }}
+        mode="update"
+        apiPath="/asset-categories/cat-1"
+        expectedUpdatedAt="2026-12-01T10:00:00.000Z"
+        submitLabel="Save changes"
+      />,
+    );
+    expect(screen.getByLabelText<HTMLInputElement>('Default useful life (years)').value).toBe('4');
+
+    fireEvent.change(screen.getByLabelText('Default residual value (% of cost)'), {
+      target: { value: ' 12.5 ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]?.body).toMatchObject({
+      defaultUsefulLifeYears: 4,
+      defaultResidualPercent: '12.5',
+    });
+
+    fireEvent.change(screen.getByLabelText('Default useful life (years)'), {
+      target: { value: 'six' },
+    });
+    fireEvent.change(screen.getByLabelText('Default residual value (% of cost)'), {
+      target: { value: '' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]?.body).toMatchObject({
+      defaultUsefulLifeYears: 'six',
+      defaultResidualPercent: null,
     });
   });
 });

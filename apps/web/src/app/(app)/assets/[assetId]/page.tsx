@@ -31,6 +31,7 @@ import { MaintenanceStatusBadge } from '@/features/maintenance/maintenance-statu
 import { ReportProblemForm } from '@/features/maintenance/report-problem-form';
 import { AssetWarrantyCard } from '@/features/warranty/asset-warranty-card';
 import { DisposalForm } from '@/features/retirements/disposal-form';
+import { DepreciationCard } from '@/features/depreciation/depreciation-card';
 import { LifecycleCard } from '@/features/retirements/lifecycle-card';
 import { RetireForm } from '@/features/retirements/retire-form';
 import {
@@ -43,6 +44,7 @@ import type {
   AssetDocument,
   AssetHistoryEntry,
   AssetLifecycle,
+  AssetDepreciation,
   AssetRetirement,
   AssetWarranty,
   MaintenanceRequest,
@@ -89,26 +91,35 @@ export default async function AssetPage({
     'maintenance.read',
     'maintenance.read.department',
   ]);
+  const canSeeDepreciation = hasAnyPermission(user.permissions, ['depreciation.read']);
   const isRetired = asset.status === 'retired';
-  const [history, settings, documents, transfers, warranty, maintenance, lifecycle, retirement] =
-    await Promise.all([
-      serverGet<AssetHistoryEntry[]>(`${apiPath}/history`),
-      serverGet<OrganizationSettings>('/settings'),
-      canSeeDocuments ? serverGet<AssetDocument[]>(`${apiPath}/documents`) : null,
-      canSeeTransfers
-        ? serverGet<Page<Transfer>>(
-            `/transfers?assetId=${encodeURIComponent(asset.id)}&pageSize=20`,
-          )
-        : null,
-      canSeeWarranty ? serverGet<AssetWarranty>(`${apiPath}/warranty`) : null,
-      canSeeMaintenance
-        ? serverGet<Page<MaintenanceRequest>>(
-            `/maintenance-requests?assetId=${encodeURIComponent(asset.id)}&pageSize=20`,
-          )
-        : null,
-      serverGet<AssetLifecycle>(`${apiPath}/lifecycle`),
-      isRetired ? serverGet<AssetRetirement>(`${apiPath}/retirement`) : null,
-    ]);
+  const [
+    history,
+    settings,
+    documents,
+    transfers,
+    warranty,
+    maintenance,
+    lifecycle,
+    retirement,
+    depreciation,
+  ] = await Promise.all([
+    serverGet<AssetHistoryEntry[]>(`${apiPath}/history`),
+    serverGet<OrganizationSettings>('/settings'),
+    canSeeDocuments ? serverGet<AssetDocument[]>(`${apiPath}/documents`) : null,
+    canSeeTransfers
+      ? serverGet<Page<Transfer>>(`/transfers?assetId=${encodeURIComponent(asset.id)}&pageSize=20`)
+      : null,
+    canSeeWarranty ? serverGet<AssetWarranty>(`${apiPath}/warranty`) : null,
+    canSeeMaintenance
+      ? serverGet<Page<MaintenanceRequest>>(
+          `/maintenance-requests?assetId=${encodeURIComponent(asset.id)}&pageSize=20`,
+        )
+      : null,
+    serverGet<AssetLifecycle>(`${apiPath}/lifecycle`),
+    isRetired ? serverGet<AssetRetirement>(`${apiPath}/retirement`) : null,
+    canSeeDepreciation ? serverGet<AssetDepreciation>(`${apiPath}/depreciation`) : null,
+  ]);
   const currency = settings.ok ? settings.data.currency : 'USD';
   const canManage = hasAnyPermission(user.permissions, ['assets.manage']);
   // RTR-3, BR-34: a retired asset takes no further changes, except documents.
@@ -273,6 +284,13 @@ export default async function AssetPage({
         currency={currency}
       />
       {lifecycle.ok ? <LifecycleCard lifecycle={lifecycle.data} /> : null}
+      {depreciation === null || !depreciation.ok ? null : (
+        <DepreciationCard
+          depreciation={depreciation.data}
+          currency={currency}
+          canManage={canChange && hasAnyPermission(user.permissions, ['depreciation.manage'])}
+        />
+      )}
       {canManage && canChange ? (
         <Stack>
           <Card title="Status" description="Mark the asset lost or found, with a reason.">

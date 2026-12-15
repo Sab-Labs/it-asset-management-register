@@ -25,6 +25,8 @@ const category: AssetCategory = {
     { key: 'ram', label: 'RAM', type: 'number', required: true },
     { key: 'colour', label: 'Colour', type: 'text', required: false },
   ],
+  defaultUsefulLifeYears: null,
+  defaultResidualPercent: null,
   isSystem: true,
   isActive: true,
   createdAt: '2026-12-01T10:00:00.000Z',
@@ -47,11 +49,40 @@ describe('asset category record page', () => {
     expect(screen.queryByText('Created.')).toBeNull();
   });
 
+  it('shows the depreciation defaults and fills them into the form (DPR-F05)', async () => {
+    mockApi({
+      '/auth/me': userWith([MANAGE]),
+      [`/asset-categories/${ID}`]: {
+        ...category,
+        defaultUsefulLifeYears: 4,
+        defaultResidualPercent: '10.00',
+      },
+    });
+
+    await renderPage(CategoryPage(props));
+
+    expect(screen.getByText('4 years')).toBeTruthy();
+    expect(screen.getByText('10.00% of cost')).toBeTruthy();
+    expect(
+      screen.getByLabelText<HTMLInputElement>('Default residual value (% of cost)').value,
+    ).toBe('10.00');
+  });
+
+  it('says when no depreciation defaults are set', async () => {
+    mockApi({ '/auth/me': userWith(['categories.read']), [`/asset-categories/${ID}`]: category });
+
+    await renderPage(CategoryPage(props));
+
+    expect(screen.getAllByText('Not set')).toHaveLength(2);
+  });
+
   it('shows the details read-only to a reader', async () => {
     mockApi({
       '/auth/me': userWith(['categories.read']),
       [`/asset-categories/${ID}`]: {
         ...category,
+        defaultUsefulLifeYears: null,
+        defaultResidualPercent: null,
         isSystem: false,
         description: 'Portable computers',
         customFieldDefinitions: [],
