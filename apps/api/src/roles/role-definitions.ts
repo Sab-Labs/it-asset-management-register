@@ -40,6 +40,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'admin.categories.manage',
       'admin.employees.manage',
       'admin.settings.manage',
+      'admin.audit.read',
       'assets.read',
       'assets.read.department',
       'assets.manage',

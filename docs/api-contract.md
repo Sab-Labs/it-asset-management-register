@@ -231,6 +231,19 @@ M14a (REQ Module 14, US-62; RPT-1 to RPT-3). The 14 reports, in REQ order: `asse
 - **Page:** `{ id, title, dateFilter, columns: [{ key, label, type }], rows, page, pageSize, totalItems, totalPages }`. `type` is `text`, `date`, `money` or `number`; each row is keyed by column, money as two-decimal text, dates as YYYY-MM-DD, missing values null.
 - **Export:** file name `<reportId>-<YYYY-MM-DD>.csv|.xlsx`, `Cache-Control: no-store`. CSV is UTF-8 with a byte-order mark; Excel is one sheet with inline strings and numbers and no formulas (XLS-1). Text that a spreadsheet would run as a formula is prefixed with an apostrophe in both. One `report.export` audit row per download: report id, format, row count and the names of the filters used, never values.
 
+### Audit log
+
+M14b (US-63; AUD-1 to AUD-3). Read-only: there are no write routes, and the table refuses UPDATE and DELETE (BR-43).
+
+| Method | Path                      | Permission         | Success                | Errors                                                         |
+| ------ | ------------------------- | ------------------ | ---------------------- | -------------------------------------------------------------- |
+| GET    | `/audit-logs`             | `admin.audit.read` | 200 page, newest first | 403 `FORBIDDEN`; 400 `VALIDATION_FAILED`, `INVALID_DATE_RANGE` |
+| GET    | `/audit-logs/:auditLogId` | `admin.audit.read` | 200 one entry          | 403; 404 `NOT_FOUND`; 400 (malformed id)                       |
+
+- **Filters**, all optional and all narrowing: `dateFrom`, `dateTo` (YYYY-MM-DD, whole UTC days, inclusive), `actor` (text in the actor's email, case-insensitive, at most 254), `action` (the action or its start, such as `asset.`), `entityType` (exact), `entityId` (exact, at most 100), `outcome` (`success` or `failure`), plus `page` and `pageSize` (at most 100). `action` and `entityType` accept only lower-case letters, digits, dots and underscores (at most 100). Unknown fields are refused.
+- **Entry:** `{ id, createdAt, actor: { id, email } | null, action, entityType, entityId, outcome, ipAddress, traceId, metadata }`. `actor` is null for system actions. Only the actor's id and email are joined (AUD-2).
+- Reading is not audited (AUD-3). There is no export.
+
 ### Master data
 
 Each of the four resources has the same five endpoints.
@@ -345,4 +358,3 @@ Named now so the shape stays consistent; details are fixed when each module is d
 | 3    | Transfers        | `/transfers` (create, acknowledge, approve, list)                    |
 | 3    | Maintenance      | `/maintenance-requests` (create, assign, update status, attachments) |
 | 3    | Warranty and AMC | `/assets/:id/warranties`, `/assets/:id/amc`, `/warranties/expiring`  |
-| 4    | Audit, settings  | `/audit-logs` (Super Admin), `/settings`                             |

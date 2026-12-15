@@ -64,6 +64,10 @@ export const PERMISSION_DEFINITIONS = [
     description: 'Change the organization settings',
   },
   {
+    code: 'admin.audit.read',
+    description: 'Read the audit log',
+  },
+  {
     code: 'assets.read',
     description: 'View every asset in the register',
   },

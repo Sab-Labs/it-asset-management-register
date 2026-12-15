@@ -139,6 +139,10 @@
       "./src/reports/": {
         "lines": 90,
         "branches": 90
+      },
+      "./src/audit-logs/": {
+        "lines": 90,
+        "branches": 90
       }
     },
     "globalSetup": "<rootDir>/test/support/global-setup.ts",

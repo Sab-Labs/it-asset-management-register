@@ -10,6 +10,7 @@ const ADMIN_ONLY_PERMISSIONS = [
   'admin.categories.manage',
   'admin.employees.manage',
   'admin.settings.manage',
+  'admin.audit.read',
 ];
 
 describe('scoped employee access', () => {

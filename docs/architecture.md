@@ -152,7 +152,7 @@ Client components call `apiRequest` (`apps/web/src/lib/client-api.ts`). On a 401
 | `locations`                                                              | Built             | `/locations`                                          | Week 1 (S5) |
 | `asset-categories`                                                       | Built             | `/asset-categories`                                   | Week 1 (S5) |
 | `employees`                                                              | Built             | `/employees`                                          | Week 1 (S5) |
-| `audit` (writer)                                                         | Built             | audit viewer                                          | Planned     |
+| `audit` (writer); `audit-logs` (viewer, M14b)                            | Built (M14b)      | `/audit-log`, `/audit-log/[auditLogId]`               | Built       |
 | `health`                                                                 | Built             | —                                                     | —           |
 | assets, documents                                                        | Planned (Week 2)  | `/assets`                                             | Planned     |
 | assignments, returns                                                     | Planned (Week 2)  | `/assets/[id]/…`                                      | Planned     |

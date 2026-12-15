@@ -27,6 +27,7 @@ import { runDepreciation } from './week-3-depreciation.mjs';
 import { runNotifications } from './week-3-notifications.mjs';
 import { runDashboard } from './week-4-dashboard.mjs';
 import { runReports } from './week-4-reports.mjs';
+import { runAuditLog } from './week-4-audit-log.mjs';
 import { runPageStatus } from './page-status.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -197,6 +198,10 @@ async function checkAuditRows(results, databaseUrl, initialPassword) {
       'the CSV and Excel report downloads are each audited, and the refused one not at all',
       byAction.get('report.export SUCCESS') === 2,
     );
+    results.check(
+      'reading the audit log wrote no audit row of its own (AUD-3)',
+      ![...byAction.keys()].some((key) => key.startsWith('audit')),
+    );
   } finally {
     await prisma.$disconnect();
   }
@@ -262,6 +267,7 @@ async function main() {
     await runNotifications({ results, roleClients: state.roleClients });
     await runDashboard({ results, roleClients: state.roleClients });
     await runReports({ results, admin: state.admin, roleClients: state.roleClients });
+    await runAuditLog({ results, admin: state.admin, roleClients: state.roleClients });
     await runPageStatus({ results, admin: state.admin });
     await runSignOut({ results, admin: state.admin });
     await checkAuditRows(results, databaseUrl, initialPassword);

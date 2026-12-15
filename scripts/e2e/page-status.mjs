@@ -19,6 +19,8 @@ const LIST_PAGES = [
   '/notifications',
   '/profile',
   '/settings',
+  '/reports',
+  '/audit-log',
   '/departments/new',
   '/locations/new',
   '/asset-categories/new',
@@ -38,6 +40,7 @@ const RECORD_PAGES = [
   '/returns',
   '/transfers',
   '/maintenance',
+  '/audit-log',
 ];
 
 const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
