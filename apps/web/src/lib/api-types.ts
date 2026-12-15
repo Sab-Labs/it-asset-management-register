@@ -502,3 +502,55 @@ export interface Notification {
 export interface Count {
   readonly count: number;
 }
+
+export type DashboardScope = 'organization' | 'department' | 'own';
+
+export interface DashboardGroup {
+  readonly id: string | null;
+  readonly name: string | null;
+  readonly count: number;
+}
+
+export interface Dashboard {
+  readonly scope: DashboardScope;
+  readonly asOf: string;
+  readonly currency: string;
+  readonly summary: {
+    readonly total: number;
+    readonly available: number;
+    readonly assigned: number;
+    readonly maintenance: number;
+    readonly retired: number;
+    readonly lostOrDamaged: number;
+    readonly warrantyExpiring: number;
+    readonly warrantyExpired: number;
+  };
+  readonly statusOverview: readonly { readonly status: AssetStatus; readonly count: number }[];
+  readonly byCategory: readonly DashboardGroup[];
+  readonly byDepartment: readonly DashboardGroup[];
+  readonly byLocation: readonly DashboardGroup[];
+  readonly warranty: {
+    readonly expired: number;
+    readonly days0To30: number;
+    readonly days31To60: number;
+    readonly days61To90: number;
+    readonly over90: number;
+    readonly notRecorded: number;
+  };
+  readonly procurement: {
+    readonly months: readonly {
+      readonly month: string;
+      readonly count: number;
+      readonly totalCost: string | null;
+    }[];
+    readonly withoutPurchaseDate: number;
+    readonly costIncluded: boolean;
+  };
+  readonly maintenance: {
+    readonly open: number;
+    readonly assigned: number;
+    readonly inProgress: number;
+    readonly pendingParts: number;
+    readonly assignedToMe: number | null;
+  } | null;
+}

@@ -3,6 +3,8 @@ export { AppShell } from './app-shell';
 export type { AppShellProps, NavLink } from './app-shell';
 export { Button, ButtonLink, DownloadLink, TextLink } from './button';
 export type { ButtonProps, ButtonVariant } from './button';
+export { BarChart, StatGrid, StatTile } from './charts';
+export type { BarChartProps, BarDatum } from './charts';
 export { ConfirmDialog } from './confirm-dialog';
 export { Alert, Badge, EmptyState, LoadingBlock } from './feedback';
 export type { Tone } from './feedback';

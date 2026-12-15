@@ -1,6 +1,6 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CurrentUser } from '@/lib/api-types';
+import type { Dashboard } from '@/lib/api-types';
 import { apiError } from '@/testing/fetch-mock';
 import { mockApi, pageExit, renderPage, reply, userWith } from '@/testing/page-harness';
 import DashboardPage from './page';
@@ -13,37 +13,216 @@ afterEach(() => {
   cleanup();
 });
 
+const MONTHS = [
+  '2026-01',
+  '2026-02',
+  '2026-03',
+  '2026-04',
+  '2026-05',
+  '2026-06',
+  '2026-07',
+  '2026-08',
+  '2026-09',
+  '2026-10',
+  '2026-11',
+  '2026-12',
+];
+
+function dashboard(overrides: Partial<Dashboard> = {}): Dashboard {
+  return {
+    scope: 'organization',
+    asOf: '2026-12-15',
+    currency: 'USD',
+    summary: {
+      total: 8,
+      available: 2,
+      assigned: 1,
+      maintenance: 1,
+      retired: 1,
+      lostOrDamaged: 2,
+      warrantyExpiring: 4,
+      warrantyExpired: 1,
+    },
+    statusOverview: [
+      { status: 'available', count: 2 },
+      { status: 'reserved', count: 1 },
+      { status: 'assigned', count: 1 },
+      { status: 'pending_inspection', count: 1 },
+      { status: 'maintenance', count: 1 },
+      { status: 'retired', count: 1 },
+      { status: 'lost', count: 1 },
+    ],
+    byCategory: [{ id: 'c1', name: 'Laptops', count: 4 }],
+    byDepartment: [
+      { id: 'd1', name: 'Finance', count: 3 },
+      { id: null, name: null, count: 1 },
+    ],
+    byLocation: [{ id: 'l1', name: 'Head office', count: 3 }],
+    warranty: {
+      expired: 1,
+      days0To30: 2,
+      days31To60: 1,
+      days61To90: 1,
+      over90: 1,
+      notRecorded: 1,
+    },
+    procurement: {
+      months: MONTHS.map((month) => ({
+        month,
+        count: month === '2026-12' ? 3 : 0,
+        totalCost: month === '2026-12' ? '105.30' : '0.00',
+      })),
+      withoutPurchaseDate: 2,
+      costIncluded: true,
+    },
+    maintenance: null,
+    ...overrides,
+  };
+}
+
+const MANAGER = userWith(['assets.read']);
+
 describe('dashboard page', () => {
-  it('welcomes the employee and links to what their roles allow', async () => {
-    const user: CurrentUser = {
-      ...userWith(['assets.read', 'assets.read.own']),
-      roles: [
-        { code: 'asset_manager', name: 'Asset Manager' },
-        { code: 'employee', name: 'Employee' },
-      ],
-    };
-    mockApi({ '/auth/me': user });
+  it('shows organization-wide tiles, charts and procurement cost (DSH-F01)', async () => {
+    const { paths } = mockApi({ '/auth/me': MANAGER, '/dashboard': dashboard() });
+
+    await renderPage(DashboardPage());
+
+    expect(paths).toContain('/dashboard');
+    expect(screen.getByRole('heading', { name: 'Welcome, Test Person' })).toBeTruthy();
+    expect(screen.getByText('Figures for the whole organization. As of 2026-12-15.')).toBeTruthy();
+    const tiles = screen.getAllByRole('term').map((term) => term.textContent);
+    expect(tiles).toEqual([
+      'Total assets',
+      'Available',
+      'Assigned',
+      'In maintenance',
+      'Retired',
+      'Lost or damaged',
+      'Warranty expiring',
+      'Warranty expired',
+    ]);
+    for (const name of [
+      'Assets by status',
+      'Warranty time left',
+      'Assets by category',
+      'Assets by department',
+      'Assets by location',
+      'Assets bought per month',
+    ]) {
+      expect(screen.getByRole('figure', { name })).toBeTruthy();
+    }
+    const departments = screen.getByRole('figure', { name: 'Assets by department' });
+    expect(within(departments).getAllByText('Not set').length).toBeGreaterThan(0);
+    const cost = screen.getByRole('table', { name: 'Purchase cost per month' });
+    expect(within(cost).getByText('US$105.30')).toBeTruthy();
+    expect(within(cost).getByText('Dec 2026')).toBeTruthy();
+    expect(screen.getByText('2 asset(s) have no purchase date and are not shown.')).toBeTruthy();
+  });
+
+  it('names a narrower scope and leaves the cost out (DSH-F02)', async () => {
+    const narrow = dashboard({
+      scope: 'department',
+      procurement: {
+        months: MONTHS.map((month) => ({ month, count: 0, totalCost: null })),
+        withoutPurchaseDate: 0,
+        costIncluded: false,
+      },
+    });
+    mockApi({ '/auth/me': userWith(['assets.read.department']), '/dashboard': narrow });
+
+    await renderPage(DashboardPage());
+
+    expect(
+      screen.getByText(
+        'Figures for your department and the assets its people hold. As of 2026-12-15.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('table', { name: 'Purchase cost per month' })).toBeNull();
+    expect(screen.queryByText(/have no purchase date/)).toBeNull();
+  });
+
+  it('shows the maintenance panel, with "assigned to me" when present (DSH-F03)', async () => {
+    mockApi({
+      '/auth/me': MANAGER,
+      '/dashboard': dashboard({
+        maintenance: { open: 1, assigned: 2, inProgress: 3, pendingParts: 4, assignedToMe: 5 },
+      }),
+    });
+
+    await renderPage(DashboardPage());
+
+    const panel = screen.getByRole('heading', { name: 'Open maintenance requests' });
+    const card = panel.closest('section');
+    expect(card).not.toBeNull();
+    const terms = within(card ?? document.body)
+      .getAllByRole('term')
+      .map((term) => term.textContent);
+    expect(terms).toEqual(['Open', 'Assigned', 'In progress', 'Pending parts', 'Assigned to me']);
+  });
+
+  it('leaves out "assigned to me" for readers who do not work on tickets (DSH-F03)', async () => {
+    mockApi({
+      '/auth/me': MANAGER,
+      '/dashboard': dashboard({
+        maintenance: { open: 0, assigned: 0, inProgress: 0, pendingParts: 0, assignedToMe: null },
+      }),
+    });
+
+    await renderPage(DashboardPage());
+
+    expect(screen.getByRole('heading', { name: 'Open maintenance requests' })).toBeTruthy();
+    expect(screen.queryByText('Assigned to me')).toBeNull();
+  });
+
+  it('hides the maintenance panel when there is none (DSH-F03)', async () => {
+    mockApi({ '/auth/me': MANAGER, '/dashboard': dashboard() });
+
+    await renderPage(DashboardPage());
+
+    expect(screen.queryByRole('heading', { name: 'Open maintenance requests' })).toBeNull();
+  });
+
+  it('keeps the welcome and reports a dashboard that fails to load (DSH-F04)', async () => {
+    mockApi({ '/auth/me': MANAGER, '/dashboard': reply(503, apiError('SERVICE_UNAVAILABLE')) });
 
     await renderPage(DashboardPage());
 
     expect(screen.getByRole('heading', { name: 'Welcome, Test Person' })).toBeTruthy();
-    expect(screen.getByText('Asset Manager, Employee')).toBeTruthy();
-    expect(screen.getByText('Department: Testing')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Assets' }).getAttribute('href')).toBe('/assets');
-    expect(screen.getByRole('link', { name: 'My assets' }).getAttribute('href')).toBe('/my-assets');
-    expect(screen.queryByRole('link', { name: 'Users' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Dashboard' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'My profile' })).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('The dashboard could not be loaded.');
   });
 
-  it('greets a user without an employee record by email and says nothing else is available', async () => {
-    mockApi({ '/auth/me': userWith([], null) });
+  it('explains a refused dashboard (DSH-F04)', async () => {
+    mockApi({ '/auth/me': userWith([]), '/dashboard': reply(403, apiError('FORBIDDEN')) });
+
+    await renderPage(DashboardPage());
+
+    expect(screen.getByText('You do not have access to this page')).toBeTruthy();
+  });
+
+  it('explains an empty view instead of drawing empty charts (DSH-F05)', async () => {
+    mockApi({
+      '/auth/me': userWith(['assets.read.own'], null),
+      '/dashboard': dashboard({
+        scope: 'own',
+        summary: {
+          total: 0,
+          available: 0,
+          assigned: 0,
+          maintenance: 0,
+          retired: 0,
+          lostOrDamaged: 0,
+          warrantyExpiring: 0,
+          warrantyExpired: 0,
+        },
+      }),
+    });
 
     await renderPage(DashboardPage());
 
     expect(screen.getByRole('heading', { name: 'Welcome, person@example.test' })).toBeTruthy();
-    expect(screen.queryByText(/^Department:/)).toBeNull();
-    expect(screen.getByText('Nothing else is available to your roles yet.')).toBeTruthy();
+    expect(screen.getByText('No assets to show')).toBeTruthy();
+    expect(screen.queryByRole('figure')).toBeNull();
   });
 
   it('sends a lost session to sign-in', async () => {
