@@ -104,14 +104,13 @@ Module-specific threats are in the module models. Ids continue from Module 1 (T1
 
 ## 9. Module models
 
-| Model                                   | Scope                                                     | Status             |
-| --------------------------------------- | --------------------------------------------------------- | ------------------ |
-| `module-01-threat-model.md`             | Authentication, sessions, users, roles, audit             | Draft, implemented |
-| `module-02-master-data-threat-model.md` | Departments, locations, asset categories, employees       | Draft, implemented |
-| `module-03-assets-threat-model.md`      | Settings, assets, documents, allocation, returns (Week 2) | Draft, before code |
-| Assets and documents                    | File upload, asset data, export                           | Before Week 2 code |
-| Workflows                               | Allocation, returns, transfers, maintenance, lifecycle    | Before their code  |
-| Notifications, reports, dashboard       | Scheduled jobs, exports, aggregates                       | Before their code  |
+| Model                                   | Scope                                                                                      | Status             |
+| --------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------ |
+| `module-01-threat-model.md`             | Authentication, sessions, users, roles, audit                                              | Draft, implemented |
+| `module-02-master-data-threat-model.md` | Departments, locations, asset categories, employees                                        | Draft, implemented |
+| `module-03-assets-threat-model.md`      | Settings, assets, documents, allocation, returns (Week 2)                                  | Draft, implemented |
+| `module-04-lifecycle-threat-model.md`   | Transfers, warranty and AMC, maintenance, retirement, depreciation, notifications (Week 3) | Draft, implemented |
+| `module-05-reporting-threat-model.md`   | Dashboard, reports and exports, audit-log screen (Week 4)                                  | Draft, before code |
 
 ASVS mapping for all of them: `asvs-mapping.md`.
 

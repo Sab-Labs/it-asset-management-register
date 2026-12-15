@@ -65,7 +65,7 @@ export function holderOf(asset: AssetRecord): AssetHolder | null {
 const OPEN_ASSIGNMENT = { status: { in: OPEN_ASSIGNMENT_STATUSES } };
 
 /** The scope as a query: the same rule as isAssetVisible, applied by the database. */
-function scopeWhere(scope: AssetScope): Prisma.AssetWhereInput {
+export function assetScopeWhere(scope: AssetScope): Prisma.AssetWhereInput {
   switch (scope.kind) {
     case 'all':
       return {};
@@ -105,7 +105,7 @@ export type AssetExportFilter = Omit<AssetListFilter, 'page' | 'pageSize'>;
 function whereFor(filter: AssetExportFilter, scope: AssetScope): Prisma.AssetWhereInput {
   const search = filter.search;
   return {
-    AND: [scopeWhere(scope)],
+    AND: [assetScopeWhere(scope)],
     ...(filter.status === undefined ? {} : { status: filter.status }),
     ...(filter.condition === undefined ? {} : { condition: filter.condition }),
     ...(filter.categoryId === undefined ? {} : { categoryId: filter.categoryId }),

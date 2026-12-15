@@ -119,6 +119,7 @@ Results from the full run at the end of each slice (Week 1) and each module gate
 | 2026-12-15 | `feature/asset-retirement`      | API / Web / End-to-end (M10)                     | 1,564 / 533 / 245 passed, 0 failed                      | API lines 99.3%, branches 96.2%; web lines 99.1%, branches 95.6%                                   |
 | 2026-12-15 | `feature/asset-depreciation`    | API / Web / End-to-end (M11)                     | 1,604 / 551 / 251 passed, 0 failed (see note 3)         | API lines 99.4%, branches 96.3%; `src/depreciation` 100% / 97.6%                                   |
 | 2026-12-15 | `feature/notifications`         | API / Web / End-to-end (M12), Week 3 closing run | 1,650 / 565 / 257 passed, 0 failed                      | API lines 99.4%, branches 96.3%; `src/notifications` 100% / 94.5%; web lines 99.1%, branches 95.7% |
+| 2026-12-15 | `feature/dashboard`             | API / Web / End-to-end (M13)                     | 1,695 / 577 / 262 passed, 0 failed                      | API lines 99.4%, branches 96.4%; `src/dashboard` 100% / 100%; web lines 99.1%, branches 95.7%      |
 
 Format, lint, typecheck, build and `npm audit --omit=dev` (0 findings) passed on the same run.
 

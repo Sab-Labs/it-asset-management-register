@@ -198,6 +198,24 @@ M12 (REQ Module 13; FUN-23, NOT-1 to NOT-4, BR-40). Every role holds `notificati
 
 Types: `asset_allocated`, `asset_returned`, `asset_transferred`, `maintenance_created`, `maintenance_completed`, `asset_retired`, `warranty_expiry`, `amc_expiry`. Event notifications are written in the event's transaction; the warranty and AMC alerts come from a daily job at 06:00 in the organization time zone (`NOTIFICATION_JOB_ENABLED`, default on).
 
+### Dashboard
+
+M13 (REQ Module 2, US-61; DSH-1 to DSH-3). Read only and not audited. The endpoint takes no parameters; any given are ignored, so none can change the scope.
+
+| Method | Path         | Permission                                                             | Success     | Errors                                                                                                           |
+| ------ | ------------ | ---------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------- |
+| GET    | `/dashboard` | `assets.read` **or** `assets.read.department` **or** `assets.read.own` | 200 (below) | 403 `FORBIDDEN` (no asset read permission, or a department or own scope without a department or employee record) |
+
+The response is `{ scope, asOf, currency, summary, statusOverview, byCategory, byDepartment, byLocation, warranty, procurement, maintenance }`:
+
+- `scope`: `organization`, `department` or `own`, from the caller's asset scope; every figure is counted inside it. `asOf` is today in the organization time zone.
+- `summary`: `total`, `available`, `assigned`, `maintenance`, `retired`, `lostOrDamaged` (non-retired, status Lost or condition Damaged), `warrantyExpiring` (non-retired, ends from today up to the longest reminder interval) and `warrantyExpired` (non-retired, ended before today).
+- `statusOverview`: `{ status, count }` for all seven statuses in a fixed order.
+- `byCategory`, `byDepartment`, `byLocation`: `{ id, name, count }` of non-retired assets, largest first; `id` and `name` null for assets with none set.
+- `warranty`: non-retired counts `expired`, `days0To30`, `days31To60`, `days61To90`, `over90` and `notRecorded`.
+- `procurement`: `months` (12, oldest first, `{ month, count, totalCost }`; retired assets included), `withoutPurchaseDate` and `costIncluded`. `totalCost` is a decimal string for organization-wide scope only, otherwise null.
+- `maintenance`: null unless the caller holds `maintenance.read` or `maintenance.read.department`; then open requests in the maintenance scope as `{ open, assigned, inProgress, pendingParts, assignedToMe }`, where `assignedToMe` is null unless the caller holds `maintenance.work`.
+
 ### Master data
 
 Each of the four resources has the same five endpoints.
@@ -306,10 +324,10 @@ Codes are stable: clients may depend on them; messages may change.
 
 Named now so the shape stays consistent; details are fixed when each module is designed.
 
-| Week | Module             | Endpoints                                                            |
-| ---- | ------------------ | -------------------------------------------------------------------- |
-| 3    | Transfers          | `/transfers` (create, acknowledge, approve, list)                    |
-| 3    | Maintenance        | `/maintenance-requests` (create, assign, update status, attachments) |
-| 3    | Warranty and AMC   | `/assets/:id/warranties`, `/assets/:id/amc`, `/warranties/expiring`  |
-| 4    | Dashboard, reports | `/dashboard/summary`, `/reports/:reportId` (+ CSV and Excel export)  |
-| 4    | Audit, settings    | `/audit-logs` (Super Admin), `/settings`                             |
+| Week | Module           | Endpoints                                                            |
+| ---- | ---------------- | -------------------------------------------------------------------- |
+| 3    | Transfers        | `/transfers` (create, acknowledge, approve, list)                    |
+| 3    | Maintenance      | `/maintenance-requests` (create, assign, update status, attachments) |
+| 3    | Warranty and AMC | `/assets/:id/warranties`, `/assets/:id/amc`, `/warranties/expiring`  |
+| 4    | Reports          | `/reports/:reportId` (+ CSV and Excel export)                        |
+| 4    | Audit, settings  | `/audit-logs` (Super Admin), `/settings`                             |

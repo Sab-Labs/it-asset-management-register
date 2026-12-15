@@ -109,7 +109,9 @@ const WORKS_ON_MAINTENANCE = {
   },
 } satisfies Prisma.UserWhereInput;
 
-function scopeWhere(scope: MaintenanceScope): Prisma.AssetMaintenanceRequestWhereInput {
+export function maintenanceScopeWhere(
+  scope: MaintenanceScope,
+): Prisma.AssetMaintenanceRequestWhereInput {
   switch (scope.kind) {
     case 'all':
       return {};
@@ -143,7 +145,7 @@ export class MaintenanceRepository {
     scope: MaintenanceScope,
   ): Promise<PageResult<MaintenanceRecord>> {
     const where: Prisma.AssetMaintenanceRequestWhereInput = {
-      AND: [scopeWhere(scope)],
+      AND: [maintenanceScopeWhere(scope)],
       ...(filter.status === undefined ? {} : { status: filter.status }),
       ...(filter.priority === undefined ? {} : { priority: filter.priority }),
       ...(filter.assetId === undefined ? {} : { assetId: filter.assetId }),

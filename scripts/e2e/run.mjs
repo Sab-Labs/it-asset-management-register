@@ -25,6 +25,7 @@ import { runMaintenance } from './week-3-maintenance.mjs';
 import { runRetirement } from './week-3-retirement.mjs';
 import { runDepreciation } from './week-3-depreciation.mjs';
 import { runNotifications } from './week-3-notifications.mjs';
+import { runDashboard } from './week-4-dashboard.mjs';
 import { runPageStatus } from './page-status.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -254,6 +255,7 @@ async function main() {
     await runRetirement({ results, admin: state.admin, roleClients: state.roleClients });
     await runDepreciation({ results, roleClients: state.roleClients });
     await runNotifications({ results, roleClients: state.roleClients });
+    await runDashboard({ results, roleClients: state.roleClients });
     await runPageStatus({ results, admin: state.admin });
     await runSignOut({ results, admin: state.admin });
     await checkAuditRows(results, databaseUrl, initialPassword);

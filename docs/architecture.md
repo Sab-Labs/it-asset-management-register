@@ -143,21 +143,21 @@ Client components call `apiRequest` (`apps/web/src/lib/client-api.ts`). On a 401
 
 ## 6. Module map
 
-| API module (`apps/api/src`)                                              | Status           | Web routes (`apps/web/src/app`)                       | Status      |
-| ------------------------------------------------------------------------ | ---------------- | ----------------------------------------------------- | ----------- |
-| `auth`                                                                   | Built            | `/login`, `/change-password`                          | Built       |
-| `users` (users and profile)                                              | Built            | `/users`, `/users/new`, `/users/[userId]`, `/profile` | In progress |
-| `roles`                                                                  | Built            | used by the user screens                              | In progress |
-| `departments`                                                            | Built            | `/departments`                                        | Week 1 (S5) |
-| `locations`                                                              | Built            | `/locations`                                          | Week 1 (S5) |
-| `asset-categories`                                                       | Built            | `/asset-categories`                                   | Week 1 (S5) |
-| `employees`                                                              | Built            | `/employees`                                          | Week 1 (S5) |
-| `audit` (writer)                                                         | Built            | audit viewer                                          | Planned     |
-| `health`                                                                 | Built            | —                                                     | —           |
-| assets, documents                                                        | Planned (Week 2) | `/assets`                                             | Planned     |
-| assignments, returns                                                     | Planned (Week 2) | `/assets/[id]/…`                                      | Planned     |
-| transfers, maintenance, warranty, lifecycle, depreciation, notifications | Planned (Week 3) | —                                                     | Planned     |
-| dashboard, reports, organization settings                                | Planned (Week 4) | `/` dashboard (placeholder now), `/reports`           | Planned     |
+| API module (`apps/api/src`)                                              | Status              | Web routes (`apps/web/src/app`)                       | Status                 |
+| ------------------------------------------------------------------------ | ------------------- | ----------------------------------------------------- | ---------------------- |
+| `auth`                                                                   | Built               | `/login`, `/change-password`                          | Built                  |
+| `users` (users and profile)                                              | Built               | `/users`, `/users/new`, `/users/[userId]`, `/profile` | In progress            |
+| `roles`                                                                  | Built               | used by the user screens                              | In progress            |
+| `departments`                                                            | Built               | `/departments`                                        | Week 1 (S5)            |
+| `locations`                                                              | Built               | `/locations`                                          | Week 1 (S5)            |
+| `asset-categories`                                                       | Built               | `/asset-categories`                                   | Week 1 (S5)            |
+| `employees`                                                              | Built               | `/employees`                                          | Week 1 (S5)            |
+| `audit` (writer)                                                         | Built               | audit viewer                                          | Planned                |
+| `health`                                                                 | Built               | —                                                     | —                      |
+| assets, documents                                                        | Planned (Week 2)    | `/assets`                                             | Planned                |
+| assignments, returns                                                     | Planned (Week 2)    | `/assets/[id]/…`                                      | Planned                |
+| transfers, maintenance, warranty, lifecycle, depreciation, notifications | Planned (Week 3)    | —                                                     | Planned                |
+| dashboard (M13); reports (planned)                                       | Built (M13); Week 4 | `/` dashboard, `/reports` (planned)                   | Built; reports planned |
 
 ## 7. Configuration
 

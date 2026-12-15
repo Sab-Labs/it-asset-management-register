@@ -32,7 +32,7 @@ export function addDays(date: string, days: number): string {
 }
 
 /** The largest reminder interval, or 0 (the expiry day itself) when none is configured. */
-function windowDays(reminderDays: readonly number[]): number {
+export function windowDays(reminderDays: readonly number[]): number {
   return Math.max(0, ...reminderDays);
 }
 
