@@ -74,10 +74,15 @@ const BYTE_ORDER_MARK = String.fromCharCode(0xfeff);
 const FORMULA_START = /^[=+\-@\t\r]/;
 const NEEDS_QUOTES = /[",\r\n]/;
 
+/** Prefixes text a spreadsheet would run as a formula with an apostrophe (T71, T142). */
+export function neutraliseFormula(value: string): string {
+  return FORMULA_START.test(value) ? `'${value}` : value;
+}
+
 /** One cell: neutralised when it could run as a formula, quoted when RFC 4180 requires it. */
 export function csvCell(value: string | null): string {
   if (value === null || value === '') return '';
-  const safe = FORMULA_START.test(value) ? `'${value}` : value;
+  const safe = neutraliseFormula(value);
   return NEEDS_QUOTES.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 

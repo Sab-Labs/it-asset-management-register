@@ -135,6 +135,10 @@
       "./src/dashboard/": {
         "lines": 90,
         "branches": 90
+      },
+      "./src/reports/": {
+        "lines": 90,
+        "branches": 90
       }
     },
     "globalSetup": "<rootDir>/test/support/global-setup.ts",

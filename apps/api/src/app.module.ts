@@ -26,6 +26,7 @@ import { RetirementsModule } from './retirements/retirements.controller';
 import { DepreciationModule } from './depreciation/depreciation.controller';
 import { NotificationsModule } from './notifications/notifications.controller';
 import { DashboardModule } from './dashboard/dashboard.controller';
+import { ReportsModule } from './reports/reports.controller';
 import { HealthModule } from './health/health.module';
 import { RolesModule } from './roles/roles.controller';
 import { SettingsModule } from './settings/settings.controller';
@@ -76,6 +77,7 @@ function isStrictlyRateLimited(context: ExecutionContext): boolean {
     DepreciationModule,
     NotificationsModule,
     DashboardModule,
+    ReportsModule,
   ],
   providers: [
     // Order matters: rate limit first, then who the caller is, then what they may do.

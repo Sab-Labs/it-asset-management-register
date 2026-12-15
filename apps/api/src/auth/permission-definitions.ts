@@ -167,6 +167,18 @@ export const PERMISSION_DEFINITIONS = [
     code: 'notifications.read',
     description: 'View and mark your own notifications',
   },
+  {
+    code: 'reports.read',
+    description: 'Run and export every report across the organization',
+  },
+  {
+    code: 'reports.read.department',
+    description: "Run and export every report for your department's assets",
+  },
+  {
+    code: 'reports.maintenance',
+    description: 'Run and export the maintenance history report',
+  },
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_DEFINITIONS)[number]['code'];

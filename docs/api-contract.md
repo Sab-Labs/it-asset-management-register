@@ -216,6 +216,21 @@ The response is `{ scope, asOf, currency, summary, statusOverview, byCategory, b
 - `procurement`: `months` (12, oldest first, `{ month, count, totalCost }`; retired assets included), `withoutPurchaseDate` and `costIncluded`. `totalCost` is a decimal string for organization-wide scope only, otherwise null.
 - `maintenance`: null unless the caller holds `maintenance.read` or `maintenance.read.department`; then open requests in the maintenance scope as `{ open, assigned, inProgress, pendingParts, assignedToMe }`, where `assignedToMe` is null unless the caller holds `maintenance.work`.
 
+### Reports
+
+M14a (REQ Module 14, US-62; RPT-1 to RPT-3). The 14 reports, in REQ order: `asset-register`, `assets-by-category`, `assets-by-department`, `assets-by-location`, `assigned-assets`, `available-assets`, `allocation-history`, `return-history`, `transfer-history`, `warranty-expiry`, `amc-expiry`, `maintenance-history`, `depreciation`, `retired-assets`.
+
+| Method | Path                        | Permission                                                                   | Success                              | Errors                                                                                                                  |
+| ------ | --------------------------- | ---------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/reports`                  | `reports.read` **or** `reports.read.department` **or** `reports.maintenance` | 200 the reports the caller may run   | 403 `FORBIDDEN`                                                                                                         |
+| GET    | `/reports/:reportId`        | as above, then per report (RPT-1)                                            | 200 page (below)                     | 404 `NOT_FOUND` (unknown id); 403 (report not allowed, or no department); 400 `VALIDATION_FAILED`, `INVALID_DATE_RANGE` |
+| GET    | `/reports/:reportId/export` | as above                                                                     | 200 CSV or Excel attachment; audited | as above, plus 409 `EXPORT_TOO_LARGE` (over 5,000 rows; nothing audited)                                                |
+
+- **Scope (RPT-1, RPT-2):** `reports.read` covers the organization; `reports.read.department` covers the department's assets and those its people hold, money columns included; `reports.maintenance` runs `maintenance-history` only, organization-wide. History reports follow each asset's current scope.
+- **Filters**, all optional and all narrowing: `dateFrom`, `dateTo` (YYYY-MM-DD, inclusive, on the report's own date, named by `dateFilter`), `categoryId`, `departmentId`, `locationId` (UUIDs), `status` (asset status). The view also takes `page` and `pageSize` (at most 100); the export takes `format` (`csv` or `xlsx`) and no paging. Unknown fields are refused.
+- **Page:** `{ id, title, dateFilter, columns: [{ key, label, type }], rows, page, pageSize, totalItems, totalPages }`. `type` is `text`, `date`, `money` or `number`; each row is keyed by column, money as two-decimal text, dates as YYYY-MM-DD, missing values null.
+- **Export:** file name `<reportId>-<YYYY-MM-DD>.csv|.xlsx`, `Cache-Control: no-store`. CSV is UTF-8 with a byte-order mark; Excel is one sheet with inline strings and numbers and no formulas (XLS-1). Text that a spreadsheet would run as a formula is prefixed with an apostrophe in both. One `report.export` audit row per download: report id, format, row count and the names of the filters used, never values.
+
 ### Master data
 
 Each of the four resources has the same five endpoints.
@@ -270,7 +285,8 @@ Employee lists also accept `departmentId` and `locationId` filters.
 | `CODE_TAKEN`, `NAME_TAKEN`, `EMAIL_TAKEN`                                           | 409  | Unique value already used                                                                                                                                      |
 | `STALE_UPDATE`                                                                      | 409  | `expectedUpdatedAt` does not match                                                                                                                             |
 | `SERIAL_TAKEN`                                                                      | 409  | Another asset has this serial number (case-insensitive)                                                                                                        |
-| `EXPORT_TOO_LARGE`                                                                  | 409  | More than 5,000 assets match; narrow the filters                                                                                                               |
+| `EXPORT_TOO_LARGE`                                                                  | 409  | More than 5,000 assets or report rows match; narrow the filters                                                                                                |
+| `INVALID_DATE_RANGE`                                                                | 400  | The start date is after the end date                                                                                                                           |
 | `ASSET_NOT_AVAILABLE`                                                               | 409  | Only an Available asset can be allocated                                                                                                                       |
 | `EMPLOYEE_INACTIVE`                                                                 | 409  | Only an active employee can receive an asset                                                                                                                   |
 | `CATEGORY_INACTIVE`                                                                 | 409  | The asset's category is inactive                                                                                                                               |
@@ -329,5 +345,4 @@ Named now so the shape stays consistent; details are fixed when each module is d
 | 3    | Transfers        | `/transfers` (create, acknowledge, approve, list)                    |
 | 3    | Maintenance      | `/maintenance-requests` (create, assign, update status, attachments) |
 | 3    | Warranty and AMC | `/assets/:id/warranties`, `/assets/:id/amc`, `/warranties/expiring`  |
-| 4    | Reports          | `/reports/:reportId` (+ CSV and Excel export)                        |
 | 4    | Audit, settings  | `/audit-logs` (Super Admin), `/settings`                             |
