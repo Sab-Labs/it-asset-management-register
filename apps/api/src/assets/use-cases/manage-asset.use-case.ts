@@ -7,6 +7,7 @@ import { assertNotStale } from '../../common/master-data';
 import type { PageResult } from '../../common/pagination';
 import { PrismaService } from '../../database/prisma.service';
 import type { DatabaseClient } from '../../database/prisma.service';
+import { assertResidual, defaultResidual } from '../../depreciation/depreciation-rules';
 import {
   assertNotRetired,
   assertWarrantyDates,
@@ -231,6 +232,8 @@ export class ManageAssetUseCase {
         assetTag: formatAssetTag(prefix, category.code, sequence),
         categoryId: category.id,
         createdById: auth.userId,
+        usefulLifeYears: category.defaultUsefulLifeYears,
+        residualValue: defaultResidual(input.purchaseCost ?? null, category.defaultResidualPercent),
       });
       await this.assets.addEvent(transaction, {
         assetId: created.id,
@@ -274,6 +277,12 @@ export class ManageAssetUseCase {
         input.departmentId === current.departmentId ? null : input.departmentId,
       );
       await this.assertSerialFree(transaction, input.serialNumber, id);
+
+      // DPR-2: the cost may not drop below the residual value already set.
+      assertResidual(
+        current.residualValue === null ? null : current.residualValue.toFixed(2),
+        input.purchaseCost ?? null,
+      );
 
       const before = fromRecord(current);
       const after = fromInput(input, customValues);

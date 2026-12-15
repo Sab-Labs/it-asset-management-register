@@ -44,6 +44,9 @@ describe('asset access (plan B.1)', () => {
 
   it('lets only Super Admin and Asset Manager export the register (T72)', () => {
     expect(holders('assets.export')).toEqual(['asset_manager', 'super_admin']);
+    // M11, T121, T122: depreciation figures and settings stay with asset managers.
+    expect(holders('depreciation.read')).toEqual(['asset_manager', 'super_admin']);
+    expect(holders('depreciation.manage')).toEqual(['asset_manager', 'super_admin']);
   });
 
   it('gives the Employee role only the assets they hold (AST-3)', () => {

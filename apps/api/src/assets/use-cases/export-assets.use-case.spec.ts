@@ -47,6 +47,8 @@ function row(tag: string): AssetRecord {
     warrantyProvider: null,
     warrantyReference: null,
     amcDetails: null,
+    usefulLifeYears: null,
+    residualValue: null,
     departmentId: null,
     condition: 'NEW',
     status: 'AVAILABLE',

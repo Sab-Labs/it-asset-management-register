@@ -166,6 +166,9 @@ model AssetCategory {
   description            String?
   // Extra fields an asset of this category records. Validated against a fixed shape by the API.
   customFieldDefinitions Json     @default("[]") @map("custom_field_definitions")
+  // Depreciation defaults applied when an asset is registered (DPR-3).
+  defaultUsefulLifeYears Int?     @map("default_useful_life_years") @db.SmallInt
+  defaultResidualPercent Decimal? @map("default_residual_percent") @db.Decimal(5, 2)
   // Seeded defaults. They can be deactivated but keep their code.
   isSystem               Boolean  @default(false) @map("is_system")
   isActive               Boolean  @default(true) @map("is_active")
@@ -307,6 +310,9 @@ model Asset {
   description       String?
   purchaseDate      DateTime?      @map("purchase_date") @db.Date
   purchaseCost      Decimal?       @map("purchase_cost") @db.Decimal(14, 2)
+  // Straight-line depreciation settings (M11, DPR-1); a residual needs a cost and never exceeds it.
+  usefulLifeYears   Int?           @map("useful_life_years") @db.SmallInt
+  residualValue     Decimal?       @map("residual_value") @db.Decimal(14, 2)
   vendor            String?        @db.VarChar(200)
   invoiceNumber     String?        @map("invoice_number") @db.VarChar(100)
   warrantyStartDate DateTime?      @map("warranty_start_date") @db.Date

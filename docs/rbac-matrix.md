@@ -30,6 +30,8 @@ Who may do what. Sections 1–3 describe what the code enforces today; section 4
 | `assets.manage`               | Register assets, edit them and mark them lost or found         |      ✔      |       ✔       |            |                    |          |
 | `assets.export`               | Export the asset register as a CSV file                        |      ✔      |       ✔       |            |                    |          |
 | `assets.retire`               | Retire assets and record their disposal (M10)                  |      ✔      |       ✔       |            |                    |          |
+| `depreciation.read`           | View depreciation and book values (M11)                        |      ✔      |       ✔       |            |                    |          |
+| `depreciation.manage`         | Set useful life and residual value (M11)                       |      ✔      |       ✔       |            |                    |          |
 | `assets.read.own`             | View the assets you currently hold                             |      ✔      |       ✔       |     ✔      |         ✔          |    ✔     |
 | `assignments.read`            | View every asset assignment                                    |      ✔      |       ✔       |     ✔      |                    |          |
 | `assignments.read.department` | View the assignments of your own department's employees        |      ✔      |               |            |         ✔          |          |
@@ -81,6 +83,8 @@ Every signed-in user, whatever their roles, may also:
 | `GET /assets/export`                                                                                  | `assets.export`, then the asset read scope                                                        |
 | `POST /assets/:id/retirement`, `PATCH /assets/:id/retirement`                                         | `assets.retire`                                                                                   |
 | `GET /assets/:id/retirement`, `GET /assets/:id/lifecycle`                                             | `assets.read` **or** `assets.read.department` **or** `assets.read.own`, then the asset read scope |
+| `GET /assets/:id/depreciation`                                                                        | `depreciation.read`, then the asset read scope                                                    |
+| `PATCH /assets/:id/depreciation`                                                                      | `depreciation.manage`                                                                             |
 | `POST /assets/:id/documents`, `DELETE /assets/:id/documents/:documentId`                              | `assets.manage`, then the asset read scope                                                        |
 | `GET /assets/:id/documents`, `GET /assets/:id/documents/:documentId/download`                         | `assets.read` **or** `assets.read.department`, then the asset read scope                          |
 | `GET /assignments`                                                                                    | `assignments.read` **or** `assignments.read.department`                                           |
@@ -157,7 +161,7 @@ From the Stage 01 analysis. `Full` create, update and act. `Read` view only. `De
 | Assign maintenance to IT Support                         | Full     | Full      | —                                   | —                  | —               |                                        |
 | Update maintenance records                               | Full     | Full      | Tkt                                 | —                  | —               |                                        |
 | Retire and dispose                                       | Full     | Full      | —                                   | —                  | —               |                                        |
-| Configure and view depreciation                          | Full*    | Full*     | —                                   | —                  | —               |                                        |
+| Configure and view depreciation                          | Full     | Full      | —                                   | —                  | —               |                                        |
 | Dashboard                                                | Org-wide | Org-wide* | Maintenance view*                   | Dept*              | Own*            |                                        |
 | Reports                                                  | All 14   | All 14*   | Maintenance only*                   | Dept               | —               |                                        |
 | Notifications                                            | Own      | Own       | Own                                 | Own                | Own             |                                        |

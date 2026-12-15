@@ -1222,6 +1222,48 @@ describe('database schema constraints', () => {
       });
     });
 
+    describe('depreciation settings (M11)', () => {
+      it('keeps the residual within a purchase cost (DPR-D01, BR-38)', async () => {
+        await expect(
+          createAsset({ purchaseCost: '100.00', residualValue: '100.01' }),
+        ).rejects.toThrow(/ck_assets_residual_value/);
+        await expect(createAsset({ residualValue: '10.00' })).rejects.toThrow(
+          /ck_assets_residual_value/,
+        );
+        await expect(
+          createAsset({ purchaseCost: '100.00', residualValue: '-1.00' }),
+        ).rejects.toThrow(/ck_assets_residual_value/);
+        await createAsset({ purchaseCost: '100.00', residualValue: '100.00' });
+        const { id } = await createAsset({ purchaseCost: '100.00', residualValue: '40.00' });
+        await expect(
+          prisma.asset.update({ where: { id }, data: { purchaseCost: '39.99' } }),
+        ).rejects.toThrow(/ck_assets_residual_value/);
+      });
+
+      it('keeps the useful life between 1 and 50 years (DPR-D02)', async () => {
+        for (const usefulLifeYears of [0, 51]) {
+          await expect(createAsset({ usefulLifeYears })).rejects.toThrow(/ck_assets_useful_life/);
+        }
+        await createAsset({ usefulLifeYears: 1 });
+        await createAsset({ usefulLifeYears: 50 });
+      });
+
+      it('keeps the category defaults in range (DPR-D03)', async () => {
+        const update = (data: Prisma.AssetCategoryUpdateInput) =>
+          prisma.assetCategory.update({ where: { id: categoryId }, data });
+        await expect(update({ defaultUsefulLifeYears: 0 })).rejects.toThrow(
+          /ck_asset_categories_default_life/,
+        );
+        await expect(update({ defaultResidualPercent: '-1' })).rejects.toThrow(
+          /ck_asset_categories_default_residual/,
+        );
+        await expect(update({ defaultResidualPercent: '100.01' })).rejects.toThrow(
+          /ck_asset_categories_default_residual|numeric field overflow/,
+        );
+        await update({ defaultUsefulLifeYears: 50, defaultResidualPercent: '100' });
+      });
+    });
+
     describe('asset retirements (M10)', () => {
       let assetId: string;
 

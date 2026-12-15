@@ -84,6 +84,14 @@ export const PERMISSION_DEFINITIONS = [
     description: 'Retire assets and record their disposal',
   },
   {
+    code: 'depreciation.read',
+    description: 'View depreciation and book values',
+  },
+  {
+    code: 'depreciation.manage',
+    description: 'Set useful life and residual value',
+  },
+  {
     code: 'assets.read.own',
     description: 'View the assets you currently hold',
   },

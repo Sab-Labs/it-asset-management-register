@@ -28,6 +28,8 @@ const ASSET_SELECT = {
   warrantyProvider: true,
   warrantyReference: true,
   amcDetails: true,
+  usefulLifeYears: true,
+  residualValue: true,
   departmentId: true,
   condition: true,
   status: true,
@@ -151,12 +153,17 @@ export interface NewAsset extends AssetEditableData {
   readonly assetTag: string;
   readonly categoryId: string;
   readonly createdById: string;
+  /** Depreciation settings from the category defaults (DPR-3). */
+  readonly usefulLifeYears: number | null;
+  readonly residualValue: string | null;
 }
 
 export interface ActiveCategory {
   readonly id: string;
   readonly code: string;
   readonly definitions: CustomFieldDefinition[];
+  readonly defaultUsefulLifeYears: number | null;
+  readonly defaultResidualPercent: string | null;
 }
 
 const EVENT_SELECT = {
@@ -206,7 +213,13 @@ export class AssetRepository {
   async findActiveCategory(database: DatabaseClient, id: string): Promise<ActiveCategory | null> {
     const category = await database.assetCategory.findFirst({
       where: { id, isActive: true },
-      select: { id: true, code: true, customFieldDefinitions: true },
+      select: {
+        id: true,
+        code: true,
+        customFieldDefinitions: true,
+        defaultUsefulLifeYears: true,
+        defaultResidualPercent: true,
+      },
     });
     return category === null
       ? null
@@ -214,6 +227,11 @@ export class AssetRepository {
           id: category.id,
           code: category.code,
           definitions: readCustomFieldDefinitions(category.customFieldDefinitions),
+          defaultUsefulLifeYears: category.defaultUsefulLifeYears,
+          defaultResidualPercent:
+            category.defaultResidualPercent === null
+              ? null
+              : category.defaultResidualPercent.toFixed(2),
         };
   }
 

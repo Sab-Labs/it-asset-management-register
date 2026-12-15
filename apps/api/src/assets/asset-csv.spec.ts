@@ -22,6 +22,8 @@ function asset(changes: Partial<AssetRecord> = {}): AssetRecord {
     warrantyProvider: null,
     warrantyReference: null,
     amcDetails: null,
+    usefulLifeYears: null,
+    residualValue: null,
     departmentId: 'd-1',
     condition: 'GOOD',
     status: 'PENDING_INSPECTION',

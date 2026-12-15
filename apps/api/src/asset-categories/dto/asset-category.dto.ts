@@ -5,11 +5,14 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsISO8601,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   MinLength,
   ValidateIf,
   ValidateNested,
@@ -25,6 +28,11 @@ import {
   TrimOrNull,
 } from '../../common/master-data';
 import { PageMetaDto } from '../../common/pagination';
+import {
+  MAX_USEFUL_LIFE_YEARS,
+  MIN_USEFUL_LIFE_YEARS,
+  RESIDUAL_PERCENT_PATTERN,
+} from '../../depreciation/depreciation-rules';
 import type { PageRequest, PageResult } from '../../common/pagination';
 import { CATEGORY_SORT_FIELDS } from '../asset-category.repository';
 import type { AssetCategoryRecord, CategorySortField } from '../asset-category.repository';
@@ -91,6 +99,33 @@ class CategoryFieldsDto {
   @ValidateNested({ each: true })
   @Type(() => CustomFieldDefinitionDto)
   customFieldDefinitions!: CustomFieldDefinitionDto[];
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    minimum: MIN_USEFUL_LIFE_YEARS,
+    maximum: MAX_USEFUL_LIFE_YEARS,
+    description:
+      'Useful life given to new assets of this category. Left out: unchanged; null: none.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(MIN_USEFUL_LIFE_YEARS)
+  @Max(MAX_USEFUL_LIFE_YEARS)
+  defaultUsefulLifeYears?: number | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    example: '10.00',
+    pattern: RESIDUAL_PERCENT_PATTERN.source,
+    description:
+      'Residual value of new assets, as a percent (0–100) of their cost. Left out: unchanged; null: none.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(RESIDUAL_PERCENT_PATTERN)
+  defaultResidualPercent?: string | null;
 }
 
 export class CreateCategoryDto extends CategoryFieldsDto {
@@ -142,6 +177,12 @@ export class AssetCategoryResponseDto {
   @ApiProperty({ type: [CustomFieldResponseDto] })
   readonly customFieldDefinitions: CustomFieldResponseDto[];
 
+  @ApiProperty({ nullable: true, type: Number })
+  readonly defaultUsefulLifeYears: number | null;
+
+  @ApiProperty({ nullable: true, type: String, example: '10.00' })
+  readonly defaultResidualPercent: string | null;
+
   @ApiProperty({ description: 'One of the default categories from the requirements.' })
   readonly isSystem: boolean;
 
@@ -162,6 +203,9 @@ export class AssetCategoryResponseDto {
     this.customFieldDefinitions = readCustomFieldDefinitions(category.customFieldDefinitions).map(
       (field) => new CustomFieldResponseDto(field),
     );
+    this.defaultUsefulLifeYears = category.defaultUsefulLifeYears;
+    this.defaultResidualPercent =
+      category.defaultResidualPercent === null ? null : category.defaultResidualPercent.toFixed(2);
     this.isSystem = category.isSystem;
     this.isActive = category.isActive;
     this.createdAt = category.createdAt.toISOString();

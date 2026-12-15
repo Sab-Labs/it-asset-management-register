@@ -889,6 +889,8 @@ describe('user management endpoints', () => {
         'assignments.read',
         'categories.read',
         'departments.read',
+        'depreciation.manage',
+        'depreciation.read',
         'employees.read',
         'locations.read',
         'maintenance.manage',

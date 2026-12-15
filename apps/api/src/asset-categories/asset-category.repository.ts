@@ -13,6 +13,8 @@ const CATEGORY_SELECT = {
   name: true,
   description: true,
   customFieldDefinitions: true,
+  defaultUsefulLifeYears: true,
+  defaultResidualPercent: true,
   isSystem: true,
   isActive: true,
   createdAt: true,
@@ -37,6 +39,9 @@ export interface CategoryData {
   readonly name: string;
   readonly description: string | null;
   readonly customFieldDefinitions: readonly CustomFieldDefinition[];
+  /** Left out (undefined): unchanged on edit; null: cleared (DPR-3). */
+  readonly defaultUsefulLifeYears?: number | null;
+  readonly defaultResidualPercent?: string | null;
 }
 
 function toColumns(data: CategoryData): Prisma.AssetCategoryUpdateInput {
@@ -50,6 +55,12 @@ function toColumns(data: CategoryData): Prisma.AssetCategoryUpdateInput {
       type: field.type,
       required: field.required,
     })),
+    ...(data.defaultUsefulLifeYears === undefined
+      ? {}
+      : { defaultUsefulLifeYears: data.defaultUsefulLifeYears }),
+    ...(data.defaultResidualPercent === undefined
+      ? {}
+      : { defaultResidualPercent: data.defaultResidualPercent }),
   };
 }
 
@@ -112,6 +123,8 @@ export class AssetCategoryRepository {
         ...(columns.customFieldDefinitions === undefined
           ? {}
           : { customFieldDefinitions: columns.customFieldDefinitions }),
+        defaultUsefulLifeYears: data.defaultUsefulLifeYears ?? null,
+        defaultResidualPercent: data.defaultResidualPercent ?? null,
       },
       select: CATEGORY_SELECT,
     });

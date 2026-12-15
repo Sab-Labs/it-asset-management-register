@@ -349,6 +349,9 @@ export class AssetResponseDto {
   @ApiProperty({ type: String, nullable: true }) readonly warrantyProvider: string | null;
   @ApiProperty({ type: String, nullable: true }) readonly warrantyReference: string | null;
   @ApiProperty({ type: String, nullable: true }) readonly amcDetails: string | null;
+  @ApiProperty({ type: Number, nullable: true }) readonly usefulLifeYears: number | null;
+  @ApiProperty({ type: String, nullable: true, example: '200.00' }) readonly residualValue:
+    string | null;
   @ApiProperty({ type: ReferenceDto, nullable: true }) readonly location: ReferenceDto | null;
   @ApiProperty({ type: ReferenceDto, nullable: true }) readonly department: ReferenceDto | null;
   @ApiProperty({ enum: ASSET_CONDITIONS }) readonly condition: AssetConditionCode;
@@ -382,6 +385,8 @@ export class AssetResponseDto {
     this.warrantyProvider = asset.warrantyProvider;
     this.warrantyReference = asset.warrantyReference;
     this.amcDetails = asset.amcDetails;
+    this.usefulLifeYears = asset.usefulLifeYears;
+    this.residualValue = asset.residualValue === null ? null : asset.residualValue.toFixed(2);
     this.location = asset.location === null ? null : new ReferenceDto(asset.location);
     this.department = asset.department === null ? null : new ReferenceDto(asset.department);
     this.condition = fromDbCondition(asset.condition);
