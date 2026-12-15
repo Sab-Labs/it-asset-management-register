@@ -4,6 +4,7 @@ import type { AuthContext, RequestOrigin } from '../../common/app-request';
 import type { PrismaService } from '../../database/prisma.service';
 import type { ReturnRecord, ReturnRepository, ReturnableAssignment } from '../return.repository';
 import { ManageReturnUseCase } from './manage-return.use-case';
+import type { NotificationService } from '../../notifications/notification.service';
 
 const ORIGIN: RequestOrigin = { ipAddress: '127.0.0.1', traceId: 'trace-1', userAgent: undefined };
 const TRANSACTION = { name: 'transaction' };
@@ -81,6 +82,8 @@ function setup() {
     prisma as unknown as PrismaService,
     repository as unknown as ReturnRepository,
     audit,
+    // Notifications have their own tests; here they only need to accept the call.
+    { notify: () => Promise.resolve() } as unknown as NotificationService,
   );
   return { useCase, repository, write };
 }

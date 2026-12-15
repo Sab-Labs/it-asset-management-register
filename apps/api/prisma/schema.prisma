@@ -64,6 +64,7 @@ model User {
   maintenanceAssigned  AssetMaintenanceRequest[] @relation("maintenance_assigned_to")
   maintenanceEvents    AssetMaintenanceEvent[]
   retirementsRecorded  AssetRetirement[]         @relation("retirement_retired_by")
+  notifications        Notification[]
 
   @@map("users")
 }
@@ -331,17 +332,18 @@ model Asset {
   createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  category     AssetCategory             @relation(fields: [categoryId], references: [id], onDelete: Restrict, map: "fk_assets_category_id")
-  location     Location?                 @relation(fields: [locationId], references: [id], onDelete: Restrict, map: "fk_assets_location_id")
-  department   Department?               @relation(fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_assets_department_id")
-  createdBy    User                      @relation("asset_created_by", fields: [createdById], references: [id], onDelete: Restrict, map: "fk_assets_created_by_id")
-  events       AssetLifecycleEvent[]
-  documents    AssetDocument[]
-  assignments  AssetAssignment[]
-  transfers    AssetTransfer[]
-  amcContracts AssetAmcContract[]
-  maintenance  AssetMaintenanceRequest[]
-  retirement   AssetRetirement?
+  category      AssetCategory             @relation(fields: [categoryId], references: [id], onDelete: Restrict, map: "fk_assets_category_id")
+  location      Location?                 @relation(fields: [locationId], references: [id], onDelete: Restrict, map: "fk_assets_location_id")
+  department    Department?               @relation(fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_assets_department_id")
+  createdBy     User                      @relation("asset_created_by", fields: [createdById], references: [id], onDelete: Restrict, map: "fk_assets_created_by_id")
+  events        AssetLifecycleEvent[]
+  documents     AssetDocument[]
+  assignments   AssetAssignment[]
+  transfers     AssetTransfer[]
+  amcContracts  AssetAmcContract[]
+  maintenance   AssetMaintenanceRequest[]
+  retirement    AssetRetirement?
+  notifications Notification[]
 
   @@index([categoryId], map: "idx_assets_category_id")
   @@index([locationId], map: "idx_assets_location_id")
@@ -738,4 +740,43 @@ model AssetRetirement {
   @@index([retirementDate], map: "idx_asset_retirements_retirement_date")
   @@index([retiredById], map: "idx_asset_retirements_retired_by_id")
   @@map("asset_retirements")
+}
+
+/// The eight REQ Module 13 events (M12).
+enum NotificationType {
+  ASSET_ALLOCATED       @map("asset_allocated")
+  ASSET_RETURNED        @map("asset_returned")
+  ASSET_TRANSFERRED     @map("asset_transferred")
+  MAINTENANCE_CREATED   @map("maintenance_created")
+  MAINTENANCE_COMPLETED @map("maintenance_completed")
+  ASSET_RETIRED         @map("asset_retired")
+  WARRANTY_EXPIRY       @map("warranty_expiry")
+  AMC_EXPIRY            @map("amc_expiry")
+
+  @@map("notification_type")
+}
+
+/// One row per recipient (M12; FUN-23, NOT-1 to NOT-4). A user only ever sees their own (BR-40).
+model Notification {
+  id          String           @id(map: "pk_notifications") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recipientId String           @map("recipient_id") @db.Uuid
+  type        NotificationType
+  title       String           @db.VarChar(120)
+  message     String           @db.VarChar(300)
+  assetId     String?          @map("asset_id") @db.Uuid
+  entityType  String?          @map("entity_type") @db.VarChar(40)
+  entityId    String?          @map("entity_id") @db.Uuid
+  /// Set by the expiry job so a rerun adds nothing (NOT-3); null for event notifications.
+  dedupeKey   String?          @map("dedupe_key") @db.VarChar(200)
+  readAt      DateTime?        @map("read_at") @db.Timestamptz(3)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  recipient User   @relation(fields: [recipientId], references: [id], onDelete: Restrict, map: "fk_notifications_recipient_id")
+  asset     Asset? @relation(fields: [assetId], references: [id], onDelete: Restrict, map: "fk_notifications_asset_id")
+
+  @@unique([recipientId, dedupeKey], map: "uq_notifications_recipient_dedupe_key")
+  @@index([recipientId, createdAt(sort: Desc)], map: "idx_notifications_recipient_created_at")
+  @@index([recipientId, readAt], map: "idx_notifications_recipient_read_at")
+  @@index([assetId], map: "idx_notifications_asset_id")
+  @@map("notifications")
 }

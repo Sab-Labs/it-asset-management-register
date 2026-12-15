@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { toDbCondition, toDbStatus } from '../../assets/asset-rules';
 import type { AssetConditionCode } from '../../assets/asset-rules';
 import { AuditService } from '../../audit/audit.service';
+import { NotificationService } from '../../notifications/notification.service';
 import { badRequest, conflict, forbidden, notFound } from '../../common/app-error';
 import type { AuthContext, RequestOrigin } from '../../common/app-request';
 import { PrismaService } from '../../database/prisma.service';
@@ -50,6 +51,7 @@ export class ManageAssignmentUseCase {
     private readonly prisma: PrismaService,
     private readonly assignments: AssignmentRepository,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationService,
   ) {}
 
   async allocate(
@@ -128,6 +130,14 @@ export class ManageAssignmentUseCase {
         outcome: 'SUCCESS',
         metadata: { assetId: asset.id, employeeId: employee.id, status },
         origin,
+      });
+      await this.notifications.notify(transaction, {
+        type: 'ASSET_ALLOCATED',
+        actorId: auth.userId,
+        assetId: asset.id,
+        entityType: 'assignment',
+        entityId: created.id,
+        employeeIds: [employee.id],
       });
       return created;
     }, SERIALIZABLE);

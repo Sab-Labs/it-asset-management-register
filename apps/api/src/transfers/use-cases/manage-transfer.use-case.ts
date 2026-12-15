@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { todayInTimeZone } from '../../assignments/assignment-rules';
 import { assertNotRetired } from '../../assets/asset-rules';
 import { AuditService } from '../../audit/audit.service';
+import { NotificationService } from '../../notifications/notification.service';
 import { badRequest, conflict, forbidden, notFound } from '../../common/app-error';
 import type { AuthContext, RequestOrigin } from '../../common/app-request';
 import { PrismaService } from '../../database/prisma.service';
@@ -56,6 +57,7 @@ export class ManageTransferUseCase {
     private readonly prisma: PrismaService,
     private readonly transfers: TransferRepository,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationService,
   ) {}
 
   async request(
@@ -106,6 +108,15 @@ export class ManageTransferUseCase {
           status: fromDbTransferStatus(created.status),
         },
         origin,
+      });
+      await this.notifications.notify(transaction, {
+        type: 'ASSET_TRANSFERRED',
+        actorId: auth.userId,
+        assetId: asset.id,
+        entityType: 'transfer',
+        entityId: created.id,
+        employeeIds: [created.fromEmployeeId, created.toEmployeeId],
+        includeHolder: true,
       });
       return created;
     }, SERIALIZABLE);

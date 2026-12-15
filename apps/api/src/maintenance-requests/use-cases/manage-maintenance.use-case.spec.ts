@@ -7,6 +7,7 @@ import type { PrismaService } from '../../database/prisma.service';
 import type { MaintenanceRecord, MaintenanceRepository } from '../maintenance.repository';
 import { ManageMaintenanceUseCase } from './manage-maintenance.use-case';
 import { MaintenanceQueriesUseCase } from './maintenance-queries.use-case';
+import type { NotificationService } from '../../notifications/notification.service';
 
 const ORIGIN: RequestOrigin = { ipAddress: '127.0.0.1', traceId: 'trace-1', userAgent: undefined };
 const TRANSACTION = { name: 'transaction' };
@@ -92,6 +93,8 @@ function setup(current: MaintenanceRecord | null) {
     new MaintenanceQueriesUseCase(requests),
     {} as unknown as ManageDocumentsUseCase,
     audit,
+    // Notifications have their own tests; here they only need to accept the call.
+    { notify: () => Promise.resolve() } as unknown as NotificationService,
   );
   return { useCase, repository, write };
 }

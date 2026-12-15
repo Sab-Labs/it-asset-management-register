@@ -185,6 +185,19 @@ Retirement takes `reason` (≤ 500), `retirementDate` (not in the future), and o
 
 Depreciation (M11; FUN-14, DEP-1, DPR-1 to DPR-4) is straight-line by full months and calculated on read. The response always carries `usefulLifeYears`, `residualValue`, `configured`, `missing` (any of `purchaseCost`, `purchaseDate`, `usefulLifeYears`) and the asset's `updatedAt`. When configured it adds `purchaseCost`, `startDate`, `endDate`, `asOf` (today in the organization time zone, or the retirement date if earlier), `monthsElapsed`, `annualDepreciation`, `accumulatedDepreciation`, `bookValue` (never below the residual), `fullyDepreciated` and a yearly `schedule` whose rows add up exactly to cost minus residual. A missing residual counts as zero. Asset create applies the category defaults; an asset edit that lowers or clears the cost below the residual answers 400 `INVALID_RESIDUAL_VALUE` (DPR-2). Category create and edit take optional `defaultUsefulLifeYears` and `defaultResidualPercent` (left out on edit: unchanged; null: cleared).
 
+### Notifications
+
+M12 (REQ Module 13; FUN-23, NOT-1 to NOT-4, BR-40). Every role holds `notifications.read`, and each endpoint acts on the caller's own notifications only. Reading and marking read are not audited.
+
+| Method | Path                                  | Permission           | Success                                                                                                                                  | Errors                                                  |
+| ------ | ------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| GET    | `/notifications`                      | `notifications.read` | 200 page of `{ id, type, title, message, assetId, entityType, entityId, readAt, createdAt }`, newest first; `status` all, unread or read | 400 `VALIDATION_FAILED`                                 |
+| GET    | `/notifications/unread-count`         | `notifications.read` | 200 `{ count }`                                                                                                                          | —                                                       |
+| PATCH  | `/notifications/:notificationId/read` | `notifications.read` | 200 notification; repeating it keeps the first read time                                                                                 | 404 `NOT_FOUND` (also another user's), 400 malformed id |
+| PATCH  | `/notifications/read-all`             | `notifications.read` | 200 `{ count }` marked                                                                                                                   | —                                                       |
+
+Types: `asset_allocated`, `asset_returned`, `asset_transferred`, `maintenance_created`, `maintenance_completed`, `asset_retired`, `warranty_expiry`, `amc_expiry`. Event notifications are written in the event's transaction; the warranty and AMC alerts come from a daily job at 06:00 in the organization time zone (`NOTIFICATION_JOB_ENABLED`, default on).
+
 ### Master data
 
 Each of the four resources has the same five endpoints.
@@ -298,6 +311,5 @@ Named now so the shape stays consistent; details are fixed when each module is d
 | 3    | Transfers          | `/transfers` (create, acknowledge, approve, list)                    |
 | 3    | Maintenance        | `/maintenance-requests` (create, assign, update status, attachments) |
 | 3    | Warranty and AMC   | `/assets/:id/warranties`, `/assets/:id/amc`, `/warranties/expiring`  |
-| 3    | Notifications      | `/notifications` (list, mark read)                                   |
 | 4    | Dashboard, reports | `/dashboard/summary`, `/reports/:reportId` (+ CSV and Excel export)  |
 | 4    | Audit, settings    | `/audit-logs` (Super Admin), `/settings`                             |

@@ -123,6 +123,10 @@ describe('assignment access (plan B.1)', () => {
     expect(holders('maintenance.work')).toEqual(['it_support', 'super_admin']);
   });
 
+  it('grants notifications.read to every role, for their own notifications only (NOT-4)', () => {
+    expect(holders('notifications.read')).toHaveLength(5);
+  });
+
   it('grants assets.retire to the Super Admin and Asset Manager only (RTR-S01)', () => {
     expect(holders('assets.retire')).toEqual(['asset_manager', 'super_admin']);
   });

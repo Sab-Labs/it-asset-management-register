@@ -16,6 +16,7 @@ const LIST_PAGES = [
   '/warranty',
   '/maintenance',
   '/my-assets',
+  '/notifications',
   '/profile',
   '/settings',
   '/departments/new',

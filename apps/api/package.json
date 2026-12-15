@@ -127,6 +127,10 @@
       "./src/depreciation/": {
         "lines": 90,
         "branches": 90
+      },
+      "./src/notifications/": {
+        "lines": 90,
+        "branches": 90
       }
     },
     "globalSetup": "<rootDir>/test/support/global-setup.ts",

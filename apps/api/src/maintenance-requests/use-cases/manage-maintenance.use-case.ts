@@ -9,6 +9,7 @@ import type {
 } from '../../assets/documents/manage-documents.use-case';
 import type { AssetDocumentRecord } from '../../assets/documents/asset-document.repository';
 import { AuditService } from '../../audit/audit.service';
+import { NotificationService } from '../../notifications/notification.service';
 import { badRequest, conflict, notFound } from '../../common/app-error';
 import type { AuthContext, RequestOrigin } from '../../common/app-request';
 import { staleUnlessWritten } from '../../common/master-data';
@@ -89,6 +90,7 @@ export class ManageMaintenanceUseCase {
     private readonly queries: MaintenanceQueriesUseCase,
     private readonly documents: ManageDocumentsUseCase,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationService,
   ) {}
 
   raise(auth: AuthContext, input: RaiseInput, origin: RequestOrigin): Promise<MaintenanceRecord> {
@@ -130,6 +132,16 @@ export class ManageMaintenanceUseCase {
         outcome: 'SUCCESS',
         metadata: { assetId: asset.id, priority: input.priority, status: 'open' },
         origin,
+      });
+      await this.notifications.notify(transaction, {
+        type: 'MAINTENANCE_CREATED',
+        actorId: auth.userId,
+        assetId: asset.id,
+        entityType: 'maintenance_request',
+        entityId: created.id,
+        employeeIds: [],
+        userIds: [auth.userId],
+        includeHolder: true,
       });
       return created;
     }, SERIALIZABLE);
@@ -390,6 +402,18 @@ export class ManageMaintenanceUseCase {
         },
         origin,
       });
+      if (action === 'complete') {
+        await this.notifications.notify(transaction, {
+          type: 'MAINTENANCE_COMPLETED',
+          actorId: auth.userId,
+          assetId: current.asset.id,
+          entityType: 'maintenance_request',
+          entityId: id,
+          employeeIds: [],
+          userIds: [current.raisedById],
+          includeHolder: true,
+        });
+      }
       return updated;
     }, SERIALIZABLE);
   }

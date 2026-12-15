@@ -65,6 +65,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'maintenance.read.department',
       'maintenance.manage',
       'maintenance.work',
+      'notifications.read',
     ],
   },
   {
@@ -92,6 +93,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'maintenance.request',
       'maintenance.read',
       'maintenance.manage',
+      'notifications.read',
     ],
   },
   {
@@ -109,6 +111,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'maintenance.request',
       'maintenance.read',
       'maintenance.work',
+      'notifications.read',
     ],
   },
   {
@@ -127,6 +130,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'transfers.approve',
       'maintenance.request',
       'maintenance.read.department',
+      'notifications.read',
     ],
   },
   {
@@ -139,6 +143,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       'assignments.acknowledge',
       'returns.acknowledge',
       'maintenance.request',
+      'notifications.read',
     ],
   },
 ];

@@ -28,6 +28,8 @@ export interface AppConfig {
   readonly strictRateLimitPerMinute: number;
   /** Absolute folder for uploaded document bytes, outside the web root (DOC-2). */
   readonly uploadDir: string;
+  /** The daily warranty and AMC expiry job (NOT-3); off in tests, which run it directly. */
+  readonly isNotificationJobEnabled: boolean;
 }
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -154,6 +156,12 @@ export function readAppConfig(environment: Environment): AppConfig {
   );
 
   const uploadDir = readUploadDir(environment, isProduction, problems);
+  const isNotificationJobEnabled = readBoolean(
+    environment,
+    'NOTIFICATION_JOB_ENABLED',
+    true,
+    problems,
+  );
 
   if (problems.length > 0) {
     throw new Error(`Invalid configuration: ${problems.join('; ')}`);
@@ -173,5 +181,6 @@ export function readAppConfig(environment: Environment): AppConfig {
     rateLimitPerMinute,
     strictRateLimitPerMinute,
     uploadDir,
+    isNotificationJobEnabled,
   };
 }

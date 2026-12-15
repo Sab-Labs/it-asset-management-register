@@ -24,6 +24,7 @@ describe('readAppConfig', () => {
       rateLimitPerMinute: 120,
       strictRateLimitPerMinute: 10,
       uploadDir: resolve('var/uploads'),
+      isNotificationJobEnabled: true,
     });
   });
 
@@ -48,6 +49,7 @@ describe('readAppConfig', () => {
       RATE_LIMIT_PER_MINUTE: '500',
       STRICT_RATE_LIMIT_PER_MINUTE: '3',
       UPLOAD_DIR: resolve('/srv/synthetic-uploads'),
+      NOTIFICATION_JOB_ENABLED: 'false',
     });
 
     expect(config).toMatchObject({
@@ -58,6 +60,7 @@ describe('readAppConfig', () => {
       rateLimitPerMinute: 500,
       strictRateLimitPerMinute: 3,
       uploadDir: resolve('/srv/synthetic-uploads'),
+      isNotificationJobEnabled: false,
     });
   });
 

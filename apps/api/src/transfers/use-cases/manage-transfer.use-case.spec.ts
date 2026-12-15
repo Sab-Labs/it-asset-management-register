@@ -4,6 +4,7 @@ import type { AuthContext, RequestOrigin } from '../../common/app-request';
 import type { PrismaService } from '../../database/prisma.service';
 import type { TransferRecord, TransferRepository } from '../transfer.repository';
 import { ManageTransferUseCase } from './manage-transfer.use-case';
+import type { NotificationService } from '../../notifications/notification.service';
 
 const ORIGIN: RequestOrigin = { ipAddress: '127.0.0.1', traceId: 'trace-1', userAgent: undefined };
 const TRANSACTION = { name: 'transaction' };
@@ -76,6 +77,8 @@ function setup(current: TransferRecord) {
     prisma as unknown as PrismaService,
     repository as unknown as TransferRepository,
     audit,
+    // Notifications have their own tests; here they only need to accept the call.
+    { notify: () => Promise.resolve() } as unknown as NotificationService,
   );
   return { useCase, repository, write };
 }

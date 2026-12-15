@@ -45,6 +45,8 @@ export function buildTestConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     STRICT_RATE_LIMIT_PER_MINUTE: UNLIMITED,
     // A folder per test process, outside the repository.
     UPLOAD_DIR: join(tmpdir(), `itam-test-uploads-${String(process.pid)}`),
+    // Tests run the expiry job directly with a fixed date (NOT-3).
+    NOTIFICATION_JOB_ENABLED: 'false',
   });
   return { ...base, ...overrides };
 }

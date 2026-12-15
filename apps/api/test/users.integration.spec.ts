@@ -896,6 +896,7 @@ describe('user management endpoints', () => {
         'maintenance.manage',
         'maintenance.read',
         'maintenance.request',
+        'notifications.read',
         'returns.acknowledge',
         'returns.manage',
         'settings.read',

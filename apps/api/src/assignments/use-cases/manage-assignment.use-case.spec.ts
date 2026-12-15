@@ -9,6 +9,7 @@ import type {
   AssignmentRepository,
 } from '../assignment.repository';
 import { ManageAssignmentUseCase } from './manage-assignment.use-case';
+import type { NotificationService } from '../../notifications/notification.service';
 
 const ORIGIN: RequestOrigin = { ipAddress: '127.0.0.1', traceId: 'trace-1', userAgent: undefined };
 const TRANSACTION = { name: 'transaction' };
@@ -78,6 +79,8 @@ function setup(current: AssignmentRecord | null) {
     prisma as unknown as PrismaService,
     repository as unknown as AssignmentRepository,
     audit,
+    // Notifications have their own tests; here they only need to accept the call.
+    { notify: () => Promise.resolve() } as unknown as NotificationService,
   );
   return { useCase, repository, write };
 }

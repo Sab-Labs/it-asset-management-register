@@ -24,6 +24,7 @@ import { runWarranty } from './week-3-warranty.mjs';
 import { runMaintenance } from './week-3-maintenance.mjs';
 import { runRetirement } from './week-3-retirement.mjs';
 import { runDepreciation } from './week-3-depreciation.mjs';
+import { runNotifications } from './week-3-notifications.mjs';
 import { runPageStatus } from './page-status.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -186,6 +187,10 @@ async function checkAuditRows(results, databaseUrl, initialPassword) {
       'the depreciation settings are audited exactly once, and the refused ones not at all',
       byAction.get('asset.depreciation SUCCESS') === 1,
     );
+    results.check(
+      'reading and marking notifications leave no audit rows (NOT-4)',
+      ![...byAction.keys()].some((key) => key.startsWith('notification')),
+    );
   } finally {
     await prisma.$disconnect();
   }
@@ -248,6 +253,7 @@ async function main() {
     await runMaintenance({ results, admin: state.admin, roleClients: state.roleClients });
     await runRetirement({ results, admin: state.admin, roleClients: state.roleClients });
     await runDepreciation({ results, roleClients: state.roleClients });
+    await runNotifications({ results, roleClients: state.roleClients });
     await runPageStatus({ results, admin: state.admin });
     await runSignOut({ results, admin: state.admin });
     await checkAuditRows(results, databaseUrl, initialPassword);

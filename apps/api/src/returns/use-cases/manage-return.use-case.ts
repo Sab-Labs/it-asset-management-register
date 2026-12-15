@@ -3,6 +3,7 @@ import { toDbCondition, toDbStatus } from '../../assets/asset-rules';
 import type { AssetConditionCode } from '../../assets/asset-rules';
 import { todayInTimeZone } from '../../assignments/assignment-rules';
 import { AuditService } from '../../audit/audit.service';
+import { NotificationService } from '../../notifications/notification.service';
 import { badRequest, conflict, forbidden, notFound } from '../../common/app-error';
 import type { AuthContext, RequestOrigin } from '../../common/app-request';
 import { PrismaService } from '../../database/prisma.service';
@@ -56,6 +57,7 @@ export class ManageReturnUseCase {
     private readonly prisma: PrismaService,
     private readonly returns: ReturnRepository,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationService,
   ) {}
 
   process(auth: AuthContext, input: ReturnInput, origin: RequestOrigin): Promise<ReturnRecord> {
@@ -120,6 +122,14 @@ export class ManageReturnUseCase {
         outcome: 'SUCCESS',
         metadata: { assignmentId: assignment.id, assetId: assignment.assetId },
         origin,
+      });
+      await this.notifications.notify(transaction, {
+        type: 'ASSET_RETURNED',
+        actorId: auth.userId,
+        assetId: assignment.assetId,
+        entityType: 'return',
+        entityId: created.id,
+        employeeIds: [assignment.employeeId],
       });
       return created;
     }, SERIALIZABLE);

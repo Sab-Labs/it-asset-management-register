@@ -163,6 +163,10 @@ export const PERMISSION_DEFINITIONS = [
     code: 'maintenance.work',
     description: 'Raise requests for any asset and work on maintenance requests assigned to you',
   },
+  {
+    code: 'notifications.read',
+    description: 'View and mark your own notifications',
+  },
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_DEFINITIONS)[number]['code'];

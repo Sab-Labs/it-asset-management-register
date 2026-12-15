@@ -3,6 +3,7 @@ import { todayInTimeZone } from '../../assignments/assignment-rules';
 import { fromDbStatus } from '../../assets/asset-rules';
 import { AssetQueriesUseCase } from '../../assets/use-cases/manage-asset.use-case';
 import { AuditService } from '../../audit/audit.service';
+import { NotificationService } from '../../notifications/notification.service';
 import { conflict, notFound } from '../../common/app-error';
 import type { AuthContext, RequestOrigin } from '../../common/app-request';
 import { assertNotStale } from '../../common/master-data';
@@ -72,6 +73,7 @@ export class ManageRetirementUseCase {
     private readonly retirements: RetirementRepository,
     private readonly assets: AssetQueriesUseCase,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationService,
   ) {}
 
   /**
@@ -150,6 +152,15 @@ export class ManageRetirementUseCase {
           cancelledMaintenanceRequestId: repair?.id ?? null,
         },
         origin,
+      });
+      // A held asset cannot be retired, so no employee is affected: Asset Managers (NOT-2).
+      await this.notifications.notify(transaction, {
+        type: 'ASSET_RETIRED',
+        actorId: auth.userId,
+        assetId,
+        entityType: 'asset',
+        entityId: assetId,
+        employeeIds: [],
       });
       return created;
     }, SERIALIZABLE);
