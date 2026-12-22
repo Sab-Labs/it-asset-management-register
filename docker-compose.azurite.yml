@@ -1,0 +1,35 @@
+# Local Azure Blob Storage emulator (STO-1), layered on docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.azurite.yml up -d --build azurite
+#
+# Patched, Blob-only Azurite built from docker/azurite/Dockerfile (0 High/Critical Trivy findings).
+# The API stores documents here when DOCUMENT_STORAGE_DRIVER=azure-blob (STO-3); filesystem stays
+# the default. npm run test:blob starts its own throwaway copy under a separate project. Local
+# development only, never a deployment definition.
+services:
+  azurite:
+    build:
+      context: docker/azurite
+    restart: unless-stopped
+    # Azurite's well-known development key is public, so it is never used. This account and its
+    # key come from .env; setting them replaces the default devstoreaccount1 account.
+    environment:
+      AZURITE_ACCOUNTS: ${AZURITE_ACCOUNT_NAME:?Set AZURITE_ACCOUNT_NAME in .env}:${AZURITE_ACCOUNT_KEY:?Set AZURITE_ACCOUNT_KEY in .env}
+    ports:
+      # Bound to loopback so the emulator is not reachable from the network
+      - '127.0.0.1:${AZURITE_BLOB_PORT:-10000}:10000'
+    volumes:
+      - azurite_data:/data
+    # Hardening (H-07), as for the other services: runs as the image's node user (uid 1000), no
+    # privilege gain, no capabilities, read-only root filesystem. Blobs and metadata go to the
+    # volume; scratch files to the in-memory /tmp.
+    user: '1000:1000'
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=1777
+
+volumes:
+  azurite_data:

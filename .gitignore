@@ -30,3 +30,6 @@ Thumbs.db
 
 # Generated Prisma client (rebuilt by npm run db:generate)
 apps/api/src/generated/
+
+# Local certificate and key for Azurite over https (scripts/azurite/make-tls-cert.mjs)
+.azurite-tls/

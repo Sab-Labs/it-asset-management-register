@@ -1,0 +1,123 @@
+# The application in containers: the API and the web app, built from apps/*/Dockerfile.
+# Layered on docker-compose.yml, which provides PostgreSQL and the ClamAV upload scanner:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.app.yml up --build -d
+#   docker compose -f docker-compose.yml -f docker-compose.app.yml --profile seed run --rm seed
+#
+# Production-mode images on one machine, reached at http://localhost:3000. Not a deployment
+# definition: hosting, TLS termination and the secret store are still open (SEC-11).
+services:
+  # Applies pending migrations, then exits. The API starts only after it succeeds.
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrate
+    environment:
+      # POSTGRES_PASSWORD must be URL-safe (letters, digits, - _ . ~) to sit in this URL.
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp
+
+  # Creates the first Super Admin. Run once, on demand (see the command above).
+  seed:
+    profiles: [seed]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrate
+    command: ['node', 'dist/database/seed/run-seed.js']
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: 'no'
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runtime
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      # Production refuses anything else. Browsers accept Secure cookies on http://localhost.
+      COOKIE_SECURE: 'true'
+      # TRUST_PROXY stays at its default (loopback), so the API does not believe the web
+      # container's X-Forwarded-For: Next passes a client-supplied value through unchanged,
+      # which would let a client pick its own rate-limit bucket. Here every request comes from
+      # this machine anyway; a deployment sets TRUST_PROXY to its own TLS proxy (SEC-11).
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: '3310'
+    # Not published: only the web container reaches the API.
+    expose:
+      - '3001'
+    volumes:
+      - api_uploads:/var/lib/it-asset-management/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      clamav:
+        condition: service_started
+    networks:
+      - default
+      - edge
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        API_INTERNAL_URL: http://api:3001
+    restart: unless-stopped
+    init: true
+    ports:
+      # Bound to loopback so the app is not reachable from the network
+      - '127.0.0.1:${WEB_PORT:-3000}:3000'
+    depends_on:
+      api:
+        condition: service_healthy
+    # Only on the edge network: the web container cannot reach the database or the scanner.
+    networks:
+      - edge
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp
+      - /app/apps/web/.next/cache:uid=1000,gid=1000,mode=0700
+
+networks:
+  # Between the web app and the API only.
+  edge:
+
+volumes:
+  api_uploads:

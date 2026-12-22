@@ -13,11 +13,44 @@ services:
       - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
       - postgres_data:/var/lib/postgresql
+    # Hardening (H-07): no privilege gain through setuid binaries, read-only root filesystem.
+    # Postgres writes only to its data volume and the in-memory paths below.
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /var/run/postgresql
+      - /tmp
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s
       timeout: 3s
       retries: 10
 
+  clamav:
+    # clamav/clamav:1.5.5 (official image of the ClamAV project), pinned by digest (SEC-12).
+    # Scans uploaded documents; it downloads its signatures at start, which takes a few minutes.
+    image: clamav/clamav@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    restart: unless-stopped
+    # Hardening (H-07): the image's own unprivileged entrypoint runs ClamAV as its clamav user
+    # (uid 100, gid 101) instead of root. The default entrypoint rewrites /var/lock at start,
+    # which a read-only root filesystem refuses.
+    entrypoint: ['/init-unprivileged']
+    user: '100:101'
+    ports:
+      # Bound to loopback so the scanner is not reachable from the network
+      - '127.0.0.1:${CLAMAV_PORT:-3310}:3310'
+    volumes:
+      - clamav_data:/var/lib/clamav
+    # No privilege gain through setuid binaries, read-only root filesystem. ClamAV writes
+    # signatures to its volume, and logs, its socket and scratch files to the in-memory paths.
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /var/log/clamav:uid=100,gid=101,mode=0750
+      - /tmp:uid=100,gid=101,mode=1777
+
 volumes:
   postgres_data:
+  clamav_data:

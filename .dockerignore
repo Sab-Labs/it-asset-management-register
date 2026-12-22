@@ -1,0 +1,46 @@
+# The build context is the repository root, so both images can use the one lockfile.
+# Send only what a build needs: never secrets, local state or host-built artefacts.
+
+# Secrets and local configuration: images receive configuration at run time only
+.env
+.env.*
+!.env.example
+
+# Host-built dependencies and output: rebuilt inside the image for Linux
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/*.tsbuildinfo
+**/next-env.d.ts
+apps/api/src/generated
+
+# Uploaded files and other local runtime state
+**/var
+**/uploads
+.azurite-tls
+
+# Tests: run by CI, not shipped, and kept out so editing one does not invalidate the build cache
+apps/api/test
+**/*.spec.ts
+**/*.test.ts
+**/*.test.tsx
+**/vitest.config.*
+**/src/testing
+
+# Repository metadata, documentation, reports and tooling the images do not use
+.git
+.github
+.semgrep
+.vscode
+.idea
+docs
+report
+scripts
+**/*.md
+**/*.log
+
+# Container definitions themselves
+**/Dockerfile*
+**/.dockerignore
+docker-compose*.yml
