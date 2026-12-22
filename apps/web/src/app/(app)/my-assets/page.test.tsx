@@ -1,8 +1,14 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AssetReturn, Assignment, MaintenanceRequest, Transfer } from '@/lib/api-types';
+import type {
+  AssetReturn,
+  Assignment,
+  MaintenanceRequest,
+  MyLicense,
+  Transfer,
+} from '@/lib/api-types';
 import { apiError } from '@/testing/fetch-mock';
-import { mockApi, pageOf, params, renderPage, reply } from '@/testing/page-harness';
+import { mockApi, pageOf, params, renderPage, reply, userWith } from '@/testing/page-harness';
 import MyAssetsPage from './page';
 
 vi.mock('next/navigation', async () => (await import('@/testing/page-harness')).navigation);
@@ -143,6 +149,16 @@ const acknowledgedReturn: AssetReturn = {
   acknowledgedAt: '2026-12-05T12:00:00.000Z',
 };
 
+const licence: MyLicense = {
+  id: '00000000-0000-4000-8000-00000000e701',
+  name: 'Office Suite',
+  publisher: 'Contoso',
+  type: 'subscription',
+  expiryDate: '2027-12-31',
+  state: 'active',
+  assignedAt: '2026-12-03T10:00:00.000Z',
+};
+
 describe('my assets page', () => {
   it('lists my allocations, incoming transfers and returns with what I can acknowledge', async () => {
     const api = mockApi({
@@ -150,6 +166,7 @@ describe('my assets page', () => {
       '/me/returns': pageOf([unacknowledgedReturn, acknowledgedReturn]),
       '/me/transfers': pageOf([incoming]),
       '/me/maintenance-requests': pageOf([ticket]),
+      '/me/software-licenses': pageOf([licence]),
     });
 
     await renderPage(MyAssetsPage({ searchParams: params({}) }));
@@ -173,6 +190,10 @@ describe('my assets page', () => {
     expect(
       screen.getByRole('link', { name: 'AST-PRINTER-000009 · Test printer' }).getAttribute('href'),
     ).toBe(`/maintenance/${ticket.id}`);
+    const licences = within(screen.getByRole('table', { name: 'My software licences' }));
+    expect(licences.getByText('Office Suite')).toBeTruthy();
+    expect(licences.getByText('31 Dec 2027')).toBeTruthy();
+    expect(licences.getByRole('columnheader', { name: 'Assigned' })).toBeTruthy();
     // Only active allocations can be reported, and this one still waits for acknowledgement.
     expect(screen.queryByRole('form', { name: 'Report a problem' })).toBeNull();
   });
@@ -183,6 +204,7 @@ describe('my assets page', () => {
       '/me/returns': pageOf([]),
       '/me/transfers': pageOf([]),
       '/me/maintenance-requests': pageOf([]),
+      '/me/software-licenses': pageOf([]),
     });
 
     await renderPage(MyAssetsPage({ searchParams: params({ page: '2' }) }));
@@ -190,6 +212,7 @@ describe('my assets page', () => {
     expect(api.paths).toContain('/me/assignments?page=2&pageSize=20');
     expect(screen.getByText('No assets allocated to you')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Incoming transfers' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'My software licences' })).toBeNull();
     expect(screen.getByText('You have not returned any assets.')).toBeTruthy();
   });
 
@@ -199,6 +222,7 @@ describe('my assets page', () => {
       '/me/returns': reply(403, apiError('FORBIDDEN')),
       '/me/transfers': reply(403, apiError('FORBIDDEN')),
       '/me/maintenance-requests': reply(403, apiError('FORBIDDEN')),
+      '/me/software-licenses': reply(403, apiError('FORBIDDEN')),
     });
 
     await renderPage(MyAssetsPage({ searchParams: params({}) }));
@@ -219,6 +243,7 @@ describe('my assets page', () => {
       '/me/returns': pageOf([]),
       '/me/transfers': pageOf([]),
       '/me/maintenance-requests': pageOf([]),
+      '/me/software-licenses': pageOf([]),
     });
 
     await renderPage(MyAssetsPage({ searchParams: params({}) }));
@@ -229,11 +254,39 @@ describe('my assets page', () => {
   });
 
   it('says access is denied on a 403, without reading returns or transfers', async () => {
-    const api = mockApi({ '/me/assignments': reply(403, apiError('FORBIDDEN')) });
+    const api = mockApi({
+      '/me/assignments': reply(403, apiError('FORBIDDEN')),
+      '/auth/me': userWith([]),
+    });
 
     await renderPage(MyAssetsPage({ searchParams: params({}) }));
 
     expect(screen.getByText('You do not have access to this page')).toBeTruthy();
-    expect(api.paths).toEqual(['/me/assignments?page=1&pageSize=20']);
+    expect(api.paths).toEqual(['/me/assignments?page=1&pageSize=20', '/auth/me']);
+  });
+
+  it('explains a 403 caused by an account with no employee record', async () => {
+    mockApi({
+      '/me/assignments': reply(403, apiError('FORBIDDEN')),
+      '/auth/me': userWith(['assets.read.own'], null),
+    });
+
+    await renderPage(MyAssetsPage({ searchParams: params({}) }));
+
+    expect(screen.getByRole('heading', { name: 'My assets' })).toBeTruthy();
+    expect(screen.getByText("Your account isn't linked to an employee record")).toBeTruthy();
+    expect(screen.getByText(/Ask an administrator to link your account/)).toBeTruthy();
+    expect(screen.queryByText('You do not have access to this page')).toBeNull();
+  });
+
+  it('still says access is denied without the permission, linked or not', async () => {
+    mockApi({
+      '/me/assignments': reply(403, apiError('FORBIDDEN')),
+      '/auth/me': userWith([], null),
+    });
+
+    await renderPage(MyAssetsPage({ searchParams: params({}) }));
+
+    expect(screen.getByText('You do not have access to this page')).toBeTruthy();
   });
 });

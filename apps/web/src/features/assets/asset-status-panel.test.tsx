@@ -57,6 +57,28 @@ describe('AssetStatusPanel', () => {
     expect(calls[0]?.body).toMatchObject({ status: 'available', reason: 'Found in storage' });
   });
 
+  it('closes and clears the form after a change, so the next action starts fresh', async () => {
+    mockFetchSequence({ status: 200, body: {} });
+    const { rerender } = render(<AssetStatusPanel asset={asset('available')} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as lost' }));
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Left on a train' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    expect((await screen.findByRole('status')).textContent).toBe('Status changed.');
+    expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
+    expect(screen.queryByLabelText('Reason')).toBeNull();
+
+    // The refreshed page brings the new status: the opposite action is offered, not pre-filled.
+    rerender(
+      <AssetStatusPanel asset={{ ...asset('lost'), updatedAt: '2026-12-03T00:00:00.000Z' }} />,
+    );
+    expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as found' }));
+    expect(screen.getByLabelText('Reason')).toHaveProperty('value', '');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('needs a reason before sending anything', async () => {
     const { calls } = mockFetchSequence({ status: 200, body: {} });
     render(<AssetStatusPanel asset={asset('available')} />);

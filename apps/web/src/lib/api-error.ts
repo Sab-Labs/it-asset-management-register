@@ -54,13 +54,13 @@ const MESSAGES: Readonly<Record<string, string>> = {
   ASSET_NOT_AVAILABLE: 'This asset is no longer available. Reload the page to see who holds it.',
   INVALID_ASSET: 'The asset no longer exists.',
   INVALID_EMPLOYEE: 'Choose an existing employee.',
-  EMPLOYEE_INACTIVE: 'Only an active employee can receive an asset.',
+  EMPLOYEE_INACTIVE: 'Only an active employee can receive an asset or a licence seat.',
   CATEGORY_INACTIVE: "The asset's category is inactive, so it cannot be allocated.",
   INVALID_ALLOCATION_DATE:
     'The allocation date cannot be in the future or before the purchase date.',
   NO_APPROVER:
     "Approval is on, and nobody in this employee's department can approve. Give the department an active Department Manager first.",
-  SELF_ALLOCATION: 'You cannot allocate an asset to yourself.',
+  SELF_ALLOCATION: 'You cannot allocate an asset or a licence seat to yourself.',
   SELF_APPROVAL: 'You cannot decide on an allocation or transfer made to you.',
   SELF_TRANSFER: 'You cannot transfer an asset to yourself.',
   ASSET_NOT_HELD: 'Only an asset someone holds can move to another employee.',
@@ -90,6 +90,15 @@ const MESSAGES: Readonly<Record<string, string>> = {
   TIMEOUT: 'The service took too long to answer. Try again.',
   EMPLOYEE_HOLDS_ASSETS:
     'This employee holds or is about to receive assets. Return or cancel them first.',
+  EMPLOYEE_HOLDS_LICENSES: 'This employee holds software licence seats. Release them first.',
+  INVALID_LICENSE_DATES:
+    'A subscription needs an expiry date that is not before its start; a perpetual licence has none.',
+  LICENSE_CLOSED: 'This licence is closed. Reopen it first.',
+  LICENSE_EXPIRED: 'This licence has expired. Change its expiry date first.',
+  NO_SEATS_FREE: 'Every seat on this licence is in use.',
+  SEAT_ALREADY_HELD: 'This employee already holds a seat on this licence.',
+  SEAT_ALREADY_RELEASED: 'This seat has already been released. Reload the page.',
+  SEATS_IN_USE: 'Seats on this licence are still in use. Release seats first.',
 };
 
 export class ApiError extends Error {

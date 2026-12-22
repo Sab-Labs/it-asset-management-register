@@ -69,6 +69,7 @@ const asset: Asset = {
   remarks: null,
   customValues: { ram: 16, touchscreen: true, docked: false },
   currentAssignment: null,
+  photoDocumentId: null,
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-02T10:00:00.000Z',
 };
@@ -310,6 +311,33 @@ describe('asset record page', () => {
     expect(fetched(api.paths, '/departments')).toBe(false);
     expect(fetched(api.paths, '/locations')).toBe(false);
     expect(fetched(api.paths, '/asset-categories')).toBe(false);
+  });
+
+  it('shows the photo at the top, with an upload beside it for a manager (DOC-7)', async () => {
+    const photoDocumentId = '00000000-0000-4000-8000-00000000f602';
+    mockApi(
+      routes({ [`/assets/${ID}`]: { ...asset, photoDocumentId } }, [
+        'assets.read',
+        'assets.manage',
+      ]),
+    );
+
+    await renderPage(AssetPage(props));
+
+    expect(screen.getByRole('img', { name: 'Photo of Test laptop' }).getAttribute('src')).toContain(
+      `/api/v1/assets/${ID}/documents/${photoDocumentId}/view`,
+    );
+    expect(screen.getByRole('form', { name: 'Asset photo' })).toBeTruthy();
+  });
+
+  it('shows the category icon and no upload to a reader of an asset without a photo', async () => {
+    mockApi(routes({}, ['assets.read']));
+
+    await renderPage(AssetPage(props));
+
+    expect(screen.getByRole('heading', { name: 'Photo' })).toBeTruthy();
+    expect(screen.getByText('No photo yet. The icon shows the category: Laptop.')).toBeTruthy();
+    expect(screen.queryByRole('form', { name: 'Asset photo' })).toBeNull();
   });
 
   it('hides documents from someone who sees the asset only as its holder', async () => {

@@ -1,0 +1,145 @@
+/*
+ * Design tokens for the whole app, in the shadcn/ui naming: semantic colours (background,
+ * foreground, muted, border, ring, ...) that components reference instead of raw palette values.
+ * One neutral family with a faint cool cast, an ink primary, and a single deep-teal accent.
+ *
+ * Each light-dark() pair is the light theme's value, then the dark theme's. The browser picks by
+ * the page's color-scheme, set at the end of this file, so components never name a theme.
+ */
+@theme {
+  --font-sans:
+    'Inter var', 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-mono:
+    'JetBrains Mono', 'Cascadia Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+
+  --color-background: light-dark(oklch(1 0 0), oklch(0.205 0.028 264));
+  --color-foreground: light-dark(oklch(0.2 0.008 264), oklch(0.95 0.006 264));
+  /* The canvas the sidebar sits on and the content panel floats above. */
+  --color-canvas: light-dark(oklch(0.968 0.004 264), oklch(0.165 0.026 264));
+  --color-card: light-dark(oklch(1 0 0), oklch(0.235 0.03 264));
+  --color-muted: light-dark(oklch(0.968 0.003 264), oklch(0.285 0.032 264));
+  --color-muted-foreground: light-dark(oklch(0.5 0.013 264), oklch(0.75 0.02 264));
+  --color-subtle-foreground: light-dark(oklch(0.53 0.012 264), oklch(0.68 0.02 264));
+  --color-border: light-dark(oklch(0.924 0.004 264), oklch(0.33 0.03 264));
+  --color-input: light-dark(oklch(0.885 0.006 264), oklch(0.41 0.03 264));
+
+  --color-primary: light-dark(oklch(0.21 0.008 264), oklch(0.52 0.16 262));
+  --color-primary-hover: light-dark(oklch(0.3 0.01 264), oklch(0.47 0.16 262));
+  --color-primary-foreground: oklch(0.99 0 0);
+
+  /* The single accent: focus, the current page, links and chart bars. */
+  --color-accent: light-dark(oklch(0.52 0.095 190), oklch(0.74 0.1 190));
+  --color-accent-foreground: light-dark(oklch(1 0 0), oklch(0.2 0.03 220));
+  --color-accent-strong: light-dark(oklch(0.44 0.085 192), oklch(0.82 0.09 190));
+  --color-accent-soft: light-dark(oklch(0.962 0.022 188), oklch(0.31 0.045 205));
+  --color-ring: oklch(0.6 0.1 189);
+
+  /*
+   * Meanings: the plain name for dots, icons and outlines, -soft behind text, -foreground for
+   * text on it. Always shown with words, never as colour alone.
+   */
+  --color-success: light-dark(oklch(0.596 0.145 163), oklch(0.76 0.14 163));
+  --color-success-soft: light-dark(oklch(0.979 0.021 166), oklch(0.3 0.05 168));
+  --color-success-foreground: light-dark(oklch(0.432 0.095 167), oklch(0.89 0.08 164));
+  --color-warning: light-dark(oklch(0.666 0.179 58), oklch(0.8 0.15 75));
+  --color-warning-soft: light-dark(oklch(0.987 0.022 95), oklch(0.32 0.05 75));
+  --color-warning-foreground: light-dark(oklch(0.414 0.112 46), oklch(0.9 0.08 85));
+  --color-danger: light-dark(oklch(0.577 0.245 27), oklch(0.72 0.17 24));
+  --color-danger-soft: light-dark(oklch(0.971 0.013 17), oklch(0.31 0.065 20));
+  --color-danger-foreground: light-dark(oklch(0.444 0.177 27), oklch(0.9 0.055 18));
+
+  /* YakkaServices brand field: the splash screen and the sign-in page, alike in both themes. */
+  --color-brand: #0b1730;
+  --color-brand-glow: #2b61c9;
+  --color-brand-light: #a9d0ff;
+
+  --color-destructive: oklch(0.54 0.2 26);
+  --color-destructive-hover: oklch(0.48 0.19 26);
+
+  --shadow-panel:
+    0 1px 2px 0 light-dark(rgb(15 23 42 / 0.04), rgb(0 0 0 / 0.3)),
+    0 0 0 1px light-dark(rgb(15 23 42 / 0.05), rgb(255 255 255 / 0.06));
+  --shadow-raised: 0 1px 3px 0 rgb(15 23 42 / 0.06), 0 1px 2px -1px rgb(15 23 42 / 0.06);
+  --shadow-overlay:
+    0 24px 48px -12px light-dark(rgb(15 23 42 / 0.25), rgb(0 0 0 / 0.6)),
+    0 0 0 1px light-dark(rgb(15 23 42 / 0.06), rgb(255 255 255 / 0.1));
+
+  --animate-dialog-in: dialog-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes shimmer {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.55;
+    }
+  }
+}
+
+@layer base {
+  /* Light unless Dark was chosen. The root layout sets data-theme from the cookie. */
+  :root {
+    color-scheme: light;
+  }
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+  }
+  /* Paper is white, whatever the screen shows. */
+  @media print {
+    :root,
+    :root[data-theme] {
+      color-scheme: light;
+    }
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+  ::selection {
+    background-color: var(--color-accent-soft);
+    color: var(--color-foreground);
+  }
+  @media print {
+    body {
+      background-color: white;
+    }
+  }
+}
+
+/* While the theme changes, everything switches at once instead of fading at its own pace. */
+[data-theme-changing] *,
+[data-theme-changing] *::before,
+[data-theme-changing] *::after {
+  transition: none !important;
+}
+
+/* People who ask for less motion get none: the dialog appears at once and skeletons hold still. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

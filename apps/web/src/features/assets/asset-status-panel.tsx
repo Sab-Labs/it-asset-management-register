@@ -26,6 +26,7 @@ export function AssetStatusPanel({ asset }: AssetStatusPanelProps): ReactNode {
   const [reasonError, setReasonError] = useState<string>();
   const [outcome, setOutcome] = useState<string>();
   const [isBusy, setIsBusy] = useState(false);
+  const [notice, setNotice] = useState<string>();
 
   if (action === undefined) {
     return <Text muted>This asset&apos;s status changes through its workflow.</Text>;
@@ -48,6 +49,11 @@ export function AssetStatusPanel({ asset }: AssetStatusPanelProps): ReactNode {
         reason: trimmed,
         expectedUpdatedAt: asset.updatedAt,
       });
+      // Close and clear the form: the refreshed asset offers the opposite action, which must
+      // start empty rather than inherit this reason and be one click from undoing the change.
+      setIsOpen(false);
+      setReason('');
+      setNotice('Status changed.');
       router.refresh();
     } catch (caught: unknown) {
       setOutcome(describeError(caught));
@@ -59,7 +65,15 @@ export function AssetStatusPanel({ asset }: AssetStatusPanelProps): ReactNode {
   if (!isOpen) {
     return (
       <Inline>
-        <Button onClick={() => setIsOpen(true)}>{action.label}</Button>
+        <Button
+          onClick={() => {
+            setNotice(undefined);
+            setIsOpen(true);
+          }}
+        >
+          {action.label}
+        </Button>
+        {notice === undefined ? null : <Alert tone="success">{notice}</Alert>}
       </Inline>
     );
   }

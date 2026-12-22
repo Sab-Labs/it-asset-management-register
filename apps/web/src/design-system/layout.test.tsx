@@ -126,3 +126,22 @@ describe('Text, Heading, DetailList and CenteredPanel', () => {
     expect(screen.getByText('Status').nextElementSibling?.textContent).toBe('Available');
   });
 });
+
+describe('CenteredPanel tone', () => {
+  it('is plain unless the brand colour is asked for', () => {
+    render(<CenteredPanel>Plain</CenteredPanel>);
+    expect(screen.getByRole('main').dataset.tone).toBe('plain');
+    cleanup();
+
+    render(<CenteredPanel tone="brand">Brand</CenteredPanel>);
+    expect(screen.getByRole('main').dataset.tone).toBe('brand');
+  });
+});
+
+describe('CenteredPanel theme button', () => {
+  it('is on every sign-in style page', () => {
+    render(<CenteredPanel>Sign in</CenteredPanel>);
+
+    expect(screen.getByRole('button', { name: 'Theme' })).toBeTruthy();
+  });
+});

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { hasAnyPermission, safeReturnPath, visibleNavItems } from './navigation';
+import {
+  NAV_ITEMS,
+  accountNavItems,
+  hasAnyPermission,
+  navSections,
+  safeReturnPath,
+  visibleNavItems,
+} from './navigation';
 
 const hrefs = (granted: readonly string[]): readonly string[] =>
   visibleNavItems(granted).map((item) => item.href);
@@ -120,5 +127,54 @@ describe('safeReturnPath', () => {
     'javascript:alert(1)',
   ])('falls back to the dashboard for %s', (path) => {
     expect(safeReturnPath(path)).toBe('/');
+  });
+});
+
+describe('navSections', () => {
+  const sections = (granted: readonly string[]) =>
+    navSections(granted).map((section) => [section.label, section.items.map((item) => item.href)]);
+
+  it('groups the links in a fixed order and leaves out empty groups', () => {
+    expect(sections([])).toEqual([['Overview', ['/']]]);
+    expect(
+      sections(['assets.read', 'assignments.read', 'admin.settings.manage', 'reports.read']),
+    ).toEqual([
+      ['Overview', ['/', '/reports']],
+      ['Inventory', ['/assets', '/warranty']],
+      ['Operations', ['/assignments', '/returns']],
+      ['Administration', ['/settings']],
+    ]);
+  });
+
+  it('gives an employee only their own views and reference data', () => {
+    expect(
+      sections([
+        'assets.read.own',
+        'notifications.read',
+        'departments.read',
+        'locations.read',
+        'categories.read',
+      ]),
+    ).toEqual([
+      ['Overview', ['/', '/my-assets', '/notifications']],
+      ['Administration', ['/departments', '/locations', '/asset-categories']],
+    ]);
+  });
+
+  it('gives a technician maintenance under Operations and no Inventory group', () => {
+    const technician = sections(['maintenance.work', 'reports.maintenance']);
+    expect(technician).toEqual([
+      ['Overview', ['/', '/reports']],
+      ['Operations', ['/maintenance']],
+    ]);
+  });
+
+  it('puts every link in exactly one place, with the profile kept for the account area', () => {
+    const everything = NAV_ITEMS.flatMap((item) => item.anyOf);
+    const grouped = navSections(everything).flatMap((section) => section.items);
+    const account = accountNavItems(everything);
+    expect(account.map((item) => item.href)).toEqual(['/profile']);
+    expect(grouped.length + account.length).toBe(NAV_ITEMS.length);
+    expect(new Set(grouped.map((item) => item.href)).size).toBe(grouped.length);
   });
 });

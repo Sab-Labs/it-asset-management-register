@@ -68,6 +68,7 @@ const ASSET: Asset = {
   remarks: null,
   customValues: { ramGb: 16 },
   currentAssignment: null,
+  photoDocumentId: null,
   createdAt: '2026-12-01T00:00:00.000Z',
   updatedAt: '2026-12-02T00:00:00.000Z',
 };

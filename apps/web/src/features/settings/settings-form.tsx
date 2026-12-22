@@ -1,29 +1,22 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Alert, Button, Checkbox, Field, Form, FormActions, Input, Select } from '@/design-system';
 import { describeError } from '@/lib/api-error';
 import type { OrganizationSettings } from '@/lib/api-types';
 import { apiRequest } from '@/lib/client-api';
 import { formatReminderDays, parseReminderDays } from './reminder-days';
+import type { SettingOptions } from './setting-options';
 
-/** The runtime's lists, plus the current value so a stored choice is never silently dropped. */
-function withCurrent(values: readonly string[], current: string): string[] {
-  return values.includes(current) ? [...values] : [current, ...values];
+export interface SettingsFormProps {
+  readonly settings: OrganizationSettings;
+  /** From settingOptions(), built on the server. */
+  readonly options: SettingOptions;
 }
 
-function currencies(current: string): string[] {
-  return withCurrent(Intl.supportedValuesOf('currency'), current);
-}
-
-function timeZones(current: string): string[] {
-  // Browsers leave UTC out of their list and may name a zone differently from the stored one.
-  return withCurrent(withCurrent(Intl.supportedValuesOf('timeZone'), 'UTC'), current);
-}
-
-export function SettingsForm({ settings }: { readonly settings: OrganizationSettings }): ReactNode {
+export function SettingsForm({ settings, options }: SettingsFormProps): ReactNode {
   const router = useRouter();
   const [name, setName] = useState(settings.name);
   const [currency, setCurrency] = useState(settings.currency);
@@ -36,8 +29,6 @@ export function SettingsForm({ settings }: { readonly settings: OrganizationSett
   const [reminderError, setReminderError] = useState<string>();
   const [outcome, setOutcome] = useState<{ tone: 'success' | 'danger'; text: string }>();
   const [isBusy, setIsBusy] = useState(false);
-  const currencyOptions = useMemo(() => currencies(settings.currency), [settings.currency]);
-  const zoneOptions = useMemo(() => timeZones(settings.timeZone), [settings.timeZone]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -90,7 +81,7 @@ export function SettingsForm({ settings }: { readonly settings: OrganizationSett
             value={currency}
             onChange={(event) => setCurrency(event.currentTarget.value)}
           >
-            {currencyOptions.map((code) => (
+            {options.currencies.map((code) => (
               <option key={code} value={code}>
                 {code}
               </option>
@@ -105,7 +96,7 @@ export function SettingsForm({ settings }: { readonly settings: OrganizationSett
             value={timeZone}
             onChange={(event) => setTimeZone(event.currentTarget.value)}
           >
-            {zoneOptions.map((zone) => (
+            {options.timeZones.map((zone) => (
               <option key={zone} value={zone}>
                 {zone}
               </option>

@@ -23,6 +23,7 @@ describe('notificationHref (NOT-F02)', () => {
       ['transfer', '/transfers/e-1'],
       ['maintenance_request', '/maintenance/e-1'],
       ['amc_contract', '/assets/a-1'],
+      ['software_license', '/assets/licences/e-1'],
     ];
     for (const [entityType, href] of cases) {
       expect(notificationHref({ ...base, entityType })).toBe(href);

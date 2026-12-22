@@ -38,12 +38,21 @@ describe('signed-in layout', () => {
     expect(screen.getByText('Test Person')).toBeTruthy();
     expect(screen.getByText('Asset Manager, Auditor')).toBeTruthy();
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    for (const label of ['Dashboard', 'Assets', 'Users', 'My profile']) {
+    for (const label of ['Dashboard', 'Assets', 'Users']) {
       expect(within(nav).getByRole('link', { name: label })).toBeTruthy();
     }
     for (const label of ['Assignments', 'Departments', 'Settings']) {
       expect(within(nav).queryByRole('link', { name: label })).toBeNull();
     }
+    // Groups with nothing the user may open are left out.
+    for (const group of ['Overview', 'Inventory', 'Administration']) {
+      expect(within(nav).getByRole('list', { name: group })).toBeTruthy();
+    }
+    expect(within(nav).queryByRole('list', { name: 'Operations' })).toBeNull();
+    // The profile sits with the account's name and sign-out, not in a group.
+    const account = screen.getByRole('navigation', { name: 'Account' });
+    expect(within(account).getByRole('link', { name: 'My profile' })).toBeTruthy();
+    expect(within(nav).queryByRole('link', { name: 'My profile' })).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Sign out' }).length).toBeGreaterThan(0);
   });
 
@@ -83,6 +92,35 @@ describe('signed-in layout', () => {
     expect(api.paths).not.toContain('/notifications/unread-count');
   });
 
+  it('shows the organization name under the app name', async () => {
+    const api = mockApi({
+      '/auth/me': userWith(['settings.read']),
+      '/settings': { name: 'Northwind Synthetic Ltd' },
+    });
+
+    await renderPage(SignedInLayout({ children: body }));
+
+    expect(api.paths).toContain('/settings');
+    expect(screen.getByText('Northwind Synthetic Ltd')).toBeTruthy();
+    expect(screen.queryByText('Lifecycle and inventory')).toBeNull();
+  });
+
+  it('falls back to the tagline when the settings cannot be read', async () => {
+    mockApi({
+      '/auth/me': userWith(['settings.read']),
+      '/settings': reply(503, apiError('SERVICE_UNAVAILABLE')),
+    });
+    await renderPage(SignedInLayout({ children: body }));
+    expect(screen.getByText('Lifecycle and inventory')).toBeTruthy();
+    expect(screen.getByText('Page body')).toBeTruthy();
+    cleanup();
+
+    const api = mockApi({ '/auth/me': userWith(['assets.read']) });
+    await renderPage(SignedInLayout({ children: body }));
+    expect(api.paths).not.toContain('/settings');
+    expect(screen.getByText('Lifecycle and inventory')).toBeTruthy();
+  });
+
   it('labels a user without an employee record by email', async () => {
     mockApi({ '/auth/me': userWith([], null) });
 
@@ -113,5 +151,38 @@ describe('signed-in layout', () => {
     mockApi({ '/auth/me': reply(503, apiError('SERVICE_UNAVAILABLE')) });
 
     await expect(SignedInLayout({ children: body })).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('shows the organization logo in the sidebar, and the default mark without one (BRAND-1)', async () => {
+    const url = '/api/v1/settings/logo?v=0123456789abcdef';
+    const api = mockApi({
+      '/auth/me': userWith([]),
+      '/settings/branding': {
+        logo: { url, contentType: 'image/png', sizeBytes: 100, uploadedAt: '' },
+      },
+    });
+    await renderPage(SignedInLayout({ children: body }));
+    expect(api.paths).toContain('/settings/branding');
+    const marks = screen.getAllByTestId('organization-logo');
+    expect(marks.length).toBeGreaterThan(0);
+    for (const mark of marks) {
+      expect(mark.querySelector('img')?.getAttribute('src')).toBe(url);
+    }
+    cleanup();
+
+    mockApi({ '/auth/me': userWith([]), '/settings/branding': { logo: null } });
+    await renderPage(SignedInLayout({ children: body }));
+    expect(screen.queryByTestId('organization-logo')).toBeNull();
+    expect(screen.getByText('Page body')).toBeTruthy();
+    cleanup();
+
+    // A failed read only costs the logo; the page still loads.
+    mockApi({
+      '/auth/me': userWith([]),
+      '/settings/branding': reply(500, apiError('INTERNAL_ERROR')),
+    });
+    await renderPage(SignedInLayout({ children: body }));
+    expect(screen.queryByTestId('organization-logo')).toBeNull();
+    expect(screen.getByText('Page body')).toBeTruthy();
   });
 });

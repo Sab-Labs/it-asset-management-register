@@ -21,7 +21,7 @@ export function SignOutButton(): ReactNode {
   }
 
   return (
-    <Button variant="secondary" isBusy={isBusy} onClick={() => void signOut()}>
+    <Button variant="ghost" icon="logOut" isBusy={isBusy} onClick={() => void signOut()}>
       Sign out
     </Button>
   );

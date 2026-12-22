@@ -60,3 +60,45 @@ describe('StatTile', () => {
     ]);
   });
 });
+
+describe('StatTile attention states', () => {
+  it('always says in words why a figure is highlighted', () => {
+    render(
+      <StatGrid size="primary">
+        <StatTile
+          size="primary"
+          label="Warranty expiring"
+          value={4}
+          hint="Within the reminder window"
+          alert={{ tone: 'attention', text: 'Renew or replace soon' }}
+        />
+        <StatTile
+          size="compact"
+          label="Warranty expired"
+          value={1}
+          alert={{ tone: 'critical', text: 'Out of warranty' }}
+        />
+      </StatGrid>,
+    );
+
+    const values = screen.getAllByRole('definition').map((value) => value.textContent);
+    expect(values).toEqual([
+      '4',
+      'Renew or replace soon',
+      'Within the reminder window',
+      '1',
+      'Out of warranty',
+    ]);
+  });
+
+  it('shows only the label and value when nothing needs attention', () => {
+    render(
+      <StatGrid size="compact">
+        <StatTile size="compact" label="Available" value={3} />
+      </StatGrid>,
+    );
+
+    expect(screen.getByRole('term').textContent).toBe('Available');
+    expect(screen.getAllByRole('definition').map((value) => value.textContent)).toEqual(['3']);
+  });
+});

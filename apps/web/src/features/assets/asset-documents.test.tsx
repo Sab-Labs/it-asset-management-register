@@ -81,6 +81,20 @@ describe('AssetDocuments list', () => {
     expect(screen.getByText('3.0 MB')).toBeTruthy();
   });
 
+  it('marks a file a rescan found infected, and never offers it for download (H-02)', () => {
+    render(
+      <AssetDocuments
+        assetId="a-1"
+        canManage={false}
+        documents={[document({ id: 'd-3', name: 'Bad.pdf', scanStatus: 'infected' })]}
+      />,
+    );
+
+    expect(screen.getByText('Malware found')).toBeTruthy();
+    expect(screen.queryByText('Awaiting scan')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Download Bad.pdf' })).toBeNull();
+  });
+
   it('says so when there are no documents', () => {
     render(<AssetDocuments assetId="a-1" canManage={false} documents={[]} />);
 
@@ -200,5 +214,76 @@ describe('AssetDocuments on a maintenance ticket (MNR-F06)', () => {
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]?.url).toBe(`/api/v1${BASE}`);
     expect(calls[0]?.form?.get('kind')).toBe('service_report');
+  });
+});
+
+describe('AssetDocuments images (DOC-6)', () => {
+  const image = (changes: Partial<AssetDocument> = {}) =>
+    document({ kind: 'image', name: 'Front.png', contentType: 'image/png', ...changes });
+
+  it('shows clean images as pictures from the view address', () => {
+    render(
+      <AssetDocuments
+        assetId="a-1"
+        canManage={false}
+        documents={[image({ id: 'i-1' }), document({ id: 'd-1' })]}
+      />,
+    );
+
+    const gallery = screen.getByRole('list', { name: 'Asset images' });
+    expect(within(gallery).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(gallery).getByRole('img', { name: 'Front.png' }).getAttribute('src')).toBe(
+      '/api/v1/assets/a-1/documents/i-1/view',
+    );
+  });
+
+  it('shows no picture of an image awaiting its scan or found infected, and says so', () => {
+    render(
+      <AssetDocuments
+        assetId="a-1"
+        canManage={false}
+        documents={[
+          image({ id: 'i-1', scanStatus: 'quarantined' }),
+          image({ id: 'i-2', scanStatus: 'quarantined' }),
+          image({ id: 'i-3', scanStatus: 'infected' }),
+        ]}
+      />,
+    );
+
+    expect(screen.queryByRole('list', { name: 'Asset images' })).toBeNull();
+    expect(screen.getByText('2 images are waiting for their malware scan.')).toBeTruthy();
+  });
+
+  it('says one image is waiting, in the singular', () => {
+    render(
+      <AssetDocuments
+        assetId="a-1"
+        canManage={false}
+        documents={[image({ id: 'i-1' }), image({ id: 'i-2', scanStatus: 'quarantined' })]}
+      />,
+    );
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByText('1 image is waiting for its malware scan.')).toBeTruthy();
+  });
+
+  it('shows no gallery without images', () => {
+    render(<AssetDocuments assetId="a-1" canManage={false} documents={[document()]} />);
+
+    expect(screen.queryByRole('list', { name: 'Asset images' })).toBeNull();
+    expect(screen.queryByText(/waiting for (its|their) malware scan/)).toBeNull();
+  });
+
+  it("shows no gallery for a maintenance ticket's documents", () => {
+    render(
+      <AssetDocuments
+        assetId="a-1"
+        basePath="/maintenance-requests/m-1/documents"
+        canManage={false}
+        documents={[image({ id: 'i-1' })]}
+      />,
+    );
+
+    expect(screen.queryByRole('list', { name: 'Asset images' })).toBeNull();
   });
 });

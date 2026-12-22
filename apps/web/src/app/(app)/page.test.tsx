@@ -90,18 +90,32 @@ describe('dashboard page', () => {
 
     expect(paths).toContain('/dashboard');
     expect(screen.getByRole('heading', { name: 'Welcome, Test Person' })).toBeTruthy();
-    expect(screen.getByText('Figures for the whole organization. As of 2026-12-15.')).toBeTruthy();
-    const tiles = screen.getAllByRole('term').map((term) => term.textContent);
-    expect(tiles).toEqual([
+    expect(screen.getByText('Organization-wide asset overview as of 15 Dec 2026.')).toBeTruthy();
+    // The four lead figures come first, in their own group; the rest follow in a quieter row.
+    const [primary, secondary] = document.querySelectorAll('dl');
+    const termsOf = (list: HTMLElement | undefined) =>
+      list === undefined
+        ? []
+        : within(list)
+            .getAllByRole('term')
+            .map((term) => term.textContent);
+    expect(termsOf(primary)).toEqual([
       'Total assets',
-      'Available',
       'Assigned',
       'In maintenance',
+      'Warranty expiring',
+    ]);
+    expect(termsOf(secondary)).toEqual([
+      'Available',
       'Retired',
       'Lost or damaged',
-      'Warranty expiring',
       'Warranty expired',
     ]);
+    // Colour is never the only signal: each highlighted figure says why in words.
+    expect(screen.getByText('Renew or replace soon')).toBeTruthy();
+    expect(screen.getByText('Needs follow-up')).toBeTruthy();
+    expect(screen.getByText('Out of warranty')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Breakdowns' })).toBeTruthy();
     for (const name of [
       'Assets by status',
       'Warranty time left',
@@ -134,9 +148,7 @@ describe('dashboard page', () => {
     await renderPage(DashboardPage());
 
     expect(
-      screen.getByText(
-        'Figures for your department and the assets its people hold. As of 2026-12-15.',
-      ),
+      screen.getByText('Asset overview for your department and its team as of 15 Dec 2026.'),
     ).toBeTruthy();
     expect(screen.queryByRole('table', { name: 'Purchase cost per month' })).toBeNull();
     expect(screen.queryByText(/have no purchase date/)).toBeNull();
@@ -173,6 +185,55 @@ describe('dashboard page', () => {
 
     expect(screen.getByRole('heading', { name: 'Open maintenance requests' })).toBeTruthy();
     expect(screen.queryByText('Assigned to me')).toBeNull();
+  });
+
+  it('highlights no figure when nothing needs attention', async () => {
+    mockApi({
+      '/auth/me': MANAGER,
+      '/dashboard': dashboard({
+        summary: {
+          total: 3,
+          available: 3,
+          assigned: 0,
+          maintenance: 0,
+          retired: 0,
+          lostOrDamaged: 0,
+          warrantyExpiring: 0,
+          warrantyExpired: 0,
+        },
+      }),
+    });
+
+    await renderPage(DashboardPage());
+
+    for (const text of ['Renew or replace soon', 'Needs follow-up', 'Out of warranty']) {
+      expect(screen.queryByText(text)).toBeNull();
+    }
+  });
+
+  it('keeps open repair work in view when no assets are (DSH-F03, DSH-F05)', async () => {
+    mockApi({
+      '/auth/me': userWith(['maintenance.work']),
+      '/dashboard': dashboard({
+        summary: {
+          total: 0,
+          available: 0,
+          assigned: 0,
+          maintenance: 0,
+          retired: 0,
+          lostOrDamaged: 0,
+          warrantyExpiring: 0,
+          warrantyExpired: 0,
+        },
+        maintenance: { open: 2, assigned: 1, inProgress: 0, pendingParts: 0, assignedToMe: 1 },
+      }),
+    });
+
+    await renderPage(DashboardPage());
+
+    expect(screen.getByText('No assets to show')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Open maintenance requests' })).toBeTruthy();
+    expect(screen.getByText('Assigned to me')).toBeTruthy();
   });
 
   it('hides the maintenance panel when there is none (DSH-F03)', async () => {
@@ -220,7 +281,7 @@ describe('dashboard page', () => {
 
     await renderPage(DashboardPage());
 
-    expect(screen.getByRole('heading', { name: 'Welcome, person@example.test' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Welcome, Person' })).toBeTruthy();
     expect(screen.getByText('No assets to show')).toBeTruthy();
     expect(screen.queryByRole('figure')).toBeNull();
   });

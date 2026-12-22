@@ -21,7 +21,11 @@ export function RecordHeader({
       <PageHeader
         title={title}
         description={description}
-        actions={<ButtonLink href={backHref}>{backLabel}</ButtonLink>}
+        actions={
+          <ButtonLink href={backHref} icon="arrowLeft">
+            {backLabel}
+          </ButtonLink>
+        }
       />
       {justCreated ? <Alert tone="success">Created.</Alert> : null}
     </>

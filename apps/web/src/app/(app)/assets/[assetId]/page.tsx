@@ -1,6 +1,18 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { Card, DataTable, DetailList, EmptyState, Stack, Text, TextLink } from '@/design-system';
+import {
+  Card,
+  DataTable,
+  DetailList,
+  EmptyState,
+  MediaRow,
+  RecordAside,
+  RecordLayout,
+  RecordMain,
+  Stack,
+  Text,
+  TextLink,
+} from '@/design-system';
 import { AssetDocuments } from '@/features/assets/asset-documents';
 import { AssetForm } from '@/features/assets/asset-form';
 import {
@@ -9,6 +21,8 @@ import {
   formatMoney,
   STATUS_LABELS,
 } from '@/features/assets/asset-format';
+import { AssetPhotoUpload } from '@/features/assets/asset-photo-upload';
+import { AssetPicture } from '@/features/assets/asset-picture';
 import { AssetStatusBadge } from '@/features/assets/asset-status-badge';
 import { AssetStatusPanel } from '@/features/assets/asset-status-panel';
 import { AllocateForm } from '@/features/assignments/allocate-form';
@@ -147,198 +161,220 @@ export default async function AssetPage({
         backLabel="Back to assets"
         justCreated={false}
       />
-      <Card title="Details">
-        <DetailList
-          items={[
-            { label: 'Asset tag', value: asset.assetTag },
-            { label: 'Status', value: <AssetStatusBadge status={asset.status} /> },
-            { label: 'Category', value: asset.category.name },
-            { label: 'Condition', value: CONDITION_LABELS[asset.condition] },
-            { label: 'Manufacturer', value: text(asset.manufacturer) },
-            { label: 'Model', value: text(asset.model) },
-            { label: 'Serial number', value: text(asset.serialNumber) },
-            { label: 'Purchase date', value: formatDate(asset.purchaseDate) },
-            { label: 'Purchase cost', value: formatMoney(asset.purchaseCost, currency) },
-            { label: 'Vendor', value: text(asset.vendor) },
-            { label: 'Invoice number', value: text(asset.invoiceNumber) },
-            { label: 'Warranty start', value: formatDate(asset.warrantyStartDate) },
-            { label: 'Warranty end', value: formatDate(asset.warrantyEndDate) },
-            { label: 'Warranty provider', value: text(asset.warrantyProvider) },
-            { label: 'Warranty reference', value: text(asset.warrantyReference) },
-            { label: 'AMC details', value: text(asset.amcDetails) },
-            { label: 'Location', value: asset.location?.name ?? '—' },
-            { label: 'Department', value: asset.department?.name ?? '—' },
-            { label: 'Description', value: text(asset.description) },
-            { label: 'Remarks', value: text(asset.remarks) },
-            ...customEntries.map(([key, value]) => ({
-              label: key,
-              value: typeof value === 'boolean' ? (value ? 'Yes' : 'No') : String(value),
-            })),
-            { label: 'Registered', value: formatDateTime(asset.createdAt) },
-          ]}
-        />
-      </Card>
-      <Card title="Assignment" description="Who holds the asset, and at what stage.">
-        <AssignmentPanel
-          asset={asset}
-          canAllocate={canAllocate}
-          today={today}
-          userEmployeeId={user.employee?.id}
-        />
-      </Card>
-      {canTransfer ? (
-        <Card
-          title="Transfer"
-          description="Move the asset to another employee, department or location."
-        >
-          <TransferPanel asset={asset} today={today} userEmployeeId={user.employee?.id} />
-        </Card>
-      ) : null}
-      {transfers === null ? null : (
-        <Card title="Transfers" description="Transfers of this asset, newest first.">
-          {!transfers.ok || transfers.data.items.length === 0 ? (
-            <Text muted>No transfers yet.</Text>
-          ) : (
-            <DataTable
-              caption="Transfers of this asset"
-              rows={transfers.data.items}
-              rowKey={(transfer) => transfer.id}
-              columns={[
-                {
-                  header: 'Transfer',
-                  cell: (transfer) => (
-                    <TextLink href={`/transfers/${transfer.id}`}>
-                      {TRANSFER_KIND_LABELS[transfer.kind]}
-                    </TextLink>
-                  ),
-                },
-                { header: 'From', cell: (transfer) => describeMove(transfer).from },
-                { header: 'To', cell: (transfer) => describeMove(transfer).to },
-                {
-                  header: 'Status',
-                  cell: (transfer) => <TransferStatusBadge status={transfer.status} />,
-                },
-                {
-                  header: 'Date',
-                  cell: (transfer) => formatDate(transfer.transferDate),
-                  muted: true,
-                },
+      <RecordLayout>
+        <RecordMain>
+          <Card title="Photo">
+            <MediaRow media={<AssetPicture asset={asset} size="lg" />}>
+              {asset.photoDocumentId === null ? (
+                <Text muted>
+                  {`No photo yet. The icon shows the category: ${asset.category.name}.`}
+                </Text>
+              ) : null}
+              {canManage ? <AssetPhotoUpload assetId={asset.id} /> : null}
+            </MediaRow>
+          </Card>
+          <Card title="Details">
+            <DetailList
+              items={[
+                { label: 'Asset tag', value: asset.assetTag },
+                { label: 'Status', value: <AssetStatusBadge status={asset.status} /> },
+                { label: 'Category', value: asset.category.name },
+                { label: 'Condition', value: CONDITION_LABELS[asset.condition] },
+                { label: 'Manufacturer', value: text(asset.manufacturer) },
+                { label: 'Model', value: text(asset.model) },
+                { label: 'Serial number', value: text(asset.serialNumber) },
+                { label: 'Purchase date', value: formatDate(asset.purchaseDate) },
+                { label: 'Purchase cost', value: formatMoney(asset.purchaseCost, currency) },
+                { label: 'Vendor', value: text(asset.vendor) },
+                { label: 'Invoice number', value: text(asset.invoiceNumber) },
+                { label: 'Warranty start', value: formatDate(asset.warrantyStartDate) },
+                { label: 'Warranty end', value: formatDate(asset.warrantyEndDate) },
+                { label: 'Warranty provider', value: text(asset.warrantyProvider) },
+                { label: 'Warranty reference', value: text(asset.warrantyReference) },
+                { label: 'AMC details', value: text(asset.amcDetails) },
+                { label: 'Location', value: asset.location?.name ?? '—' },
+                { label: 'Department', value: asset.department?.name ?? '—' },
+                { label: 'Description', value: text(asset.description) },
+                { label: 'Remarks', value: text(asset.remarks) },
+                ...customEntries.map(([key, value]) => ({
+                  label: key,
+                  value: typeof value === 'boolean' ? (value ? 'Yes' : 'No') : String(value),
+                })),
+                { label: 'Registered', value: formatDateTime(asset.createdAt) },
               ]}
             />
+          </Card>
+          {canManage && canChange ? (
+            <Card
+              collapsible
+              title="Edit asset"
+              description="The tag, category and status cannot be edited here."
+            >
+              <EditForm asset={asset} />
+            </Card>
+          ) : null}
+          {lifecycle.ok ? <LifecycleCard lifecycle={lifecycle.data} /> : null}
+          {maintenance === null && !canReport ? null : (
+            <Card title="Maintenance" description="Repair requests for this asset, newest first.">
+              <Stack>
+                {maintenance === null ? null : !maintenance.ok ||
+                  maintenance.data.items.length === 0 ? (
+                  <Text muted>No maintenance requests yet.</Text>
+                ) : (
+                  <DataTable
+                    caption="Maintenance requests for this asset"
+                    rows={maintenance.data.items}
+                    rowKey={(record) => record.id}
+                    columns={[
+                      {
+                        header: 'Problem',
+                        cell: (record) => (
+                          <TextLink href={`/maintenance/${record.id}`}>
+                            {record.issueDescription}
+                          </TextLink>
+                        ),
+                      },
+                      {
+                        header: 'Priority',
+                        cell: (record) => MAINTENANCE_PRIORITY_LABELS[record.priority],
+                      },
+                      {
+                        header: 'Status',
+                        cell: (record) => <MaintenanceStatusBadge status={record.status} />,
+                      },
+                      {
+                        header: 'Reported',
+                        cell: (record) => formatDateTime(record.createdAt),
+                        muted: true,
+                      },
+                    ]}
+                  />
+                )}
+                {canReport ? <ReportProblemForm assetId={asset.id} /> : null}
+              </Stack>
+            </Card>
           )}
-        </Card>
-      )}
-      {maintenance === null && !canReport ? null : (
-        <Card title="Maintenance" description="Repair requests for this asset, newest first.">
-          <Stack>
-            {maintenance === null ? null : !maintenance.ok ||
-              maintenance.data.items.length === 0 ? (
-              <Text muted>No maintenance requests yet.</Text>
+          {transfers === null ? null : (
+            <Card title="Transfers" description="Transfers of this asset, newest first.">
+              {!transfers.ok || transfers.data.items.length === 0 ? (
+                <Text muted>No transfers yet.</Text>
+              ) : (
+                <DataTable
+                  caption="Transfers of this asset"
+                  rows={transfers.data.items}
+                  rowKey={(transfer) => transfer.id}
+                  columns={[
+                    {
+                      header: 'Transfer',
+                      cell: (transfer) => (
+                        <TextLink href={`/transfers/${transfer.id}`}>
+                          {TRANSFER_KIND_LABELS[transfer.kind]}
+                        </TextLink>
+                      ),
+                    },
+                    { header: 'From', cell: (transfer) => describeMove(transfer).from },
+                    { header: 'To', cell: (transfer) => describeMove(transfer).to },
+                    {
+                      header: 'Status',
+                      cell: (transfer) => <TransferStatusBadge status={transfer.status} />,
+                    },
+                    {
+                      header: 'Date',
+                      cell: (transfer) => formatDate(transfer.transferDate),
+                      muted: true,
+                    },
+                  ]}
+                />
+              )}
+            </Card>
+          )}
+          {documents === null ? null : (
+            <Card
+              title="Documents"
+              description="Images are shown here, and files can be downloaded, once they pass a malware scan."
+            >
+              <AssetDocuments
+                assetId={asset.id}
+                documents={documents.ok ? documents.data : []}
+                canManage={canManage}
+              />
+            </Card>
+          )}
+          <Card title="History">
+            {!history.ok || history.data.length === 0 ? (
+              <EmptyState title="No history" description="Status changes appear here." />
             ) : (
               <DataTable
-                caption="Maintenance requests for this asset"
-                rows={maintenance.data.items}
-                rowKey={(record) => record.id}
+                caption="Status history"
+                rows={history.data}
+                rowKey={(entry) => `${entry.createdAt}-${entry.toStatus}`}
                 columns={[
+                  { header: 'When', cell: (entry) => formatDateTime(entry.createdAt) },
                   {
-                    header: 'Problem',
-                    cell: (record) => (
-                      <TextLink href={`/maintenance/${record.id}`}>
-                        {record.issueDescription}
-                      </TextLink>
-                    ),
+                    header: 'Change',
+                    cell: (entry) =>
+                      entry.fromStatus === null
+                        ? `Registered as ${STATUS_LABELS[entry.toStatus]}`
+                        : `${STATUS_LABELS[entry.fromStatus]} → ${STATUS_LABELS[entry.toStatus]}`,
                   },
-                  {
-                    header: 'Priority',
-                    cell: (record) => MAINTENANCE_PRIORITY_LABELS[record.priority],
-                  },
-                  {
-                    header: 'Status',
-                    cell: (record) => <MaintenanceStatusBadge status={record.status} />,
-                  },
-                  {
-                    header: 'Reported',
-                    cell: (record) => formatDateTime(record.createdAt),
-                    muted: true,
-                  },
+                  { header: 'Reason', cell: (entry) => text(entry.reason) },
+                  { header: 'By', cell: (entry) => text(entry.actorEmail), muted: true },
                 ]}
               />
             )}
-            {canReport ? <ReportProblemForm assetId={asset.id} /> : null}
-          </Stack>
-        </Card>
-      )}
-      {warranty === null || !warranty.ok ? null : (
-        <AssetWarrantyCard
-          assetId={asset.id}
-          data={warranty.data}
-          currency={currency}
-          canManage={canChange && hasAnyPermission(user.permissions, ['warranty.manage'])}
-        />
-      )}
-      <RetirementPanel
-        asset={asset}
-        retirement={retirement !== null && retirement.ok ? retirement.data : null}
-        canRetire={canRetire}
-        today={today}
-        currency={currency}
-      />
-      {lifecycle.ok ? <LifecycleCard lifecycle={lifecycle.data} /> : null}
-      {depreciation === null || !depreciation.ok ? null : (
-        <DepreciationCard
-          depreciation={depreciation.data}
-          currency={currency}
-          canManage={canChange && hasAnyPermission(user.permissions, ['depreciation.manage'])}
-        />
-      )}
-      {canManage && canChange ? (
-        <Stack>
-          <Card title="Status" description="Mark the asset lost or found, with a reason.">
-            <AssetStatusPanel asset={asset} />
           </Card>
-          <Card
-            title="Edit asset"
-            description="The tag, category and status cannot be edited here."
-          >
-            <EditForm asset={asset} />
+        </RecordMain>
+        <RecordAside>
+          <Card title="Assignment" description="Who holds the asset, and at what stage.">
+            <AssignmentPanel
+              asset={asset}
+              canAllocate={canAllocate}
+              today={today}
+              userEmployeeId={user.employee?.id}
+            />
           </Card>
-        </Stack>
-      ) : null}
-      {documents === null ? null : (
-        <Card
-          title="Documents"
-          description="Files stay quarantined, and cannot be downloaded, until they pass a malware scan."
-        >
-          <AssetDocuments
-            assetId={asset.id}
-            documents={documents.ok ? documents.data : []}
-            canManage={canManage}
+          {canTransfer ? (
+            <Card
+              collapsible
+              title="Transfer"
+              description="Move the asset to another employee, department or location."
+            >
+              <TransferPanel asset={asset} today={today} userEmployeeId={user.employee?.id} />
+            </Card>
+          ) : null}
+          {warranty === null || !warranty.ok ? null : (
+            <AssetWarrantyCard
+              assetId={asset.id}
+              data={warranty.data}
+              currency={currency}
+              canManage={canChange && hasAnyPermission(user.permissions, ['warranty.manage'])}
+            />
+          )}
+          {depreciation === null || !depreciation.ok ? null : (
+            <DepreciationCard
+              depreciation={depreciation.data}
+              currency={currency}
+              canManage={canChange && hasAnyPermission(user.permissions, ['depreciation.manage'])}
+            />
+          )}
+          {canManage && canChange ? (
+            <Card
+              collapsible
+              title="Status"
+              description="Mark the asset lost or found, with a reason."
+            >
+              <AssetStatusPanel asset={asset} />
+            </Card>
+          ) : null}
+          <RetirementPanel
+            asset={asset}
+            retirement={retirement !== null && retirement.ok ? retirement.data : null}
+            canRetire={canRetire}
+            today={today}
+            currency={currency}
           />
-        </Card>
-      )}
-      <Card title="History">
-        {!history.ok || history.data.length === 0 ? (
-          <EmptyState title="No history" description="Status changes appear here." />
-        ) : (
-          <DataTable
-            caption="Status history"
-            rows={history.data}
-            rowKey={(entry) => `${entry.createdAt}-${entry.toStatus}`}
-            columns={[
-              { header: 'When', cell: (entry) => formatDateTime(entry.createdAt) },
-              {
-                header: 'Change',
-                cell: (entry) =>
-                  entry.fromStatus === null
-                    ? `Registered as ${STATUS_LABELS[entry.toStatus]}`
-                    : `${STATUS_LABELS[entry.fromStatus]} → ${STATUS_LABELS[entry.toStatus]}`,
-              },
-              { header: 'Reason', cell: (entry) => text(entry.reason) },
-              { header: 'By', cell: (entry) => text(entry.actorEmail), muted: true },
-            ]}
-          />
-        )}
-      </Card>
+        </RecordAside>
+      </RecordLayout>
     </>
   );
 }

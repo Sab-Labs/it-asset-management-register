@@ -14,10 +14,12 @@ import {
   Field,
   Form,
   FormActions,
+  ImageGallery,
   Inline,
   Input,
   Select,
   Stack,
+  Text,
 } from '@/design-system';
 import { describeError } from '@/lib/api-error';
 import type { AssetDocument } from '@/lib/api-types';
@@ -56,6 +58,13 @@ export function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** Only clean files can be downloaded; an infected one's bytes are already deleted (H-02). */
+const SCAN_BADGES: Record<AssetDocument['scanStatus'], ReactNode> = {
+  clean: <Badge tone="success">Ready</Badge>,
+  quarantined: <Badge tone="warning">Awaiting scan</Badge>,
+  infected: <Badge tone="danger">Malware found</Badge>,
+};
+
 export function AssetDocuments({
   assetId,
   documents,
@@ -68,6 +77,8 @@ export function AssetDocuments({
   return (
     <Stack>
       {canUpload ? <UploadForm path={base} kinds={uploadKinds} /> : null}
+      {/* Only the asset's own images have a view address; a ticket's documents do not (DOC-6). */}
+      {basePath === undefined ? <AssetImages base={base} documents={documents} /> : null}
       {documents.length === 0 ? (
         <EmptyState
           title="No documents"
@@ -84,12 +95,7 @@ export function AssetDocuments({
             { header: 'Size', cell: (document) => formatSize(document.sizeBytes), muted: true },
             {
               header: 'Status',
-              cell: (document) =>
-                document.scanStatus === 'clean' ? (
-                  <Badge tone="success">Ready</Badge>
-                ) : (
-                  <Badge tone="warning">Awaiting scan</Badge>
-                ),
+              cell: (document) => SCAN_BADGES[document.scanStatus],
             },
             {
               header: 'Uploaded',
@@ -116,6 +122,40 @@ export function AssetDocuments({
             },
           ]}
         />
+      )}
+    </Stack>
+  );
+}
+
+/** Clean images as pictures; an unscanned image is only counted, never shown (DOC-3). */
+function AssetImages({
+  base,
+  documents,
+}: {
+  readonly base: string;
+  readonly documents: readonly AssetDocument[];
+}): ReactNode {
+  const images = documents.filter((document) => document.kind === 'image');
+  const clean = images.filter((document) => document.scanStatus === 'clean');
+  const waiting = images.filter((document) => document.scanStatus === 'quarantined').length;
+  if (clean.length === 0 && waiting === 0) return null;
+  return (
+    <Stack>
+      <ImageGallery
+        label="Asset images"
+        images={clean.map((document) => ({
+          key: document.id,
+          src: `/api/v1${base}/${document.id}/view`,
+          alt: document.name,
+          caption: document.name,
+        }))}
+      />
+      {waiting === 0 ? null : (
+        <Text muted>
+          {waiting === 1
+            ? '1 image is waiting for its malware scan.'
+            : `${String(waiting)} images are waiting for their malware scan.`}
+        </Text>
       )}
     </Stack>
   );

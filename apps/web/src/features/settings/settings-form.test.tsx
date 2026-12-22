@@ -1,7 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OrganizationSettings } from '@/lib/api-types';
 import { apiError, mockFetchSequence } from '@/testing/fetch-mock';
+import { settingOptions } from './setting-options';
 import { SettingsForm } from './settings-form';
 
 const router = { replace: vi.fn(), refresh: vi.fn(), push: vi.fn() };
@@ -20,6 +22,11 @@ const SETTINGS: OrganizationSettings = {
   warrantyReminderDays: [90, 60, 30, 0],
   updatedAt: '2026-12-10T08:00:00.000Z',
 };
+
+/** The form as the settings page gives it: with the options the server listed. */
+function form(settings: OrganizationSettings = SETTINGS) {
+  return <SettingsForm settings={settings} options={settingOptions(settings)} />;
+}
 
 beforeEach(() => {
   router.refresh.mockReset();
@@ -44,7 +51,7 @@ function save(): void {
 
 describe('SettingsForm', () => {
   it('shows the current values in labelled controls', () => {
-    render(<SettingsForm settings={SETTINGS} />);
+    render(form());
 
     expect(input('Organization name').value).toBe('My Organization');
     expect(input('Currency')).toBeInstanceOf(HTMLSelectElement);
@@ -60,14 +67,14 @@ describe('SettingsForm', () => {
   });
 
   it('offers a stored time zone even when the browser lists it under another name', () => {
-    render(<SettingsForm settings={{ ...SETTINGS, timeZone: 'Asia/Kolkata' }} />);
+    render(form({ ...SETTINGS, timeZone: 'Asia/Kolkata' }));
 
     expect(input('Time zone').value).toBe('Asia/Kolkata');
   });
 
   it('sends exactly the editable fields with the copy it was given', async () => {
     const { calls } = mockFetchSequence({ status: 200, body: SETTINGS });
-    render(<SettingsForm settings={SETTINGS} />);
+    render(form());
 
     fireEvent.change(input('Organization name'), { target: { value: '  Synthetic Co ' } });
     fireEvent.change(input('Currency'), { target: { value: 'INR' } });
@@ -95,7 +102,7 @@ describe('SettingsForm', () => {
 
   it('confirms a save and refreshes the page data', async () => {
     mockFetchSequence({ status: 200, body: SETTINGS });
-    render(<SettingsForm settings={SETTINGS} />);
+    render(form());
 
     save();
 
@@ -107,7 +114,7 @@ describe('SettingsForm', () => {
     'refuses reminder days %p without calling the API',
     async (value) => {
       const { calls } = mockFetchSequence({ status: 200, body: SETTINGS });
-      render(<SettingsForm settings={SETTINGS} />);
+      render(form());
 
       fireEvent.change(input('Warranty reminder days'), { target: { value } });
       save();
@@ -126,7 +133,7 @@ describe('SettingsForm', () => {
       status: 400,
       body: { ...apiError('VALIDATION_FAILED'), details: ['name must be shorter'] },
     });
-    render(<SettingsForm settings={SETTINGS} />);
+    render(form());
 
     save();
 
@@ -135,7 +142,7 @@ describe('SettingsForm', () => {
 
   it('asks the user to reload when someone else saved first', async () => {
     mockFetchSequence({ status: 409, body: apiError('STALE_UPDATE') });
-    render(<SettingsForm settings={SETTINGS} />);
+    render(form());
 
     save();
 
@@ -145,7 +152,7 @@ describe('SettingsForm', () => {
 
   it('explains a refused permission', async () => {
     mockFetchSequence({ status: 403, body: apiError('FORBIDDEN') });
-    render(<SettingsForm settings={SETTINGS} />);
+    render(form());
 
     save();
 
@@ -161,7 +168,7 @@ describe('SettingsForm', () => {
         }),
     );
     vi.stubGlobal('fetch', fetchMock);
-    render(<SettingsForm settings={SETTINGS} />);
+    render(form());
 
     save();
     await waitFor(() =>
@@ -175,5 +182,21 @@ describe('SettingsForm', () => {
 
     finish(new Response(JSON.stringify(SETTINGS), { status: 200 }));
     expect(await screen.findByText('Settings saved.')).toBeTruthy();
+  });
+
+  it('keeps the options the server listed when the browser knows fewer', () => {
+    const page = form();
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(page);
+    document.body.append(container);
+    const listed = container.querySelectorAll('option').length;
+    vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue(['EUR']);
+    const onRecoverableError = vi.fn();
+
+    render(page, { container, hydrate: true, onRecoverableError });
+
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(container.querySelectorAll('option')).toHaveLength(listed);
+    container.remove();
   });
 });

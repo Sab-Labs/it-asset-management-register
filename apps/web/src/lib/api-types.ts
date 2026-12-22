@@ -145,6 +145,19 @@ export interface OrganizationSettings {
   readonly updatedAt: string;
 }
 
+/** The organization logo; `url` is same-origin and changes whenever the logo does. */
+export interface OrganizationLogo {
+  readonly url: string;
+  readonly contentType: string;
+  readonly sizeBytes: number;
+  readonly uploadedAt: string;
+}
+
+/** Public: read by the sign-in page and the sidebar. */
+export interface Branding {
+  readonly logo: OrganizationLogo | null;
+}
+
 export type AssetStatus =
   'available' | 'reserved' | 'assigned' | 'pending_inspection' | 'maintenance' | 'retired' | 'lost';
 
@@ -219,6 +232,8 @@ export interface Asset {
   readonly remarks: string | null;
   readonly customValues: Readonly<Record<string, string | number | boolean>>;
   readonly currentAssignment: CurrentAssignment | null;
+  /** The newest clean image (DOC-7); null without one, or when the caller may not see it. */
+  readonly photoDocumentId: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -237,7 +252,7 @@ export interface AssetDocument {
   readonly name: string;
   readonly contentType: string;
   readonly sizeBytes: number;
-  readonly scanStatus: 'quarantined' | 'clean';
+  readonly scanStatus: 'quarantined' | 'clean' | 'infected';
   readonly uploadedBy: string | null;
   readonly uploadedAt: string;
 }
@@ -474,6 +489,48 @@ export interface AssetDepreciation {
   readonly updatedAt: string;
 }
 
+export type LicenseType = 'subscription' | 'perpetual';
+export type LicenseState = 'active' | 'expiring' | 'expired' | 'closed';
+
+export interface SoftwareLicense {
+  readonly id: string;
+  readonly name: string;
+  readonly publisher: string | null;
+  readonly vendor: string | null;
+  readonly type: LicenseType;
+  readonly totalSeats: number;
+  readonly usedSeats: number;
+  readonly startDate: string | null;
+  readonly expiryDate: string | null;
+  readonly cost: string | null;
+  readonly invoiceNumber: string | null;
+  /** Where the licence key is kept, never the key. */
+  readonly keyReference: string | null;
+  readonly notes: string | null;
+  readonly isClosed: boolean;
+  readonly state: LicenseState;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface LicenseSeat {
+  readonly id: string;
+  readonly employee: EmployeeReference;
+  readonly assignedAt: string;
+  readonly releasedAt: string | null;
+}
+
+/** A licence as its holder sees it. */
+export interface MyLicense {
+  readonly id: string;
+  readonly name: string;
+  readonly publisher: string | null;
+  readonly type: LicenseType;
+  readonly expiryDate: string | null;
+  readonly state: LicenseState;
+  readonly assignedAt: string;
+}
+
 export type NotificationType =
   | 'asset_allocated'
   | 'asset_returned'
@@ -482,10 +539,17 @@ export type NotificationType =
   | 'maintenance_completed'
   | 'asset_retired'
   | 'warranty_expiry'
-  | 'amc_expiry';
+  | 'amc_expiry'
+  | 'license_expiry';
 
 export type NotificationEntityType =
-  'asset' | 'assignment' | 'return' | 'transfer' | 'maintenance_request' | 'amc_contract';
+  | 'asset'
+  | 'assignment'
+  | 'return'
+  | 'transfer'
+  | 'maintenance_request'
+  | 'amc_contract'
+  | 'software_license';
 
 export interface Notification {
   readonly id: string;

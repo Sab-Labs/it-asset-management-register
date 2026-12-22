@@ -3,9 +3,9 @@ import type { Dashboard, DashboardGroup, DashboardScope } from '@/lib/api-types'
 import { STATUS_LABELS } from '@/features/assets/asset-format';
 
 export const SCOPE_DESCRIPTIONS: Readonly<Record<DashboardScope, string>> = {
-  organization: 'Figures for the whole organization.',
-  department: 'Figures for your department and the assets its people hold.',
-  own: 'Figures for the assets you hold.',
+  organization: 'Organization-wide asset overview',
+  department: 'Asset overview for your department and its team',
+  own: 'Overview of the assets assigned to you',
 };
 
 const WARRANTY_BANDS: readonly { key: keyof Dashboard['warranty']; label: string }[] = [

@@ -9,6 +9,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   asset_retired: 'Retirement',
   warranty_expiry: 'Warranty',
   amc_expiry: 'AMC',
+  license_expiry: 'Licence',
 };
 
 export const READ_FILTER_LABELS = { unread: 'Unread', read: 'Read' } as const;
@@ -30,6 +31,8 @@ export function notificationHref(notification: Notification): string | null {
       return `/transfers/${entityId}`;
     case 'maintenance_request':
       return `/maintenance/${entityId}`;
+    case 'software_license':
+      return `/assets/licences/${entityId}`;
     case 'amc_contract':
       return assetId === null ? null : `/assets/${assetId}`;
   }

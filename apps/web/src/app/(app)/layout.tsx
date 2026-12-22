@@ -3,8 +3,9 @@ import type { ReactNode } from 'react';
 import { AppShell } from '@/design-system';
 import { SessionRefresher } from '@/features/auth/session-refresher';
 import { SignOutButton } from '@/features/auth/sign-out-button';
-import type { Count } from '@/lib/api-types';
-import { visibleNavItems } from '@/lib/navigation';
+import type { Branding, Count, OrganizationSettings } from '@/lib/api-types';
+import { accountNavItems, navSections } from '@/lib/navigation';
+import type { NavItem } from '@/lib/navigation';
 import { serverGet } from '@/lib/server-api';
 import { loadCurrentUser } from '@/lib/session';
 
@@ -25,15 +26,31 @@ export default async function SignedInLayout({
     ? await serverGet<Count>('/notifications/unread-count')
     : null;
   const unreadCount = unread?.ok === true ? unread.data.count : 0;
+  // Like the count, a failed read only swaps the organization's name for the tagline.
+  const settings = user.permissions.includes('settings.read')
+    ? await serverGet<OrganizationSettings>('/settings')
+    : null;
+  const appDetail = settings?.ok === true ? settings.data.name : 'Lifecycle and inventory';
+  // Likewise, a failed read only shows the default mark instead of the organization's logo.
+  const branding = await serverGet<Branding>('/settings/branding');
+  const logoUrl = branding.ok ? branding.data.logo?.url : undefined;
+  const toLink = ({ href, label, icon }: NavItem) => ({
+    href,
+    label,
+    icon,
+    ...(href === '/notifications' ? { badge: unreadCount } : {}),
+  });
 
   return (
     <AppShell
       appName="IT Asset Register"
-      links={visibleNavItems(user.permissions).map(({ href, label }) => ({
-        href,
-        label,
-        ...(href === '/notifications' ? { badge: unreadCount } : {}),
+      appDetail={appDetail}
+      logoUrl={logoUrl}
+      sections={navSections(user.permissions).map((section) => ({
+        label: section.label,
+        links: section.items.map(toLink),
       }))}
+      accountLinks={accountNavItems(user.permissions).map(toLink)}
       userLabel={user.employee?.fullName ?? user.email}
       userDetail={user.roles.map((role) => role.name).join(', ')}
       footer={<SignOutButton />}
