@@ -34,6 +34,19 @@ export interface NewAssetDocument {
   readonly maintenanceRequestId?: string;
 }
 
+/** A position in the oldest-first order of quarantined files. */
+export interface QuarantineCursor {
+  readonly uploadedAt: Date;
+  readonly id: string;
+}
+
+export interface QuarantinedDocument extends QuarantineCursor {
+  readonly assetId: string;
+  readonly kind: AssetDocumentKind;
+  readonly storageName: string;
+  readonly sha256: string;
+}
+
 /** The only code that reads or writes asset documents in the database. */
 @Injectable()
 export class AssetDocumentRepository {
@@ -105,6 +118,50 @@ export class AssetDocumentRepository {
     const result = await database.assetDocument.updateMany({
       where: { id: documentId, assetId, removedAt: null },
       data: { removedAt: new Date(), removedById },
+    });
+    return result.count === 1;
+  }
+
+  /**
+   * Current files still waiting for a verdict, oldest first (DOC-3). With `after`, only files
+   * that sort after that one, so a caller can page past files that never leave quarantine.
+   */
+  listQuarantined(limit: number, after?: QuarantineCursor): Promise<QuarantinedDocument[]> {
+    return this.prisma.assetDocument.findMany({
+      where: {
+        scanStatus: 'QUARANTINED',
+        removedAt: null,
+        ...(after === undefined
+          ? {}
+          : {
+              OR: [
+                { uploadedAt: { gt: after.uploadedAt } },
+                { uploadedAt: after.uploadedAt, id: { gt: after.id } },
+              ],
+            }),
+      },
+      select: {
+        id: true,
+        assetId: true,
+        kind: true,
+        storageName: true,
+        sha256: true,
+        uploadedAt: true,
+      },
+      orderBy: [{ uploadedAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+  }
+
+  /** Records a rescan verdict; false when the file was removed or decided in the meantime. */
+  async recordVerdict(
+    database: DatabaseClient,
+    documentId: string,
+    scanStatus: 'CLEAN' | 'INFECTED',
+  ): Promise<boolean> {
+    const result = await database.assetDocument.updateMany({
+      where: { id: documentId, scanStatus: 'QUARANTINED', removedAt: null },
+      data: { scanStatus },
     });
     return result.count === 1;
   }

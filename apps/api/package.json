@@ -17,6 +17,7 @@
     "db:seed": "nest build && prisma db seed"
   },
   "dependencies": {
+    "@azure/storage-blob": "12.34.0",
     "@nestjs/common": "11.2.12",
     "@nestjs/core": "11.2.12",
     "@nestjs/jwt": "11.0.2",
@@ -52,6 +53,10 @@
     "testEnvironment": "node",
     "rootDir": ".",
     "testRegex": "(src|test)/.*\\.spec\\.ts$",
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "\\.blob\\.spec\\.ts$"
+    ],
     "moduleFileExtensions": [
       "ts",
       "js",

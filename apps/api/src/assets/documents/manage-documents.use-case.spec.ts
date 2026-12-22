@@ -4,7 +4,7 @@ import type { AuthContext, RequestOrigin } from '../../common/app-request';
 import type { PrismaService } from '../../database/prisma.service';
 import type { AssetQueriesUseCase } from '../use-cases/manage-asset.use-case';
 import type { AssetDocumentRecord, AssetDocumentRepository } from './asset-document.repository';
-import type { DocumentStorage } from './document-storage';
+import type { DocumentStore, StoredFileRef } from './document-store';
 import type { FileScanner, ScanVerdict } from './file-scanner';
 import { MAX_DOCUMENTS_PER_ASSET, ManageDocumentsUseCase } from './manage-documents.use-case';
 
@@ -38,10 +38,12 @@ function setup(verdict: ScanVerdict = 'unavailable', current = 0) {
       created.push(data);
       return Promise.resolve({ id: 'doc-1', ...data } as unknown as AssetDocumentRecord);
     }),
+    findCurrent: jest.fn<Promise<AssetDocumentRecord | null>, [string, string, boolean]>(),
   };
   const storage = {
-    write: jest.fn<Promise<void>, [string, Buffer]>().mockResolvedValue(undefined),
-    remove: jest.fn<Promise<void>, [string]>().mockResolvedValue(undefined),
+    write: jest.fn<Promise<void>, [StoredFileRef, Buffer]>().mockResolvedValue(undefined),
+    remove: jest.fn<Promise<void>, [StoredFileRef]>().mockResolvedValue(undefined),
+    read: jest.fn<Promise<Buffer>, [StoredFileRef]>().mockResolvedValue(Buffer.from('bytes')),
   };
   const scanner: FileScanner = { scan: jest.fn().mockResolvedValue(verdict) };
   const queries = { getById: jest.fn().mockResolvedValue({ id: 'asset-1' }) };
@@ -55,7 +57,7 @@ function setup(verdict: ScanVerdict = 'unavailable', current = 0) {
     prisma as unknown as PrismaService,
     documents as unknown as AssetDocumentRepository,
     queries as unknown as AssetQueriesUseCase,
-    storage as unknown as DocumentStorage,
+    storage as unknown as DocumentStore,
     scanner,
     audit,
   );
@@ -73,6 +75,23 @@ describe('ManageDocumentsUseCase.upload', () => {
       expect.objectContaining({ scanStatus: 'QUARANTINED', contentType: 'application/pdf' }),
     ]);
     expect(record).toHaveBeenCalledTimes(1);
+  });
+
+  // The kind travels with every write, so a store can keep each kind apart (private blob
+  // containers per kind), and the generated UUID is the only name it ever sees.
+  it('stores the bytes under a generated name, tagged with the document kind', async () => {
+    const { useCase, storage, created } = setup('unavailable');
+
+    await useCase.upload(AUTH, 'asset-1', 'invoice', FILE, ORIGIN);
+
+    const [ref, bytes] = storage.write.mock.calls[0] ?? [];
+    expect(ref?.kind).toBe('INVOICE');
+    expect(ref?.storageName).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(ref?.storageName).not.toContain('Invoice');
+    expect(bytes).toBe(FILE.buffer);
+    expect(created).toEqual([expect.objectContaining({ storageName: ref?.storageName })]);
   });
 
   it('marks the file clean when the scanner says so', async () => {
@@ -135,5 +154,109 @@ describe('ManageDocumentsUseCase.upload', () => {
       'not found',
     );
     expect(storage.write).not.toHaveBeenCalled();
+  });
+});
+
+describe('ManageDocumentsUseCase.view', () => {
+  function stored(overrides: Partial<AssetDocumentRecord> = {}): AssetDocumentRecord {
+    // Only the fields the use case reads; the cast adapts the partial record to the full type.
+    return {
+      id: 'doc-1',
+      kind: 'IMAGE',
+      scanStatus: 'CLEAN',
+      storageName: 'b7c1d6c2-1a4e-4f7b-9c3d-2e5f6a7b8c9d',
+      contentType: 'image/png',
+      name: 'Laptop.png',
+      ...overrides,
+    } as unknown as AssetDocumentRecord;
+  }
+
+  it('returns the bytes of a clean image of the asset', async () => {
+    const { useCase, documents, storage } = setup();
+    documents.findCurrent.mockResolvedValueOnce(stored());
+
+    const result = await useCase.view(AUTH, 'asset-1', 'doc-1', ORIGIN);
+
+    expect(result.content.toString()).toBe('bytes');
+    expect(result.document.contentType).toBe('image/png');
+    expect(storage.read).toHaveBeenCalledWith({
+      kind: 'IMAGE',
+      storageName: 'b7c1d6c2-1a4e-4f7b-9c3d-2e5f6a7b8c9d',
+    });
+  });
+
+  // Viewing is not audited (DOC-6); the Download stays the audited way to take a file.
+  it('writes no audit row', async () => {
+    const { useCase, documents, record } = setup();
+    documents.findCurrent.mockResolvedValueOnce(stored());
+
+    await useCase.view(AUTH, 'asset-1', 'doc-1', ORIGIN);
+
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it("looks only among the asset's own documents, never a maintenance ticket's", async () => {
+    const { useCase, documents } = setup();
+    documents.findCurrent.mockResolvedValueOnce(stored());
+
+    await useCase.view(AUTH, 'asset-1', 'doc-1', ORIGIN);
+
+    expect(documents.findCurrent).toHaveBeenCalledWith('asset-1', 'doc-1', false);
+  });
+
+  it('checks the asset scope before looking up the document', async () => {
+    const { useCase, queries, documents, storage } = setup();
+    queries.getById.mockRejectedValueOnce(new Error('not found'));
+
+    await expect(useCase.view(AUTH, 'asset-1', 'doc-1', ORIGIN)).rejects.toThrow('not found');
+    expect(documents.findCurrent).not.toHaveBeenCalled();
+    expect(storage.read).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for a missing or removed document, without auditing', async () => {
+    const { useCase, documents, storage, record } = setup();
+    documents.findCurrent.mockResolvedValueOnce(null);
+
+    const error = await failure(useCase.view(AUTH, 'asset-1', 'doc-1', ORIGIN));
+
+    expect(error).toMatchObject({ status: 404 });
+    expect(storage.read).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it.each(['INVOICE', 'DOCUMENT', 'SERVICE_REPORT'] as const)(
+    'answers 404 for a %s, so no PDF is ever shown inline',
+    async (kind) => {
+      const { useCase, documents, storage } = setup();
+      documents.findCurrent.mockResolvedValueOnce(stored({ kind, contentType: 'application/pdf' }));
+
+      const error = await failure(useCase.view(AUTH, 'asset-1', 'doc-1', ORIGIN));
+
+      expect(error).toMatchObject({ status: 404 });
+      expect(storage.read).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['QUARANTINED', 'INFECTED'] as const)(
+    'refuses a %s image with DOCUMENT_NOT_AVAILABLE',
+    async (scanStatus) => {
+      const { useCase, documents, storage } = setup();
+      documents.findCurrent.mockResolvedValueOnce(stored({ scanStatus }));
+
+      const error = await failure(useCase.view(AUTH, 'asset-1', 'doc-1', ORIGIN));
+
+      expect(error).toMatchObject({ status: 409, code: 'DOCUMENT_NOT_AVAILABLE' });
+      expect(storage.read).not.toHaveBeenCalled();
+    },
+  );
+
+  it('passes on a storage read failure', async () => {
+    const { useCase, documents, storage } = setup();
+    documents.findCurrent.mockResolvedValueOnce(stored());
+    storage.read.mockRejectedValueOnce(new Error('synthetic storage failure'));
+
+    await expect(useCase.view(AUTH, 'asset-1', 'doc-1', ORIGIN)).rejects.toThrow(
+      'synthetic storage failure',
+    );
   });
 });

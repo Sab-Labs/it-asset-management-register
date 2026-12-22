@@ -1,4 +1,4 @@
-import { contentDisposition, displayName } from './file-names';
+import { contentDisposition, displayName, inlineDisposition } from './file-names';
 
 describe('displayName', () => {
   it('keeps an ordinary name', () => {
@@ -45,5 +45,17 @@ describe('contentDisposition', () => {
     expect(contentDisposition("it's (1)*.pdf")).toBe(
       `attachment; filename="it's (1)*.pdf"; filename*=UTF-8''it%27s%20%281%29%2A.pdf`,
     );
+  });
+});
+
+describe('inlineDisposition', () => {
+  it('shows the file in place, escaped the same way as a download', () => {
+    expect(inlineDisposition('Laptop "front";.png')).toBe(
+      `inline; filename="Laptop _front__.png"; filename*=UTF-8''Laptop%20%22front%22%3B.png`,
+    );
+  });
+
+  it('cannot be broken out of with line breaks', () => {
+    expect(inlineDisposition('a\r\nSet-Cookie: x=1.png')).not.toMatch(/[\r\n]/);
   });
 });

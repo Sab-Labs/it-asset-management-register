@@ -9,6 +9,35 @@ const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 const DEFAULT_RATE_LIMIT_PER_MINUTE = 120;
 const DEFAULT_STRICT_RATE_LIMIT_PER_MINUTE = 10;
+/** clamd's standard TCP port. */
+const DEFAULT_CLAMAV_PORT = 3310;
+const LOCAL_CLAMAV_HOST = '127.0.0.1';
+
+/** Azure Blob Storage (Azurite locally) for document bytes (STO-1, STO-3). */
+export interface AzureBlobStorageConfig {
+  readonly driver: 'azure-blob';
+  /** The account's Blob endpoint, such as https://<account>.blob.core.windows.net. */
+  readonly endpoint: string;
+  readonly accountName: string;
+  /** Shared key, base64. A secret: never logged or echoed. */
+  readonly accountKey: string;
+  /** Container names are `<prefix>-<kind>`, one private container per document kind. */
+  readonly containerPrefix: string;
+}
+
+/** Where document bytes are stored. The filesystem is the default. */
+export type DocumentStorageConfig = { readonly driver: 'filesystem' } | AzureBlobStorageConfig;
+
+const DEFAULT_CONTAINER_PREFIX = 'itam';
+/** Azure account names: 3–24 lower-case letters and digits. */
+const STORAGE_ACCOUNT_NAME = /^[a-z0-9]{3,24}$/;
+/**
+ * 1–43 lower-case letters, digits and single hyphens, starting and ending with a letter or
+ * digit, so that `<prefix>-maintenance-reports`, the longest name, fits Azure's 63 characters.
+ */
+const CONTAINER_PREFIX = /^(?=.{1,43}$)[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9]))*$/;
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+const MIN_STORAGE_KEY_BYTES = 32;
 
 export interface AppConfig {
   readonly isProduction: boolean;
@@ -26,10 +55,17 @@ export interface AppConfig {
   readonly rateLimitPerMinute: number;
   /** Applies to credential endpoints such as login. */
   readonly strictRateLimitPerMinute: number;
+  /** Which DocumentStore holds uploaded bytes; filesystem by default. */
+  readonly documentStorage: DocumentStorageConfig;
   /** Absolute folder for uploaded document bytes, outside the web root (DOC-2). */
   readonly uploadDir: string;
   /** The daily warranty and AMC expiry job (NOT-3); off in tests, which run it directly. */
   readonly isNotificationJobEnabled: boolean;
+  /** The ClamAV daemon that scans uploads (SEC-12); a local one outside production. */
+  readonly clamavHost: string;
+  readonly clamavPort: number;
+  /** Rescans quarantined uploads every few minutes (DOC-3); off in tests, which run it directly. */
+  readonly isDocumentRescanEnabled: boolean;
 }
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -90,14 +126,103 @@ function readOrigin(environment: Environment, problems: string[]): string {
   return value;
 }
 
-function readUploadDir(
+function readBlobEndpoint(
   environment: Environment,
   isProduction: boolean,
   problems: string[],
 ): string {
+  const name = 'AZURE_STORAGE_BLOB_ENDPOINT';
+  const value = environment[name]?.trim();
+  if (value === undefined || value === '') {
+    problems.push(`${name} is required for the azure-blob store`);
+    return '';
+  }
+  const invalid = `${name} must be an http(s) URL with no credentials, query or fragment`;
+  try {
+    const url = new URL(value);
+    const isHttp = url.protocol === 'http:' || url.protocol === 'https:';
+    // The key travels separately; a URL carrying credentials or a SAS token is a mistake.
+    if (
+      !isHttp ||
+      url.username !== '' ||
+      url.password !== '' ||
+      url.search !== '' ||
+      url.hash !== ''
+    ) {
+      problems.push(invalid);
+    } else if (isProduction && url.protocol !== 'https:') {
+      problems.push(`${name} must use https in production`);
+    }
+  } catch {
+    problems.push(invalid);
+  }
+  return value.replace(/\/+$/, '');
+}
+
+function readAccountKey(environment: Environment, problems: string[]): string {
+  const name = 'AZURE_STORAGE_ACCOUNT_KEY';
+  const value = environment[name]?.trim() ?? '';
+  if (value === '') {
+    problems.push(`${name} is required for the azure-blob store`);
+  } else if (!BASE64.test(value) || Buffer.from(value, 'base64').length < MIN_STORAGE_KEY_BYTES) {
+    problems.push(`${name} must be base64 of at least ${String(MIN_STORAGE_KEY_BYTES)} bytes`);
+  }
+  return value;
+}
+
+function readAzureBlobStorage(
+  environment: Environment,
+  isProduction: boolean,
+  problems: string[],
+): AzureBlobStorageConfig {
+  const endpoint = readBlobEndpoint(environment, isProduction, problems);
+
+  const accountName = environment['AZURE_STORAGE_ACCOUNT_NAME']?.trim() ?? '';
+  if (accountName === '') {
+    problems.push('AZURE_STORAGE_ACCOUNT_NAME is required for the azure-blob store');
+  } else if (!STORAGE_ACCOUNT_NAME.test(accountName)) {
+    problems.push('AZURE_STORAGE_ACCOUNT_NAME must be 3 to 24 lower-case letters and digits');
+  }
+
+  const accountKey = readAccountKey(environment, problems);
+
+  const prefixValue = environment['AZURE_STORAGE_CONTAINER_PREFIX']?.trim();
+  const containerPrefix =
+    prefixValue === undefined || prefixValue === '' ? DEFAULT_CONTAINER_PREFIX : prefixValue;
+  if (!CONTAINER_PREFIX.test(containerPrefix)) {
+    problems.push(
+      'AZURE_STORAGE_CONTAINER_PREFIX must be 1 to 43 lower-case letters, digits and single hyphens',
+    );
+  }
+
+  return { driver: 'azure-blob', endpoint, accountName, accountKey, containerPrefix };
+}
+
+function readDocumentStorage(
+  environment: Environment,
+  isProduction: boolean,
+  problems: string[],
+): DocumentStorageConfig {
+  const value = environment['DOCUMENT_STORAGE_DRIVER']?.trim().toLowerCase();
+  if (value === undefined || value === '' || value === 'filesystem') {
+    return { driver: 'filesystem' };
+  }
+  if (value === 'azure-blob') {
+    return readAzureBlobStorage(environment, isProduction, problems);
+  }
+  // Fail closed: an unknown store must not quietly fall back to the filesystem.
+  problems.push('DOCUMENT_STORAGE_DRIVER must be "filesystem" or "azure-blob"');
+  return { driver: 'filesystem' };
+}
+
+function readUploadDir(
+  environment: Environment,
+  isUploadDirRequired: boolean,
+  problems: string[],
+): string {
   const value = environment['UPLOAD_DIR']?.trim();
   if (value === undefined || value === '') {
-    if (isProduction) {
+    if (isUploadDirRequired) {
       problems.push('UPLOAD_DIR is required in production');
     }
     // Development and tests: a git-ignored folder under the working directory.
@@ -107,6 +232,31 @@ function readUploadDir(
     problems.push('UPLOAD_DIR must be an absolute path');
   }
   return resolve(value);
+}
+
+function readClamavHost(
+  environment: Environment,
+  isProduction: boolean,
+  problems: string[],
+): string {
+  const value = environment['CLAMAV_HOST']?.trim();
+  if (value === undefined || value === '') {
+    // Production names its scanner explicitly; a wrong guess would quarantine every upload.
+    if (isProduction) {
+      problems.push('CLAMAV_HOST is required in production');
+    }
+    return LOCAL_CLAMAV_HOST;
+  }
+  return value;
+}
+
+function readClamavPort(environment: Environment, problems: string[]): number {
+  try {
+    return parsePort(environment['CLAMAV_PORT'], DEFAULT_CLAMAV_PORT, 'CLAMAV_PORT');
+  } catch (error: unknown) {
+    problems.push(error instanceof Error ? error.message : 'CLAMAV_PORT is invalid');
+    return DEFAULT_CLAMAV_PORT;
+  }
 }
 
 /**
@@ -155,10 +305,25 @@ export function readAppConfig(environment: Environment): AppConfig {
     problems,
   );
 
-  const uploadDir = readUploadDir(environment, isProduction, problems);
+  const documentStorage = readDocumentStorage(environment, isProduction, problems);
+  // Production needs an explicit folder only when the filesystem holds the documents.
+  const uploadDir = readUploadDir(
+    environment,
+    isProduction && documentStorage.driver === 'filesystem',
+    problems,
+  );
   const isNotificationJobEnabled = readBoolean(
     environment,
     'NOTIFICATION_JOB_ENABLED',
+    true,
+    problems,
+  );
+
+  const clamavHost = readClamavHost(environment, isProduction, problems);
+  const clamavPort = readClamavPort(environment, problems);
+  const isDocumentRescanEnabled = readBoolean(
+    environment,
+    'DOCUMENT_RESCAN_ENABLED',
     true,
     problems,
   );
@@ -180,7 +345,11 @@ export function readAppConfig(environment: Environment): AppConfig {
     trustProxy: environment['TRUST_PROXY']?.trim() || 'loopback',
     rateLimitPerMinute,
     strictRateLimitPerMinute,
+    documentStorage,
     uploadDir,
     isNotificationJobEnabled,
+    clamavHost,
+    clamavPort,
+    isDocumentRescanEnabled,
   };
 }

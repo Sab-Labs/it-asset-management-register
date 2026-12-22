@@ -8,7 +8,8 @@ import type { AssetDocumentKind } from '../../generated/prisma/enums';
 import { AssetQueriesUseCase } from '../use-cases/manage-asset.use-case';
 import { AssetDocumentRepository } from './asset-document.repository';
 import type { AssetDocumentRecord } from './asset-document.repository';
-import { DocumentStorage } from './document-storage';
+import { DOCUMENT_STORE } from './document-store';
+import type { DocumentStore } from './document-store';
 import { inspectFile } from './file-checks';
 import type { DocumentKindCode } from './file-checks';
 import { displayName } from './file-names';
@@ -65,7 +66,7 @@ export class ManageDocumentsUseCase {
     private readonly prisma: PrismaService,
     private readonly documents: AssetDocumentRepository,
     private readonly assetQueries: AssetQueriesUseCase,
-    private readonly storage: DocumentStorage,
+    @Inject(DOCUMENT_STORE) private readonly storage: DocumentStore,
     @Inject(FILE_SCANNER) private readonly scanner: FileScanner,
     private readonly audit: AuditService,
   ) {}
@@ -128,6 +129,36 @@ export class ManageDocumentsUseCase {
     return this.deliver(auth, assetId, documentId, origin, () =>
       this.documents.findCurrent(assetId, documentId, seesTicketDocuments(auth)),
     );
+  }
+
+  /**
+   * A clean image of the asset itself, for showing on its page (DOC-6). Not audited: anyone
+   * who may view it may also download it, and the download stays the audited way to take it.
+   */
+  async view(
+    auth: AuthContext,
+    assetId: string,
+    documentId: string,
+    origin: RequestOrigin,
+  ): Promise<{ document: AssetDocumentRecord; content: Buffer }> {
+    await this.assetQueries.getById(auth, assetId, origin);
+    const document = await this.documents.findCurrent(assetId, documentId, false);
+    // Anything but an image is never served inline, and this route does not reveal it exists.
+    if (document === null || document.kind !== 'IMAGE') {
+      throw notFound('Document not found');
+    }
+    // Fail closed: only images a scanner has passed are shown (T50, DOC-3).
+    if (document.scanStatus !== 'CLEAN') {
+      throw conflict(
+        'DOCUMENT_NOT_AVAILABLE',
+        'This image is waiting for its malware scan and cannot be shown yet.',
+      );
+    }
+    const content = await this.storage.read({
+      kind: document.kind,
+      storageName: document.storageName,
+    });
+    return { document, content };
   }
 
   /** For a ticket the caller may read documents of; checked by the maintenance use case. */
@@ -198,8 +229,8 @@ export class ManageDocumentsUseCase {
         'The file was rejected by the malware scan.',
       );
     }
-    const storageName = randomUUID();
-    await this.storage.write(storageName, file.buffer);
+    const stored = { kind: storedKind, storageName: randomUUID() };
+    await this.storage.write(stored, file.buffer);
     try {
       return await this.prisma.$transaction(
         async (transaction) => {
@@ -214,7 +245,7 @@ export class ManageDocumentsUseCase {
             assetId: target.assetId,
             kind: storedKind,
             name: displayName(file.originalname),
-            storageName,
+            storageName: stored.storageName,
             contentType,
             sizeBytes: file.buffer.length,
             sha256: createHash('sha256').update(file.buffer).digest('hex'),
@@ -248,7 +279,7 @@ export class ManageDocumentsUseCase {
       );
     } catch (error) {
       // No row means no file: a failed write must not leave bytes behind (T76).
-      await this.storage.remove(storageName);
+      await this.storage.remove(stored);
       throw error;
     }
   }
@@ -287,7 +318,10 @@ export class ManageDocumentsUseCase {
     }
     let content: Buffer;
     try {
-      content = await this.storage.read(document.storageName);
+      content = await this.storage.read({
+        kind: document.kind,
+        storageName: document.storageName,
+      });
     } catch (error) {
       await recordDownload('FAILURE', 'FILE_UNREADABLE');
       throw error;

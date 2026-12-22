@@ -28,7 +28,7 @@ export class AssetDocumentResponseDto {
   readonly sizeBytes: number;
 
   @ApiProperty({
-    enum: ['quarantined', 'clean'],
+    enum: ['quarantined', 'clean', 'infected'],
     description: 'Only clean documents can be downloaded.',
   })
   readonly scanStatus: string;

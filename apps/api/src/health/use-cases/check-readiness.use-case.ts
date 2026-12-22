@@ -1,5 +1,3 @@
-import { constants } from 'node:fs';
-import { access, stat } from 'node:fs/promises';
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { AppError } from '../../common/app-error';
 
@@ -13,14 +11,6 @@ export const READINESS_PROBES = Symbol('READINESS_PROBES');
 
 /** Each check gives up after this long, so a probe never hangs the monitor (CC-07). */
 const CHECK_TIMEOUT_MS = 2_000;
-
-/** The upload folder must exist, be a folder, and be writable by this process. */
-export async function checkWritableFolder(folder: string): Promise<void> {
-  if (!(await stat(folder)).isDirectory()) {
-    throw new Error('The upload path is not a folder');
-  }
-  await access(folder, constants.W_OK);
-}
 
 function withinLimit(work: Promise<void>): Promise<void> {
   let timer: NodeJS.Timeout | undefined;

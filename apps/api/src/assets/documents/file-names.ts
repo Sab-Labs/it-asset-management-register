@@ -25,15 +25,28 @@ export function displayName(raw: string): string {
 }
 
 /**
- * Always an attachment, so stored content never runs in the browser. The plain form keeps
- * printable ASCII only; the RFC 5987 form carries the real name, percent-encoded.
+ * The plain form keeps printable ASCII only; the RFC 5987 form carries the real name,
+ * percent-encoded.
  */
-export function contentDisposition(name: string): string {
+function dispositionHeader(type: 'attachment' | 'inline', name: string): string {
   // Outside printable ASCII, plus the quote, backslash and semicolon that end the value.
   const ascii = name.replace(/[^\x20-\x7e]|["\\;]/g, '_');
   const encoded = encodeURIComponent(name).replace(
     /['()*]/g,
     (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
   );
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+  return `${type}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
+/** Downloads are always attachments, so stored content never runs in the browser. */
+export function contentDisposition(name: string): string {
+  return dispositionHeader('attachment', name);
+}
+
+/**
+ * Only for clean PNG or JPEG images (DOC-6); the caller also sends a CSP that forbids
+ * everything, so even an image opened on its own runs nothing.
+ */
+export function inlineDisposition(name: string): string {
+  return dispositionHeader('inline', name);
 }

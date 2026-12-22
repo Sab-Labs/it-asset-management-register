@@ -12,19 +12,49 @@ export function samplePdf(padTo = 0): Buffer {
   return Buffer.concat([head, padding, tail]);
 }
 
-export function samplePng(padTo = 0): Buffer {
-  const body = Buffer.from([0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52]);
-  const fixedLength = PNG_SIGNATURE.length + body.length + PNG_END.length;
+/** Pixel size written into a sample's header; the image data itself is never decoded. */
+export interface SampleSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+const DEFAULT_SIZE: SampleSize = { width: 64, height: 64 };
+
+export function samplePng(padTo = 0, size: SampleSize = DEFAULT_SIZE): Buffer {
+  // An IHDR chunk: length 13, the type, width, height, then depth, colour type and three zero
+  // flags. The CRC is left zero; nothing here checks it.
+  const header = Buffer.alloc(25);
+  header.writeUInt32BE(13, 0);
+  header.write('IHDR', 4, 'latin1');
+  header.writeUInt32BE(size.width, 8);
+  header.writeUInt32BE(size.height, 12);
+  header.writeUInt8(8, 16);
+  header.writeUInt8(6, 17);
+  const fixedLength = PNG_SIGNATURE.length + header.length + PNG_END.length;
   return Buffer.concat([
     Buffer.from(PNG_SIGNATURE),
-    body,
+    header,
     Buffer.alloc(Math.max(0, padTo - fixedLength)),
     Buffer.from(PNG_END),
   ]);
 }
 
-export function sampleJpeg(padTo = 0): Buffer {
-  const head = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+export function sampleJpeg(padTo = 0, size: SampleSize = DEFAULT_SIZE): Buffer {
+  const start = Buffer.from([0xff, 0xd8]);
+  // APP0 (JFIF): length 16, identifier, version 1.1, no density units, 1x1, no thumbnail.
+  const app0 = Buffer.from([
+    0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01,
+    0x00, 0x00,
+  ]);
+  // SOF0: length 17, 8-bit precision, height, width, three components.
+  const frame = Buffer.alloc(19);
+  frame.writeUInt16BE(0xffc0, 0);
+  frame.writeUInt16BE(17, 2);
+  frame.writeUInt8(8, 4);
+  frame.writeUInt16BE(size.height, 5);
+  frame.writeUInt16BE(size.width, 7);
+  frame.writeUInt8(3, 9);
+  const head = Buffer.concat([start, app0, frame]);
   const tail = Buffer.from([0xff, 0xd9]);
   return Buffer.concat([head, Buffer.alloc(Math.max(0, padTo - head.length - tail.length)), tail]);
 }
