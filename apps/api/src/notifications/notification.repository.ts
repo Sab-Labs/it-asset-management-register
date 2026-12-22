@@ -14,6 +14,7 @@ export const NOTIFICATION_ENTITY_TYPES = [
   'transfer',
   'maintenance_request',
   'amc_contract',
+  'software_license',
 ] as const;
 export type NotificationEntityType = (typeof NOTIFICATION_ENTITY_TYPES)[number];
 
@@ -38,7 +39,8 @@ export interface NewNotification {
   readonly type: NotificationType;
   readonly title: string;
   readonly message: string;
-  readonly assetId: string;
+  /** Null for a software licence, which is not an asset. */
+  readonly assetId: string | null;
   readonly entityType: NotificationEntityType;
   readonly entityId: string;
   readonly dedupeKey?: string;
@@ -55,6 +57,12 @@ export interface ExpiringWarranty {
 
 export interface ExpiringContract extends ExpiringWarranty {
   readonly contractId: string;
+}
+
+export interface ExpiringLicense {
+  readonly licenseId: string;
+  readonly name: string;
+  readonly endDate: Date;
 }
 
 const ACTIVE_ROLE = (code: string): Prisma.UserWhereInput => ({
@@ -218,6 +226,20 @@ export class NotificationRepository {
               endDate: row.warrantyEndDate,
             },
           ],
+    );
+  }
+
+  /** Open licences only; a perpetual licence has no expiry date (LIC-1). */
+  async licensesEnding(from: Date, to: Date): Promise<ExpiringLicense[]> {
+    const rows = await this.prisma.softwareLicense.findMany({
+      where: { isClosed: false, expiryDate: { gte: from, lte: to } },
+      select: { id: true, name: true, expiryDate: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
+    return rows.flatMap((row) =>
+      row.expiryDate === null
+        ? []
+        : [{ licenseId: row.id, name: row.name, endDate: row.expiryDate }],
     );
   }
 

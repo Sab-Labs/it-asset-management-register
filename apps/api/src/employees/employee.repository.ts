@@ -163,6 +163,14 @@ export class EmployeeRepository {
     return count > 0;
   }
 
+  /** LIC-2: whether the employee holds a software licence seat. */
+  async holdsLicenses(database: DatabaseClient, id: string): Promise<boolean> {
+    const count = await database.softwareLicenseSeat.count({
+      where: { employeeId: id, releasedAt: null },
+    });
+    return count > 0;
+  }
+
   // Conditional on the version the caller read: a simultaneous edit makes this match nothing.
   async setActive(
     database: DatabaseClient,

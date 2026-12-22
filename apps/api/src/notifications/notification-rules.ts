@@ -16,6 +16,12 @@ export type EventNotificationType =
 
 export type ExpiryNotificationType = 'WARRANTY_EXPIRY' | 'AMC_EXPIRY';
 
+/** What an expiry message says besides what is ending. */
+interface ExpiryTiming {
+  readonly endDate: string;
+  readonly reminderDay: number;
+}
+
 export interface AssetLabel {
   readonly assetTag: string;
   readonly name: string;
@@ -23,12 +29,8 @@ export interface AssetLabel {
 
 export type TextInput =
   | { readonly type: EventNotificationType; readonly asset: AssetLabel }
-  | {
-      readonly type: ExpiryNotificationType;
-      readonly asset: AssetLabel;
-      readonly endDate: string;
-      readonly reminderDay: number;
-    };
+  | ({ readonly type: ExpiryNotificationType; readonly asset: AssetLabel } & ExpiryTiming)
+  | ({ readonly type: 'LICENSE_EXPIRY'; readonly name: string } & ExpiryTiming);
 
 export interface NotificationText {
   readonly title: string;
@@ -43,16 +45,28 @@ export function recipientsWithoutActor(
   return [...new Set(userIds)].filter((id) => id !== actorId);
 }
 
-function label(asset: AssetLabel): string {
-  const name =
-    asset.name.length > MAX_NAME_LENGTH
-      ? `${asset.name.slice(0, MAX_NAME_LENGTH - 1)}…`
-      : asset.name;
-  return `${asset.assetTag} (${name})`;
+function shorten(name: string): string {
+  return name.length > MAX_NAME_LENGTH ? `${name.slice(0, MAX_NAME_LENGTH - 1)}…` : name;
 }
 
-/** Fixed templates: the asset tag and name and the event, nothing else (NOT-4, T128). */
+function label(asset: AssetLabel): string {
+  return `${asset.assetTag} (${shorten(asset.name)})`;
+}
+
+function ending({ endDate, reminderDay }: ExpiryTiming): string {
+  return reminderDay === 0
+    ? `ends today, ${endDate}.`
+    : `ends on ${endDate} (${String(reminderDay)}-day reminder).`;
+}
+
+/** Fixed templates: the asset tag and name, or the licence name, and the event (NOT-4, T128). */
 export function notificationText(input: TextInput): NotificationText {
+  if (input.type === 'LICENSE_EXPIRY') {
+    return {
+      title: 'Licence expiring',
+      message: `The licence ${shorten(input.name)} ${ending(input)}`,
+    };
+  }
   const asset = label(input.asset);
   switch (input.type) {
     case 'ASSET_ALLOCATED':
@@ -76,13 +90,9 @@ export function notificationText(input: TextInput): NotificationText {
     case 'WARRANTY_EXPIRY':
     case 'AMC_EXPIRY': {
       const what = input.type === 'WARRANTY_EXPIRY' ? 'warranty' : 'AMC contract';
-      const when =
-        input.reminderDay === 0
-          ? `ends today, ${input.endDate}.`
-          : `ends on ${input.endDate} (${String(input.reminderDay)}-day reminder).`;
       return {
         title: input.type === 'WARRANTY_EXPIRY' ? 'Warranty expiring' : 'AMC contract expiring',
-        message: `The ${what} of ${asset} ${when}`.slice(0, MAX_MESSAGE_LENGTH),
+        message: `The ${what} of ${asset} ${ending(input)}`.slice(0, MAX_MESSAGE_LENGTH),
       };
     }
   }

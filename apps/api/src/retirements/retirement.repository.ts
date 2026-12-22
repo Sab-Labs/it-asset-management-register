@@ -61,6 +61,17 @@ export class RetirementRepository {
     });
   }
 
+  /**
+   * BR-36, H-01: someone holds or is about to receive the asset. Read in the retirement's own
+   * transaction, because a held asset in repair shows Maintenance, not Assigned.
+   */
+  async hasOpenAssignment(database: DatabaseClient, assetId: string): Promise<boolean> {
+    const count = await database.assetAssignment.count({
+      where: { assetId, status: { in: ['PENDING_APPROVAL', 'PENDING_ACKNOWLEDGEMENT', 'ACTIVE'] } },
+    });
+    return count > 0;
+  }
+
   async timeZone(database: DatabaseClient): Promise<string> {
     const settings = await database.organizationSettings.findFirstOrThrow({
       select: { timeZone: true },

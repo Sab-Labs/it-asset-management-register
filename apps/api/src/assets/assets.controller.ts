@@ -32,8 +32,11 @@ import { ErrorResponseDto } from '../common/error-response.dto';
 import { EXPORT_COLUMNS, parseExportColumns } from './asset-csv';
 import { AssetDocumentRepository } from './documents/asset-document.repository';
 import { AssetDocumentsController } from './documents/asset-documents.controller';
-import { DocumentStorage } from './documents/document-storage';
-import { FILE_SCANNER, UnconfiguredFileScanner } from './documents/file-scanner';
+import { DocumentStoreModule } from './documents/document-store.module';
+import { ClamavFileScanner } from './documents/clamav-file-scanner';
+import { DocumentRescanScheduler } from './documents/document-rescan-scheduler';
+import { FILE_SCANNER } from './documents/file-scanner';
+import { RescanDocumentsUseCase } from './documents/rescan-documents.use-case';
 import { ManageDocumentsUseCase } from './documents/manage-documents.use-case';
 import { toDbCondition, toDbStatus } from './asset-rules';
 import { AssetRepository } from './asset.repository';
@@ -255,6 +258,7 @@ export class AssetsController {
 }
 
 @Module({
+  imports: [DocumentStoreModule],
   controllers: [AssetsController, AssetDocumentsController],
   providers: [
     AssetRepository,
@@ -263,9 +267,10 @@ export class AssetsController {
     ExportAssetsUseCase,
     AssetDocumentRepository,
     ManageDocumentsUseCase,
-    DocumentStorage,
-    // Fails closed until Security chooses a scanner (SEC-12, DOC-3).
-    { provide: FILE_SCANNER, useClass: UnconfiguredFileScanner },
+    // ClamAV (SEC-12). With no verdict a file stays quarantined and is rescanned (DOC-3).
+    { provide: FILE_SCANNER, useClass: ClamavFileScanner },
+    RescanDocumentsUseCase,
+    DocumentRescanScheduler,
   ],
   // Maintenance tickets attach service reports through the same checks and storage (MNT-6);
   // retirement reuses the asset read scope (RTR-4).

@@ -1321,4 +1321,87 @@ describe('database schema constraints', () => {
       });
     });
   });
+
+  describe('software licences (LIC-1)', () => {
+    let userId: string;
+
+    beforeEach(async () => {
+      userId = (await createUser('licences@example.test')).id;
+    });
+
+    function createLicense(data: Partial<Prisma.SoftwareLicenseUncheckedCreateInput> = {}) {
+      return prisma.softwareLicense.create({
+        data: {
+          name: 'Office Suite',
+          type: 'SUBSCRIPTION',
+          totalSeats: 5,
+          expiryDate: new Date('2027-12-31'),
+          createdById: userId,
+          ...data,
+        },
+        select: { id: true },
+      });
+    }
+
+    it('keeps total seats between 1 and 100,000', async () => {
+      for (const totalSeats of [0, 100_001]) {
+        await expect(createLicense({ totalSeats })).rejects.toThrow(/ck_software_licenses_seats/);
+      }
+      await createLicense({ totalSeats: 1 });
+      await createLicense({ totalSeats: 100_000 });
+    });
+
+    it('requires an expiry for a subscription and refuses one for a perpetual licence', async () => {
+      await expect(createLicense({ expiryDate: null })).rejects.toThrow(
+        /ck_software_licenses_expiry/,
+      );
+      await expect(createLicense({ type: 'PERPETUAL' })).rejects.toThrow(
+        /ck_software_licenses_expiry/,
+      );
+      await createLicense({ type: 'PERPETUAL', expiryDate: null });
+    });
+
+    it('refuses an expiry before the start, and accepts the same day', async () => {
+      await expect(createLicense({ startDate: new Date('2028-01-01') })).rejects.toThrow(
+        /ck_software_licenses_dates/,
+      );
+      await createLicense({ startDate: new Date('2027-12-31') });
+    });
+
+    it('refuses a negative cost and blank text', async () => {
+      await expect(createLicense({ cost: '-0.01' })).rejects.toThrow(/ck_software_licenses_cost/);
+      await expect(createLicense({ name: '   ' })).rejects.toThrow(/ck_software_licenses_text/);
+    });
+
+    it('allows one open seat per employee and licence, and another once released', async () => {
+      const licenseId = (await createLicense()).id;
+      const employeeId = (
+        await prisma.employee.create({
+          data: { employeeCode: 'E-1', fullName: 'Test Holder', email: 'holder@example.test' },
+          select: { id: true },
+        })
+      ).id;
+      const createSeat = (data: Partial<Prisma.SoftwareLicenseSeatUncheckedCreateInput> = {}) =>
+        prisma.softwareLicenseSeat.create({
+          data: { licenseId, employeeId, assignedById: userId, ...data },
+          select: { id: true },
+        });
+
+      await expect(createSeat({ releasedAt: new Date() })).rejects.toThrow(
+        /ck_software_license_seats_release/,
+      );
+      await expect(createSeat({ releasedById: userId })).rejects.toThrow(
+        /ck_software_license_seats_release/,
+      );
+      const { id } = await createSeat();
+      await expect(createSeat()).rejects.toThrow(
+        /uq_software_license_seats_open|Unique constraint/,
+      );
+      await prisma.softwareLicenseSeat.update({
+        where: { id },
+        data: { releasedAt: new Date(), releasedById: userId },
+      });
+      await createSeat();
+    });
+  });
 });

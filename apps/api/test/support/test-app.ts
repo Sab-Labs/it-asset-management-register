@@ -47,6 +47,8 @@ export function buildTestConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     UPLOAD_DIR: join(tmpdir(), `itam-test-uploads-${String(process.pid)}`),
     // Tests run the expiry job directly with a fixed date (NOT-3).
     NOTIFICATION_JOB_ENABLED: 'false',
+    // Tests run the rescan directly, with a scanner they control.
+    DOCUMENT_RESCAN_ENABLED: 'false',
   });
   return { ...base, ...overrides };
 }

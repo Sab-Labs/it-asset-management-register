@@ -363,6 +363,13 @@ export class AssetResponseDto {
   >;
   @ApiProperty({ type: CurrentAssignmentDto, nullable: true })
   readonly currentAssignment: CurrentAssignmentDto | null;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The newest clean image, for the view route; null when there is none to show you.',
+  })
+  readonly photoDocumentId: string | null;
   @ApiProperty({ format: 'date-time' }) readonly createdAt: string;
   @ApiProperty({ format: 'date-time', description: 'Send back as expectedUpdatedAt on edits.' })
   readonly updatedAt: string;
@@ -395,6 +402,7 @@ export class AssetResponseDto {
     this.customValues = readCustomValues(asset.customValues);
     const open = asset.assignments[0];
     this.currentAssignment = open === undefined ? null : new CurrentAssignmentDto(open);
+    this.photoDocumentId = asset.documents[0]?.id ?? null;
     this.createdAt = asset.createdAt.toISOString();
     this.updatedAt = asset.updatedAt.toISOString();
   }

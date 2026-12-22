@@ -120,6 +120,13 @@ export class ManageEmployeeUseCase {
                 'This employee holds or is about to receive assets. Return or cancel them first',
               );
             }
+            // LIC-2: a seat is released before its holder leaves, so it can be used again.
+            if (!isActive && (await this.employees.holdsLicenses(transaction, id))) {
+              throw conflict(
+                'EMPLOYEE_HOLDS_LICENSES',
+                'This employee holds software licence seats. Release them first',
+              );
+            }
             const updated = staleUnlessWritten(
               await this.employees.setActive(transaction, id, isActive, current.updatedAt),
               LABEL,

@@ -35,6 +35,7 @@ function asset(changes: Partial<AssetRecord> = {}): AssetRecord {
     location: { id: 'l-1', name: 'Head office' },
     department: { id: 'd-1', name: 'IT' },
     assignments: [],
+    documents: [],
     ...changes,
   };
 }

@@ -59,6 +59,10 @@ function toDisposalData(input: DisposalInput): DisposalData {
   };
 }
 
+function assetHeld(): never {
+  throw conflict('ASSET_HELD', 'Return the asset before retiring it');
+}
+
 function staleRetirement(): never {
   throw conflict(
     'STALE_UPDATE',
@@ -94,6 +98,9 @@ export class ManageRetirementUseCase {
       }
       const fromStatus = fromDbStatus(asset.status);
       assertRetirable(fromStatus);
+      if (await this.retirements.hasOpenAssignment(transaction, assetId)) {
+        assetHeld();
+      }
       assertNotStale(asset, expectedUpdatedAt, 'asset');
       const today = todayInTimeZone(await this.retirements.timeZone(transaction), new Date());
       assertRetirementDate(input.retirementDate, today);

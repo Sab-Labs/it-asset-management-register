@@ -17,6 +17,7 @@ export const NOTIFICATION_TYPES = [
   'asset_retired',
   'warranty_expiry',
   'amc_expiry',
+  'license_expiry',
 ] as const;
 export type NotificationTypeCode = (typeof NOTIFICATION_TYPES)[number];
 
@@ -29,6 +30,7 @@ const TYPE_CODES: Record<NotificationType, NotificationTypeCode> = {
   ASSET_RETIRED: 'asset_retired',
   WARRANTY_EXPIRY: 'warranty_expiry',
   AMC_EXPIRY: 'amc_expiry',
+  LICENSE_EXPIRY: 'license_expiry',
 };
 
 function entityTypeOf(value: string | null): (typeof NOTIFICATION_ENTITY_TYPES)[number] | null {

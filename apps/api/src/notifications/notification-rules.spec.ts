@@ -68,6 +68,22 @@ describe('notificationText (NOT-U02, T128)', () => {
     });
   });
 
+  it('words licence reminders without an asset, within the column', () => {
+    const text = (name: string, reminderDay: number): unknown =>
+      notificationText({ type: 'LICENSE_EXPIRY', name, endDate: '2027-01-20', reminderDay });
+
+    expect(text('Office Suite', 30)).toEqual({
+      title: 'Licence expiring',
+      message: 'The licence Office Suite ends on 2027-01-20 (30-day reminder).',
+    });
+    expect(text('Office Suite', 0)).toMatchObject({
+      message: 'The licence Office Suite ends today, 2027-01-20.',
+    });
+    expect(text('N'.repeat(200), 30)).toMatchObject({
+      message: `The licence ${'N'.repeat(79)}… ends on 2027-01-20 (30-day reminder).`,
+    });
+  });
+
   it('keeps the message within its column, however long the asset name', () => {
     const text = notificationText({
       type: 'ASSET_ALLOCATED',

@@ -138,7 +138,8 @@ export class EmployeesController {
   @ApiNotFoundResponse({ type: ErrorResponseDto })
   @ApiConflictResponse({
     type: ErrorResponseDto,
-    description: 'EMPLOYEE_MANAGES_DEPARTMENT, EMPLOYEE_HOLDS_ASSETS or STALE_UPDATE',
+    description:
+      'EMPLOYEE_MANAGES_DEPARTMENT, EMPLOYEE_HOLDS_ASSETS, EMPLOYEE_HOLDS_LICENSES or STALE_UPDATE',
   })
   async setStatus(
     @CurrentUser() auth: AuthContext,

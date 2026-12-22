@@ -20,6 +20,7 @@ import {
 } from '../asset-rules';
 import type { AssetConditionCode, AssetStatusCode } from '../asset-rules';
 import { isAssetVisible, resolveAssetScope } from '../asset-scope';
+import type { AssetScope } from '../asset-scope';
 import { AssetRepository, holderOf } from '../asset.repository';
 import type {
   AssetEditableData,
@@ -158,6 +159,11 @@ function toEditableData(input: AssetInput, customValues: CustomValues): AssetEdi
   };
 }
 
+/** Someone who sees an asset only by holding it does not see its documents, photo included (ALC-4). */
+function withVisiblePhoto(scope: AssetScope, asset: AssetRecord): AssetRecord {
+  return scope.kind === 'own' ? { ...asset, documents: [] } : asset;
+}
+
 function staleUpdate(): never {
   throw conflict('STALE_UPDATE', `This ${LABEL} was changed by someone else. Reload and try again`);
 }
@@ -169,8 +175,10 @@ export class AssetQueriesUseCase {
   constructor(private readonly assets: AssetRepository) {}
 
   /** The scope is applied by the query, on top of whatever filters the caller sent. */
-  list(auth: AuthContext, filter: AssetListFilter): Promise<PageResult<AssetRecord>> {
-    return this.assets.list(filter, resolveAssetScope(auth));
+  async list(auth: AuthContext, filter: AssetListFilter): Promise<PageResult<AssetRecord>> {
+    const scope = resolveAssetScope(auth);
+    const { items, totalItems } = await this.assets.list(filter, scope);
+    return { items: items.map((asset) => withVisiblePhoto(scope, asset)), totalItems };
   }
 
   /** Out-of-scope assets are reported as not found, and the attempt is logged (T59, T66). */
@@ -192,7 +200,7 @@ export class AssetQueriesUseCase {
       });
       throw notFound('Asset not found');
     }
-    return asset;
+    return withVisiblePhoto(scope, asset);
   }
 
   async history(auth: AuthContext, id: string, origin: RequestOrigin): Promise<AssetEventRecord[]> {

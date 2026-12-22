@@ -172,7 +172,11 @@ describe('seedDatabase', () => {
       DEFAULT_ASSET_CATEGORIES.map((category) => category.name).sort(),
     );
     expect(categories).toHaveLength(15);
-    expect(categories.every((category) => category.isSystem && category.isActive)).toBe(true);
+    expect(categories.every((category) => category.isSystem)).toBe(true);
+    // LIC-1: software licences have their own register, so their old category starts inactive.
+    expect(categories.filter((category) => !category.isActive).map(({ code }) => code)).toEqual([
+      'SOFTWARE_LICENSE',
+    ]);
     expect(categories.every((category) => Array.isArray(category.customFieldDefinitions))).toBe(
       true,
     );
@@ -226,6 +230,20 @@ describe('seedDatabase', () => {
     const laptop = await prisma.assetCategory.findUniqueOrThrow({ where: { code: 'LAPTOP' } });
     expect(laptop).toMatchObject({ description: 'Edited by an administrator', isActive: false });
     expect(await prisma.assetCategory.count()).toBe(15);
+  });
+
+  it('leaves the licence category active once an administrator reactivates it', async () => {
+    await seedDatabase(prisma, ADMIN);
+    await prisma.assetCategory.update({
+      where: { code: 'SOFTWARE_LICENSE' },
+      data: { isActive: true },
+    });
+
+    await seedDatabase(prisma, ADMIN);
+
+    await expect(
+      prisma.assetCategory.findUniqueOrThrow({ where: { code: 'SOFTWARE_LICENSE' } }),
+    ).resolves.toMatchObject({ isActive: true });
   });
 
   it('rolls back completely when the admin cannot be created', async () => {

@@ -50,6 +50,18 @@ const ASSET_SELECT = {
     },
     take: 1,
   },
+  // The photo (DOC-7): the newest image the view route would serve, so the same conditions.
+  documents: {
+    where: {
+      kind: 'IMAGE',
+      scanStatus: 'CLEAN',
+      removedAt: null,
+      maintenanceRequestId: null,
+    },
+    select: { id: true },
+    orderBy: [{ uploadedAt: 'desc' }, { id: 'desc' }],
+    take: 1,
+  },
 } satisfies Prisma.AssetSelect;
 
 export type AssetRecord = Prisma.AssetGetPayload<{ select: typeof ASSET_SELECT }>;

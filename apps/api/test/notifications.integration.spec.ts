@@ -402,6 +402,46 @@ describe('notifications', () => {
       expect(await expiry().run(RUN_DAY)).toBe(2);
       expect(await testApp.prisma.notification.count()).toBe(6);
     });
+
+    it('alerts once per open licence in the window, again after a renewal (LIC-1)', async () => {
+      const license = async (name: string, expiryDate: string | null, isClosed = false) =>
+        testApp.prisma.softwareLicense.create({
+          data: {
+            name,
+            type: expiryDate === null ? 'PERPETUAL' : 'SUBSCRIPTION',
+            totalSeats: 1,
+            expiryDate: expiryDate === null ? null : new Date(expiryDate),
+            isClosed,
+            createdById: am1.userId,
+          },
+        });
+      const due = await license('Office Suite', '2027-02-24');
+      await license('Closed', '2027-02-24', true);
+      await license('Perpetual', null);
+      await license('Expired', '2027-01-09');
+      await license('Later', '2027-05-10');
+      await clear();
+
+      expect(await expiry().run(RUN_DAY)).toBe(2);
+      expect(await expiry().run(RUN_DAY)).toBe(0);
+      const rows = await testApp.prisma.notification.findMany();
+      expect(new Set(rows.map((row) => row.recipientId))).toEqual(
+        new Set([am1.userId, am2.userId]),
+      );
+      expect(rows[0]).toMatchObject({
+        type: 'LICENSE_EXPIRY',
+        assetId: null,
+        entityType: 'software_license',
+        entityId: due.id,
+        message: 'The licence Office Suite ends on 2027-02-24 (60-day reminder).',
+      });
+
+      await testApp.prisma.softwareLicense.update({
+        where: { id: due.id },
+        data: { expiryDate: new Date('2027-02-20') },
+      });
+      expect(await expiry().run(RUN_DAY)).toBe(2);
+    });
   });
 
   describe('reading your notifications', () => {

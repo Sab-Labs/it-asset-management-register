@@ -60,6 +60,7 @@ function row(tag: string): AssetRecord {
     location: null,
     department: null,
     assignments: [],
+    documents: [],
   };
 }
 

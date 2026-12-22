@@ -371,6 +371,80 @@ describe('asset retirement endpoints (M10)', () => {
       expect(await auditCount('asset.retire')).toBe(0);
     });
 
+    it('refuses to retire a held asset that is in repair, and changes nothing (RTR-A20, H-01)', async () => {
+      const { assetId, assignmentId } = await held();
+      const ticket = await holder.agent
+        .post(MAINTENANCE)
+        .send({ assetId, issueDescription: 'Cracked screen', priority: 'high' });
+      expect(ticket.status).toBe(201);
+      const ticketId = (ticket.body as { id: string }).id;
+      expect(
+        (
+          await manager.agent.post(`${MAINTENANCE}/${ticketId}/assign`).send({
+            technicianId: (await caller('it@example.test', 'it_support', undefined)).userId,
+          })
+        ).status,
+      ).toBe(200);
+      expect((await manager.agent.post(`${MAINTENANCE}/${ticketId}/start`)).status).toBe(200);
+      // In repair the asset shows Maintenance, but the holder's assignment stays active.
+      expect(await assetStatus(assetId)).toBe('MAINTENANCE');
+
+      const response = await retire(manager.agent, await read(assetId));
+
+      expect([response.status, (response.body as { code: string }).code]).toEqual([
+        409,
+        'ASSET_HELD',
+      ]);
+      expect(await assetStatus(assetId)).toBe('MAINTENANCE');
+      expect(
+        (await testApp.prisma.assetAssignment.findUniqueOrThrow({ where: { id: assignmentId } }))
+          .status,
+      ).toBe('ACTIVE');
+      expect(
+        (
+          await testApp.prisma.assetMaintenanceRequest.findUniqueOrThrow({
+            where: { id: ticketId },
+          })
+        ).status,
+      ).toBe('IN_PROGRESS');
+      expect(await testApp.prisma.assetRetirement.count()).toBe(0);
+      expect(await auditCount('asset.retire')).toBe(0);
+    });
+
+    it.each(['PENDING_APPROVAL', 'PENDING_ACKNOWLEDGEMENT'] as const)(
+      'refuses to retire an asset in repair with a %s assignment (RTR-A21, H-01)',
+      async (status) => {
+        // Seeded directly: the guard also covers a handover that is not finished yet.
+        const { id: assetId } = await asset();
+        const { employeeId } = holder;
+        if (employeeId === undefined) throw new Error('The holder needs an employee record');
+        await testApp.prisma.assetAssignment.create({
+          data: {
+            assetId,
+            employeeId,
+            status,
+            allocatedOn: new Date(`${today()}T00:00:00Z`),
+            conditionAtAllocation: 'GOOD',
+            allocatedById: manager.userId,
+          },
+        });
+        await testApp.prisma.asset.update({
+          where: { id: assetId },
+          data: { status: 'MAINTENANCE' },
+        });
+
+        const response = await retire(manager.agent, await read(assetId));
+
+        expect([response.status, (response.body as { code: string }).code]).toEqual([
+          409,
+          'ASSET_HELD',
+        ]);
+        expect(await assetStatus(assetId)).toBe('MAINTENANCE');
+        expect(await testApp.prisma.assetRetirement.count()).toBe(0);
+        expect(await auditCount('asset.retire')).toBe(0);
+      },
+    );
+
     it('refuses a second retirement, a stale copy and a future date (RTR-A07 to RTR-A09)', async () => {
       const current = await asset();
       const stale = await retire(manager.agent, {
