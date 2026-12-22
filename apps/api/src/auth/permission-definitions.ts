@@ -148,6 +148,14 @@ export const PERMISSION_DEFINITIONS = [
     description: 'Record asset warranty and AMC contracts',
   },
   {
+    code: 'licenses.read',
+    description: 'View software licences and who holds their seats',
+  },
+  {
+    code: 'licenses.manage',
+    description: 'Add, edit, close and reopen software licences; assign and release seats',
+  },
+  {
     code: 'maintenance.request',
     description: 'Raise maintenance requests for assets you hold',
   },

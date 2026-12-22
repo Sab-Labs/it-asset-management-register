@@ -65,6 +65,11 @@ model User {
   maintenanceEvents    AssetMaintenanceEvent[]
   retirementsRecorded  AssetRetirement[]         @relation("retirement_retired_by")
   notifications        Notification[]
+  logosUploaded        OrganizationLogo[]        @relation("organization_logo_uploaded_by")
+  logosRemoved         OrganizationLogo[]        @relation("organization_logo_removed_by")
+  licensesCreated      SoftwareLicense[]         @relation("software_license_created_by")
+  licenseSeatsAssigned SoftwareLicenseSeat[]     @relation("software_license_seat_assigned_by")
+  licenseSeatsReleased SoftwareLicenseSeat[]     @relation("software_license_seat_released_by")
 
   @@map("users")
 }
@@ -197,15 +202,16 @@ model Employee {
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user               User?             @relation(fields: [userId], references: [id], onDelete: Restrict, map: "fk_employees_user_id")
-  department         Department?       @relation("employee_department", fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_employees_department_id")
-  location           Location?         @relation(fields: [locationId], references: [id], onDelete: Restrict, map: "fk_employees_location_id")
-  managedDepartments Department[]      @relation("department_manager")
-  reportingManager   Employee?         @relation("employee_reporting_manager", fields: [reportingManagerId], references: [id], onDelete: Restrict, map: "fk_employees_reporting_manager_id")
-  directReports      Employee[]        @relation("employee_reporting_manager")
+  user               User?                 @relation(fields: [userId], references: [id], onDelete: Restrict, map: "fk_employees_user_id")
+  department         Department?           @relation("employee_department", fields: [departmentId], references: [id], onDelete: Restrict, map: "fk_employees_department_id")
+  location           Location?             @relation(fields: [locationId], references: [id], onDelete: Restrict, map: "fk_employees_location_id")
+  managedDepartments Department[]          @relation("department_manager")
+  reportingManager   Employee?             @relation("employee_reporting_manager", fields: [reportingManagerId], references: [id], onDelete: Restrict, map: "fk_employees_reporting_manager_id")
+  directReports      Employee[]            @relation("employee_reporting_manager")
   assignments        AssetAssignment[]
-  transfersFrom      AssetTransfer[]   @relation("transfer_from_employee")
-  transfersTo        AssetTransfer[]   @relation("transfer_to_employee")
+  transfersFrom      AssetTransfer[]       @relation("transfer_from_employee")
+  transfersTo        AssetTransfer[]       @relation("transfer_to_employee")
+  licenseSeats       SoftwareLicenseSeat[]
 
   @@index([departmentId], map: "idx_employees_department_id")
   @@index([reportingManagerId], map: "idx_employees_reporting_manager_id")
@@ -272,6 +278,29 @@ model OrganizationSettings {
   updatedAt                 DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("organization_settings")
+}
+
+// The organization logo (BRAND-1). Each upload is a new row and a replaced or removed logo keeps
+// its row, so the history stays. At most one row is current (removed_at IS NULL): a partial
+// unique index in the migration enforces it, along with the type and size checks. The bytes
+// live in the row because a logo is small and is shown to signed-out visitors.
+model OrganizationLogo {
+  id           String    @id(map: "pk_organization_logos") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  content      Bytes
+  contentType  String    @map("content_type") @db.VarChar(50)
+  sizeBytes    Int       @map("size_bytes")
+  sha256       String    @db.Char(64)
+  uploadedById String    @map("uploaded_by_id") @db.Uuid
+  uploadedAt   DateTime  @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+  removedAt    DateTime? @map("removed_at") @db.Timestamptz(3)
+  removedById  String?   @map("removed_by_id") @db.Uuid
+
+  uploadedBy User  @relation("organization_logo_uploaded_by", fields: [uploadedById], references: [id], onDelete: Restrict, map: "fk_organization_logos_uploaded_by_id")
+  removedBy  User? @relation("organization_logo_removed_by", fields: [removedById], references: [id], onDelete: Restrict, map: "fk_organization_logos_removed_by_id")
+
+  @@index([uploadedById], map: "idx_organization_logos_uploaded_by_id")
+  @@index([removedById], map: "idx_organization_logos_removed_by_id")
+  @@map("organization_logos")
 }
 
 // Module 4 (M2a): the asset register. Check constraints and the case-insensitive serial index
@@ -395,6 +424,8 @@ enum AssetDocumentKind {
 enum DocumentScanStatus {
   QUARANTINED @map("quarantined")
   CLEAN       @map("clean")
+  // A rescan found malware: the bytes are deleted, the row stays (H-02).
+  INFECTED    @map("infected")
 
   @@map("document_scan_status")
 }
@@ -752,6 +783,7 @@ enum NotificationType {
   ASSET_RETIRED         @map("asset_retired")
   WARRANTY_EXPIRY       @map("warranty_expiry")
   AMC_EXPIRY            @map("amc_expiry")
+  LICENSE_EXPIRY        @map("license_expiry")
 
   @@map("notification_type")
 }
@@ -779,4 +811,64 @@ model Notification {
   @@index([recipientId, readAt], map: "idx_notifications_recipient_read_at")
   @@index([assetId], map: "idx_notifications_asset_id")
   @@map("notifications")
+}
+
+enum LicenseType {
+  SUBSCRIPTION @map("subscription")
+  PERPETUAL    @map("perpetual")
+
+  @@map("license_type")
+}
+
+// One row per licence, whatever its number of seats (LIC-1). Closed, never deleted. CHECKs in the
+// migration cover the seat range, dates, cost, blank text and the expiry each type needs.
+model SoftwareLicense {
+  id            String      @id(map: "pk_software_licenses") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String      @db.VarChar(200)
+  publisher     String?     @db.VarChar(100)
+  vendor        String?     @db.VarChar(200)
+  type          LicenseType
+  totalSeats    Int         @map("total_seats")
+  startDate     DateTime?   @map("start_date") @db.Date
+  // Null for a perpetual licence only.
+  expiryDate    DateTime?   @map("expiry_date") @db.Date
+  cost          Decimal?    @db.Decimal(14, 2)
+  invoiceNumber String?     @map("invoice_number") @db.VarChar(100)
+  // Where the key is kept. Never the key itself.
+  keyReference  String?     @map("key_reference") @db.VarChar(200)
+  notes         String?     @db.VarChar(1000)
+  isClosed      Boolean     @default(false) @map("is_closed")
+  createdById   String      @map("created_by_id") @db.Uuid
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  createdBy User                  @relation("software_license_created_by", fields: [createdById], references: [id], onDelete: Restrict, map: "fk_software_licenses_created_by_id")
+  seats     SoftwareLicenseSeat[]
+
+  @@index([expiryDate], map: "idx_software_licenses_expiry_date")
+  @@index([createdById], map: "idx_software_licenses_created_by_id")
+  @@map("software_licenses")
+}
+
+// Who holds, or held, a seat. A partial unique index (uq_software_license_seats_open) allows one
+// unreleased seat per employee and licence (LIC-2).
+model SoftwareLicenseSeat {
+  id           String    @id(map: "pk_software_license_seats") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  licenseId    String    @map("license_id") @db.Uuid
+  employeeId   String    @map("employee_id") @db.Uuid
+  assignedById String    @map("assigned_by_id") @db.Uuid
+  assignedAt   DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  releasedById String?   @map("released_by_id") @db.Uuid
+  releasedAt   DateTime? @map("released_at") @db.Timestamptz(3)
+
+  license    SoftwareLicense @relation(fields: [licenseId], references: [id], onDelete: Restrict, map: "fk_software_license_seats_license_id")
+  employee   Employee        @relation(fields: [employeeId], references: [id], onDelete: Restrict, map: "fk_software_license_seats_employee_id")
+  assignedBy User            @relation("software_license_seat_assigned_by", fields: [assignedById], references: [id], onDelete: Restrict, map: "fk_software_license_seats_assigned_by_id")
+  releasedBy User?           @relation("software_license_seat_released_by", fields: [releasedById], references: [id], onDelete: Restrict, map: "fk_software_license_seats_released_by_id")
+
+  @@index([licenseId, assignedAt], map: "idx_software_license_seats_license_assigned_at")
+  @@index([employeeId], map: "idx_software_license_seats_employee_id")
+  @@index([assignedById], map: "idx_software_license_seats_assigned_by_id")
+  @@index([releasedById], map: "idx_software_license_seats_released_by_id")
+  @@map("software_license_seats")
 }

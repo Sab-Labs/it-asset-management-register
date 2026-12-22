@@ -116,6 +116,11 @@ describe('assignment access (plan B.1)', () => {
     expect(holders('warranty.manage')).toEqual(['asset_manager', 'super_admin']);
   });
 
+  it('lets IT Support read software licences, and only managers change them (LIC-1)', () => {
+    expect(holders('licenses.read')).toEqual(['asset_manager', 'it_support', 'super_admin']);
+    expect(holders('licenses.manage')).toEqual(['asset_manager', 'super_admin']);
+  });
+
   it('grants the maintenance permissions as decided in MNT-5', () => {
     expect(holders('maintenance.request')).toHaveLength(5);
     expect(holders('maintenance.read')).toEqual(['asset_manager', 'it_support', 'super_admin']);

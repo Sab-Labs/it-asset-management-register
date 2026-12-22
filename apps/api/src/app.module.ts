@@ -32,6 +32,7 @@ import { HealthModule } from './health/health.module';
 import { RolesModule } from './roles/roles.controller';
 import { SettingsModule } from './settings/settings.controller';
 import { UsersModule } from './users/users.module';
+import { SoftwareLicensesModule } from './software-licenses/software-licenses.controller';
 import { WarrantyModule } from './warranty/warranty.controller';
 
 const ONE_MINUTE_MS = 60_000;
@@ -73,6 +74,7 @@ function isStrictlyRateLimited(context: ExecutionContext): boolean {
     ReturnsModule,
     TransfersModule,
     WarrantyModule,
+    SoftwareLicensesModule,
     MaintenanceRequestsModule,
     RetirementsModule,
     DepreciationModule,
