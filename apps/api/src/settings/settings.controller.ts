@@ -13,8 +13,13 @@ import { CurrentUser, RequirePermissions } from '../auth/auth.decorators';
 import { getRequestOrigin } from '../common/app-request';
 import type { AppRequest, AuthContext } from '../common/app-request';
 import { ErrorResponseDto } from '../common/error-response.dto';
+import { ClamavFileScanner } from '../assets/documents/clamav-file-scanner';
+import { FILE_SCANNER } from '../assets/documents/file-scanner';
 import { SettingsResponseDto, UpdateSettingsDto } from './dto/settings.dto';
+import { OrganizationLogoController } from './organization-logo.controller';
+import { OrganizationLogoRepository } from './organization-logo.repository';
 import { SettingsRepository } from './settings.repository';
+import { LogoQueriesUseCase, ManageLogoUseCase } from './use-cases/manage-logo.use-case';
 import {
   SettingsQueriesUseCase,
   UpdateSettingsUseCase,
@@ -61,7 +66,16 @@ export class SettingsController {
 }
 
 @Module({
-  controllers: [SettingsController],
-  providers: [SettingsRepository, SettingsQueriesUseCase, UpdateSettingsUseCase],
+  controllers: [SettingsController, OrganizationLogoController],
+  providers: [
+    SettingsRepository,
+    SettingsQueriesUseCase,
+    UpdateSettingsUseCase,
+    OrganizationLogoRepository,
+    LogoQueriesUseCase,
+    ManageLogoUseCase,
+    // The same ClamAV scanner that checks asset documents (SEC-12).
+    { provide: FILE_SCANNER, useClass: ClamavFileScanner },
+  ],
 })
 export class SettingsModule {}
