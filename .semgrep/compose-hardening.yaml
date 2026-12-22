@@ -1,0 +1,150 @@
+# Docker Compose hardening rules (H-07, PRC-13). Security-sensitive: changes need code-owner review.
+#
+# Adapted from the Semgrep registry rules yaml.docker-compose.security.*. Those registry rules
+# only match files that still carry the legacy top-level `version:` key, which current Compose
+# files (ours included) leave out, so on this repository they silently match nothing. These
+# copies anchor on `services:` instead, and only read Compose file names (a workflow's
+# job `services:` block is not a Compose file). Proven by compose-hardening.test.yml (`semgrep --test`).
+
+rules:
+  - id: compose-privileged-service
+    message: >-
+      Service '$SERVICE' runs privileged, which gives the container root on the host. Remove
+      `privileged: true`.
+    severity: ERROR
+    languages: [yaml]
+    paths:
+      include:
+        - '**/docker-compose*.yml'
+        - '**/docker-compose*.yaml'
+        - '**/compose*.yml'
+        - '**/compose*.yaml'
+    metadata:
+      category: security
+      cwe: 'CWE-250: Execution with Unnecessary Privileges'
+    patterns:
+      - pattern-inside: |
+          services:
+            ...
+      - pattern: |
+          $SERVICE:
+            ...
+            privileged: true
+      - focus-metavariable: $SERVICE
+
+  - id: compose-docker-socket-volume
+    message: >-
+      A service mounts the Docker socket, which lets the container control the host's Docker
+      daemon. Remove the mount.
+    severity: ERROR
+    languages: [yaml]
+    paths:
+      include:
+        - '**/docker-compose*.yml'
+        - '**/docker-compose*.yaml'
+        - '**/compose*.yml'
+        - '**/compose*.yaml'
+    metadata:
+      category: security
+      cwe: 'CWE-250: Execution with Unnecessary Privileges'
+    patterns:
+      - pattern-inside: |
+          services:
+            ...
+      - pattern-inside: |
+          volumes:
+            ...
+      - pattern-regex: (?:^|[\s'"])/(?:var/)?run/docker\.sock(?::|['"\s]|$)
+
+  - id: compose-security-confinement-disabled
+    message: >-
+      A service turns off seccomp, AppArmor or SELinux confinement. Remove the `security_opt`
+      entry.
+    severity: ERROR
+    languages: [yaml]
+    paths:
+      include:
+        - '**/docker-compose*.yml'
+        - '**/docker-compose*.yaml'
+        - '**/compose*.yml'
+        - '**/compose*.yaml'
+    metadata:
+      category: security
+      cwe: 'CWE-284: Improper Access Control'
+    patterns:
+      - pattern-inside: |
+          services:
+            ...
+      - pattern-inside: |
+          security_opt:
+            ...
+      - pattern-regex: (?:seccomp|apparmor)[:=]unconfined|label[:=]disable
+
+  - id: compose-no-new-privileges-missing
+    message: >-
+      Service '$SERVICE' does not set `no-new-privileges:true`, so a process in it could gain
+      privileges through setuid binaries. Add it under `security_opt`.
+    severity: WARNING
+    languages: [yaml]
+    paths:
+      include:
+        - '**/docker-compose*.yml'
+        - '**/docker-compose*.yaml'
+        - '**/compose*.yml'
+        - '**/compose*.yaml'
+    metadata:
+      category: security
+      cwe: 'CWE-732: Incorrect Permission Assignment for Critical Resource'
+    patterns:
+      - pattern-inside: |
+          services:
+            ...
+      - pattern: |
+          $SERVICE:
+            ...
+            image: $IMAGE
+            ...
+      - pattern-not: |
+          $SERVICE:
+            ...
+            image: $IMAGE
+            ...
+            security_opt:
+              - ...
+              - no-new-privileges:true
+              - ...
+            ...
+      - focus-metavariable: $SERVICE
+
+  - id: compose-writable-filesystem
+    message: >-
+      Service '$SERVICE' has a writable root filesystem. Set `read_only: true` and give the
+      paths it must write to a volume or `tmpfs`.
+    severity: WARNING
+    languages: [yaml]
+    paths:
+      include:
+        - '**/docker-compose*.yml'
+        - '**/docker-compose*.yaml'
+        - '**/compose*.yml'
+        - '**/compose*.yaml'
+    metadata:
+      category: security
+      cwe: 'CWE-732: Incorrect Permission Assignment for Critical Resource'
+    patterns:
+      - pattern-inside: |
+          services:
+            ...
+      - pattern: |
+          $SERVICE:
+            ...
+            image: $IMAGE
+            ...
+      - pattern-not: |
+          $SERVICE:
+            ...
+            image: $IMAGE
+            ...
+            read_only: true
+            ...
+      - focus-metavariable: $SERVICE

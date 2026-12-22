@@ -70,7 +70,7 @@ jobs:
         run: npm run test:coverage --workspaces --if-present
 
       - name: CI script tests
-        run: node --test scripts/ci/instruction-files.test.mjs
+        run: node --test scripts/ci/instruction-files.test.mjs scripts/ci/container-images.test.mjs scripts/sample-data/sample-data.test.mjs
 
       - name: Build
         run: npm run build

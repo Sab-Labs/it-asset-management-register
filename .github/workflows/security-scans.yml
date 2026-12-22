@@ -1,0 +1,125 @@
+name: Security scans
+
+# SECURITY.md section 15 gates: secret scan (H-03), SAST (H-04), container and IaC scan (H-07).
+# Tools approved in PRC-13. Each scanner runs from its official image pinned by digest; no
+# third-party action runs, so no action tag can be swapped under us. Every job fails closed: a
+# finding at or above its threshold, a scanner error, or a failed rule or vulnerability-database
+# download fails the job. Make all three jobs required checks in branch protection.
+# Scanner configuration (.gitleaks.toml, .semgrep/) is security-sensitive and code-owned.
+on:
+  push:
+    branches: [dev, uat, main]
+  pull_request:
+    branches: [dev, uat, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-scans-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Gitleaks v8.30.1, official image.
+  GITLEAKS_IMAGE: zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  # Semgrep Community Edition 1.189.0, official image.
+  SEMGREP_IMAGE: semgrep/semgrep@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
+  # Trivy 0.77.0, official image. Released 2026-12-01, after the March 2026 Trivy supply-chain
+  # compromise (GHSA-69fq-xp46-6x23: 0.69.4-0.69.6 only). Never use a tag or trivy-action here.
+  TRIVY_IMAGE: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+jobs:
+  secret-scan:
+    name: Secret scan (Gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Every commit, not only the tip: a secret removed in a later commit is still exposed.
+      # Findings print redacted, so the log never repeats a secret.
+      - name: Scan every commit for secrets
+        run: >-
+          docker run --rm --network none -v "$GITHUB_WORKSPACE:/repo:ro" "$GITLEAKS_IMAGE"
+          git /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
+
+  sast:
+    name: SAST and IaC rules (Semgrep)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The project's own rules must still catch what their test cases say they catch.
+      - name: Test the project's Semgrep rules
+        run: >-
+          docker run --rm --network none -v "$GITHUB_WORKSPACE/.semgrep:/rules:ro" -w /rules
+          "$SEMGREP_IMAGE" semgrep --test --metrics=off .
+
+      # Threshold (SECURITY.md sections 14 and 15): ERROR (High) and WARNING (Medium) fail the
+      # job; Medium may only pass through a Security-approved exception. --strict also fails the
+      # job when a file cannot be parsed or a rule pack cannot be fetched, instead of scanning less.
+      # .semgrep holds the rule test cases, which contain violations on purpose.
+      - name: Scan source, workflows and Compose files
+        run: >-
+          docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -w /src "$SEMGREP_IMAGE"
+          semgrep scan --metrics=off --strict --error
+          --severity ERROR --severity WARNING
+          --exclude .semgrep
+          --config p/typescript --config p/javascript --config p/nodejs --config p/react
+          --config p/nextjs --config p/security-audit --config p/secrets
+          --config p/github-actions --config .semgrep/compose-hardening.yaml
+
+  containers:
+    name: Container and IaC scan (Trivy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Test the image-list script
+        run: node --test scripts/ci/container-images.test.mjs
+
+      # Fails if any image is not pinned by digest, or if no image is found.
+      - name: List the images in use
+        run: >-
+          node scripts/ci/list-container-images.mjs docker-compose.yml .github/workflows/*.yml
+          > "$RUNNER_TEMP/images.txt"
+
+      # Threshold (SECURITY.md section 15, IaC/container row): High and Critical fail the job.
+      # Every image is scanned and reported before the job fails. Trivy also fails when it
+      # cannot download its vulnerability database.
+      - name: Scan images for known vulnerabilities
+        run: |
+          set -u
+          status=0
+          while IFS= read -r image; do
+            echo "::group::$image"
+            docker run --rm -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" "$TRIVY_IMAGE" \
+              image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --no-progress "$image" \
+              || status=1
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/images.txt"
+          exit "$status"
+
+      # Checks Dockerfiles, Kubernetes, Helm and Terraform files when the repository gains them.
+      # Compose files and workflows are outside Trivy's coverage; the Semgrep job checks those.
+      - name: Scan infrastructure configuration
+        run: >-
+          docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy"
+          "$TRIVY_IMAGE" config --severity HIGH,CRITICAL --exit-code 1 /src

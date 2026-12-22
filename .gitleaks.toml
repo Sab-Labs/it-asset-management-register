@@ -1,0 +1,30 @@
+# Gitleaks configuration (H-03, PRC-13). Security-sensitive: changes need code-owner review.
+#
+# Every default Gitleaks rule stays on. The single exception below covers the synthetic
+# passwords that tests use by convention (CLAUDE.md: "Use synthetic values"). It applies
+# to one rule only, and only when BOTH hold: the value has the exact shape
+# synthetic-<Word>-<NN>, AND it sits in a test file. Any other secret, in a test file or
+# not, and a synthetic value outside tests, still fails the scan.
+#
+# Keep the exception on the rule, not in a top-level [[allowlists]] block: there, a path
+# entry makes Gitleaks skip whole files regardless of `condition`, which would hide real
+# secrets in every test file.
+
+title = "IT Asset Management Register"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Synthetic test passwords (synthetic-<Word>-<NN>) in test files only"
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^synthetic-[A-Za-z]+-[0-9]{2}$''']
+paths = [
+  '''^apps/(api|web)/test/''',
+  '''^apps/(api|web)/src/.+\.(spec|test)\.tsx?$''',
+  '''^apps/(api|web)/e2e/''',
+]

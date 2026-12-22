@@ -1,0 +1,5 @@
+# Code owners (decision PRC-12 in docs/decisions.md). A code owner approves changes in
+# addition to ordinary peer review (docs/SECURITY.md section 2).
+#
+# Sabareeswaran M owns the whole repository.
+* @Sab-Labs

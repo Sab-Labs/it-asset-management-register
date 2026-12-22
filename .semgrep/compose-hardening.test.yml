@@ -1,0 +1,49 @@
+# Test cases for compose-hardening.yaml, run with `semgrep --test .semgrep`.
+# `ruleid:` marks the next line as a required finding; `ok:` marks it as required clean.
+services:
+  # ruleid: compose-no-new-privileges-missing, compose-writable-filesystem
+  plain:
+    image: example/plain@sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+  # ok: compose-no-new-privileges-missing, compose-writable-filesystem
+  hardened:
+    image: example/hardened@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+
+  # ruleid: compose-privileged-service
+  root:
+    image: example/root@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    read_only: true
+    privileged: true
+    security_opt:
+      - no-new-privileges:true
+
+  socket:
+    image: example/socket@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      # ruleid: compose-docker-socket-volume
+      - /var/run/docker.sock:/var/run/docker.sock
+      # ok: compose-docker-socket-volume
+      - app_data:/var/lib/app
+
+  unconfined:
+    image: example/unconfined@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+      # ruleid: compose-security-confinement-disabled
+      - seccomp:unconfined
+      # ruleid: compose-security-confinement-disabled
+      - apparmor=unconfined
+      # ruleid: compose-security-confinement-disabled
+      - label:disable
+
+volumes:
+  app_data:
