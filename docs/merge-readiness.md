@@ -10,16 +10,17 @@ What is needed before any branch of this project can be merged, and what is alre
 
 ## 2. Blockers only a human can clear
 
-| #   | Blocker                                                                                                          | Owner                        | Decision id | What is prepared                |
-| --- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------- | ----------- | ------------------------------- |
-| 1   | Create the GitHub repository; create `main` at `34ce1de`; protect `main` (PRs, approvals, checks, no force push) | Developer, mentor            | PRC-12      | Branch order in §4              |
-| 2   | Name the human reviewer and code owners; commit `CODEOWNERS`                                                     | Developer, mentor            | PRC-12      | Draft in §5                     |
-| 3   | Rule on the independent Codex review (SEC §13) against REQ §2's ban on paid AI services                          | Requirements owner, Security | PRC-10      | —                               |
-| 4   | Choose secret-scanning and SAST tools for CI (SEC §15)                                                           | Security                     | PRC-13      | Shortlist in §6                 |
-| 5   | Choose the upload malware scanner (needed only for the Week 2 documents module)                                  | Security                     | SEC-12      | Fail-closed quarantine (SEC-14) |
-| 6   | Review the dependencies awaiting Security review (`pg`, `class-transformer`, `@types/cookie-parser`)             | Security                     | DEP-01      | Listed in `decisions.md`        |
+| #   | Blocker                                                                                                              | Owner                        | Decision id | What is prepared           |
+| --- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ----------- | -------------------------- |
+| 1   | Create the GitHub repository; create `main` at `34ce1de`; protect `main` (PRs, approvals, checks, no force push)     | Developer, mentor            | PRC-12      | Branch order in §4         |
+| 2   | Name the human reviewer and code owners; commit `CODEOWNERS`                                                         | Developer, mentor            | PRC-12      | Draft in §5                |
+| 3   | Rule on the independent Codex review (SEC §13) against REQ §2's ban on paid AI services                              | Requirements owner, Security | PRC-10      | —                          |
+| 4   | ~~Choose secret-scanning and SAST tools for CI (SEC §15)~~ Done 2026-12-16: Gitleaks, Semgrep, Trivy                 | Security                     | PRC-13      | `security-scans.yml`, §6   |
+| 5   | ~~Choose the upload malware scanner~~ Done 2026-12-16: ClamAV 1.5.5                                                  | Security                     | SEC-12      | `ClamavFileScanner`, DOC-5 |
+| 6   | Review the dependencies awaiting Security review (`pg`, `class-transformer`, `@types/cookie-parser`)                 | Security                     | DEP-01      | Listed in `decisions.md`   |
+| 7   | Rule on the 31 High and Critical findings in the postgres image's `gosu` binary; the container scan fails until then | Security                     | SEC-15      | Evidence in `decisions.md` |
 
-Until blockers 1–4 are cleared, no PR can meet SEC §12 and §15. A passing local check run is evidence for reviewers, not merge approval.
+Until blockers 1–3 and 7 are cleared, no PR can meet SEC §12 and §15. A passing local check run is evidence for reviewers, not merge approval.
 
 ## 3. Evidence rules for every PR
 
@@ -65,20 +66,38 @@ Not committed as `.github/CODEOWNERS` until the names are known: a file with pla
 /apps/api/prisma/                  @owner-lead
 /apps/web/src/lib/                 @owner-lead
 /apps/web/next.config.ts           @owner-security
+# Scanner configuration and suppressions (SEC §15; PRC-13)
+/.gitleaks.toml                    @owner-security
+/.semgrep/                         @owner-security
+/scripts/ci/                       @owner-security @owner-lead
+/docker-compose.yml                @owner-security
+# Upload malware scanning (SEC-12)
+/apps/api/src/assets/documents/    @owner-security
 ```
 
-## 6. Secret-scanning and SAST shortlist (for Security, PRC-13)
+H-06 (Codex review, 2026-12-16) stays open until these names are decided (PRC-12, blocker 2). The developer who directs Claude must not be the only approver (SEC §3), so at least one owner should be someone else.
 
-These candidates are free to use. Their publisher, licence and maintenance status are listed from memory and **must be verified on the official source before adoption** (SEC §8). GitHub Actions must be pinned to a commit SHA (CG §14).
+## 6. CI security scans (PRC-13)
 
-| Purpose             | Candidate              | Publisher        | Licence (verify)                      | Notes                                                                    |
-| ------------------- | ---------------------- | ---------------- | ------------------------------------- | ------------------------------------------------------------------------ |
-| Secret scanning     | Gitleaks               | Gitleaks project | MIT                                   | CLI or Action; scans the PR's commit range                               |
-| Secret scanning     | GitHub secret scanning | GitHub           | Platform feature                      | Free for public repositories; private ones need GitHub Advanced Security |
-| SAST                | Semgrep Community      | Semgrep, Inc.    | LGPL-2.1 (engine); rule licences vary | TypeScript rules for NestJS and React; runs offline                      |
-| SAST                | CodeQL                 | GitHub           | Free for public repositories          | Private repositories need GitHub Advanced Security                       |
-| Dependency scanning | `npm audit`            | npm (GitHub)     | Part of npm                           | Already run locally; add to CI with `--omit=dev` as a blocking step      |
-| Dependency scanning | OSV-Scanner            | Google           | Apache-2.0                            | Reads `package-lock.json`; second source to `npm audit`                  |
+Adopted 2026-12-16 in `.github/workflows/security-scans.yml`. Each tool runs from its official image pinned by digest; no third-party action runs. Publisher, licence and maintenance were checked on GitHub on 2026-12-16 (SEC §8).
+
+| Gate (SEC §15)                                | Tool and version                                                  | Publisher, licence                                                  | Fails the job on                                                                                              |
+| --------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Secret scan (H-03)                            | Gitleaks 8.30.1                                                   | Gitleaks project, MIT                                               | Any finding in any commit. Only exception: `synthetic-<Word>-<NN>` values in test files (`.gitleaks.toml`)    |
+| SAST (H-04)                                   | Semgrep CE 1.189.0                                                | Semgrep, Inc., LGPL-2.1; registry rules: Semgrep Rules License v1.0 | ERROR (High) or WARNING (Medium) finding, a parse error, or a rule pack that cannot be fetched                |
+| IaC: workflows and Compose (H-07)             | Semgrep, `p/github-actions` and `.semgrep/compose-hardening.yaml` | as above                                                            | as above; the project's Compose rules must also pass their own tests                                          |
+| Container images (H-07)                       | Trivy 0.77.0                                                      | Aqua Security, Apache-2.0                                           | High or Critical vulnerability in any image of the compose file or workflows; an unpinned image               |
+| IaC: Dockerfile, Kubernetes, Terraform (H-07) | Trivy 0.77.0 `config`                                             | as above                                                            | High or Critical misconfiguration (`apps/api/Dockerfile`, `apps/web/Dockerfile`, `docker/azurite/Dockerfile`) |
+| Dependencies                                  | `npm audit --audit-level=high`                                    | npm                                                                 | High or Critical advisory (job `verify` in `ci.yml`)                                                          |
+
+Make the three jobs of `security-scans.yml` required checks in branch protection (blocker 1); repository files cannot do that.
+
+Notes for Security:
+
+- **Trivy:** releases 0.69.4–0.69.6 and `trivy-action` tags were compromised in March 2026 (GHSA-69fq-xp46-6x23). 0.77.0 was published on 2026-12-01 and is referenced by digest.
+- **Semgrep registry rules** are fetched at run time, so their content is not pinned. The Semgrep Rules License allows internal use; Security to confirm.
+- **Semgrep's own Compose rules** match only files with the legacy `version:` key, so on this repository they would check nothing. `.semgrep/compose-hardening.yaml` carries the same checks without that condition.
+- **Today the container job fails** on the postgres image (SEC-15). That is the gate working, not a fault in it.
 
 ## 7. Week 2
 

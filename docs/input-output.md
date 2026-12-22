@@ -81,13 +81,23 @@ Conventions (base path, cookies, paging, error body) are in `api-contract.md` §
 | Create    | `employeeCode` (code rules), `fullName` 1–120, `email`, `contactNumber` or `null`, `designation` ≤100 or `null`, `departmentId`, `locationId`, `reportingManagerId`, `userId` (each a UUID of an active record, or `null`) | Employee                                                                                                                                                                                                        |
 | Update    | As create without `employeeCode`, plus `expectedUpdatedAt`                                                                                                                                                                 | Employee                                                                                                                                                                                                        |
 
+### Software licences
+
+| Operation              | Input                                                                                                                                                                                               | Output                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Create                 | `name` 1–200, `type`, `totalSeats` 1–100,000; or `null`: `publisher` ≤100, `vendor` ≤200, `startDate`, `expiryDate` (YYYY-MM-DD), `cost`, `invoiceNumber` ≤100, `keyReference` ≤200, `notes` ≤1,000 | Licence                          |
+| Update                 | As create, every field sent, plus `expectedUpdatedAt`                                                                                                                                               | Licence                          |
+| Assign, release a seat | `employeeId`; for release, the seat in the path                                                                                                                                                     | Seat with its employee and dates |
+
 ### Audit (written, not yet readable)
 
-| Event                                                                                                                                           | Recorded                                                                    |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `auth.login` (success and failure), `auth.lockout`, `auth.logout`, `auth.password_change`, `auth.refresh_reuse_detected`                        | actor (when known), outcome, IP address, trace id, allow-listed metadata    |
-| `user.create`, `user.update`, `user.activate`, `user.deactivate`, `user.roles_change`, `user.credential_reset`, `user.seeded`, `profile.update` | actor, target user, outcome, allow-listed metadata (for example role codes) |
-| `department.*`, `location.*`, `category.*`, `employee.*` (`create`, `update`, `activate`, `deactivate`)                                         | actor, target, outcome                                                      |
+| Event                                                                                                                                           | Recorded                                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `auth.login` (success and failure), `auth.lockout`, `auth.logout`, `auth.password_change`, `auth.refresh_reuse_detected`                        | actor (when known), outcome, IP address, trace id, allow-listed metadata                                                |
+| `user.create`, `user.update`, `user.activate`, `user.deactivate`, `user.roles_change`, `user.credential_reset`, `user.seeded`, `profile.update` | actor, target user, outcome, allow-listed metadata (for example role codes)                                             |
+| `settings.logo.upload` (success and failure), `settings.logo.remove`                                                                            | actor, logo id, outcome; type, size and replaced logo id, never the bytes                                               |
+| `department.*`, `location.*`, `category.*`, `employee.*` (`create`, `update`, `activate`, `deactivate`)                                         | actor, target, outcome                                                                                                  |
+| `license.create`, `license.update`, `license.close`, `license.reopen`, `license.seat.assign`, `license.seat.release`                            | actor, licence id, outcome; the names of changed fields, or the employee id of a seat; never the key reference or notes |
 
 Audit metadata is built from an allow-list. It never holds passwords, hashes, tokens or cookies.
 

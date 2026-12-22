@@ -48,6 +48,8 @@ Stage 01 of the process in `CODING_GUIDELINES.md` §2. It restates the requireme
 | ------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------ |
 | Locations: create and manage `[M]`                                                                                        | REQ §3.1, §5, §7 | API and web built                                      |
 | Organization settings `[M]`                                                                                               | REQ §3.1         | Planned; contents open (FUN-16)                        |
+| Organization logo: upload, replace, remove; shown in the sidebar and on the sign-in page (developer-requested addition)   | REQ §3.1         | Built (BRAND-1, BRAND-2)                               |
+| Software licences: own register with seats, holders and expiry alerts (developer-requested addition)                      | REQ §4 Module 3  | Built (LIC-1, LIC-2)                                   |
 | Audit log written for important operations `[M]`                                                                          | REQ §3.1, §8     | Built for Week 1 actions; the viewer screen is planned |
 | Database: PostgreSQL, Prisma, constraints, indexes, timestamps, transactions, soft deletion, migrations, ER diagram `[M]` | REQ §5           | Built for Week 1 tables; see `database-design.md`      |
 | Unit and API integration tests for REQ §11 scenarios `[M]`                                                                | REQ §11          | Week 1 scenarios built; see `test-plan.md`             |

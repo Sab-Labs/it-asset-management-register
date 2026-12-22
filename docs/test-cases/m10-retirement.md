@@ -62,6 +62,8 @@ REQ Module 11; BR-34, BR-35, BR-36; US-53; decisions FUN-22, RTR-1 to RTR-5; RBA
 | RTR-A17 | Lifecycle of a retired asset that was allocated, returned and repaired      | Stages with times; current `retirement`                                             |
 | RTR-A18 | Two retirements at once                                                     | Exactly one 201                                                                     |
 | RTR-A19 | Audit failure mid-retirement                                                | Rolled back: asset, return, request unchanged                                       |
+| RTR-A20 | Retire a held asset that is in repair (H-01)                                | 409 `ASSET_HELD`; asset, assignment and ticket unchanged; no audit row              |
+| RTR-A21 | Retire an asset in repair with a pending approval or acknowledgement (H-01) | 409 `ASSET_HELD`; nothing written                                                   |
 
 ## 4. Security
 

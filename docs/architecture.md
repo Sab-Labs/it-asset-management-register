@@ -163,20 +163,42 @@ Client components call `apiRequest` (`apps/web/src/lib/client-api.ts`). On a 401
 
 All configuration comes from environment variables, validated at startup; the API refuses to start when a value is missing or invalid (`apps/api/src/config/app-config.ts`). Names are listed in `.env.example`, which holds no secret values.
 
-| Variable                                                                                  | Used by | Purpose                                                |
-| ----------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------ |
-| `DATABASE_URL`                                                                            | API     | PostgreSQL connection                                  |
-| `API_PORT`                                                                                | API     | Listening port (3001 locally)                          |
-| `JWT_ACCESS_SECRET`                                                                       | API     | Signs access tokens; at least 32 bytes                 |
-| `WEB_ORIGIN`                                                                              | API     | The one allowed browser origin (CORS and origin check) |
-| `COOKIE_SECURE`                                                                           | API     | `false` only for local HTTP; refused in production     |
-| `SWAGGER_ENABLED`, `TRUST_PROXY`, `RATE_LIMIT_PER_MINUTE`, `STRICT_RATE_LIMIT_PER_MINUTE` | API     | Optional                                               |
-| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`                                                 | Seed    | First Super Admin, forced to change the password       |
-| `API_INTERNAL_URL`                                                                        | Web     | Where the web server reaches the API                   |
+| Variable                                                                                                                   | Used by | Purpose                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                                                                             | API     | PostgreSQL connection                                                                 |
+| `API_PORT`                                                                                                                 | API     | Listening port (3001 locally)                                                         |
+| `JWT_ACCESS_SECRET`                                                                                                        | API     | Signs access tokens; at least 32 bytes                                                |
+| `WEB_ORIGIN`                                                                                                               | API     | The one allowed browser origin (CORS and origin check)                                |
+| `COOKIE_SECURE`                                                                                                            | API     | `false` only for local HTTP; refused in production                                    |
+| `SWAGGER_ENABLED`, `TRUST_PROXY`, `RATE_LIMIT_PER_MINUTE`, `STRICT_RATE_LIMIT_PER_MINUTE`                                  | API     | Optional                                                                              |
+| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`                                                                                  | Seed    | First Super Admin, forced to change the password                                      |
+| `DOCUMENT_STORAGE_DRIVER`                                                                                                  | API     | Document byte store: `filesystem` (default) or `azure-blob` (STO-1, STO-3)            |
+| `AZURE_STORAGE_BLOB_ENDPOINT`, `AZURE_STORAGE_ACCOUNT_NAME`, `AZURE_STORAGE_ACCOUNT_KEY`, `AZURE_STORAGE_CONTAINER_PREFIX` | API     | Required for `azure-blob` (prefix optional); https in production; the key is a secret |
+| `UPLOAD_DIR`, `CLAMAV_HOST`, `CLAMAV_PORT`                                                                                 | API     | Upload folder and malware scanner; required in production                             |
+| `API_INTERNAL_URL`                                                                                                         | Web     | Where the web server reaches the API                                                  |
+
+### Document storage (STO-1)
+
+Asset images, invoices, supporting documents and maintenance service reports are bytes behind one `DocumentStore` interface (`apps/api/src/assets/documents/document-store.ts`): write without overwrite, read, remove, and a readiness check. `DocumentStoreModule` builds the store chosen by `DOCUMENT_STORAGE_DRIVER` once, and both the documents feature and the readiness probe use it. Callers pass only the document kind and its generated UUID storage name.
+
+- **Filesystem (default):** one flat folder, `UPLOAD_DIR/<uuid>`, the layout used before the interface existed, so stored files need no migration.
+- **Azure Blob Storage, with Azurite locally (`azure-blob`, STO-3):** `AzureBlobDocumentStore` (`azure-blob-document-store.ts`) uses `@azure/storage-blob` with Shared Key signing and bounded retries. One private container per kind, named from the configured prefix: `<prefix>-asset-images`, `-invoices`, `-documents`, `-maintenance-reports`; blobs are named by the UUID. At start-up it creates missing containers without public access and refuses to start if any allows it. Uploads use `If-None-Match: *`; reads check the size against the upload limit before downloading; readiness checks every container. Production requires an https endpoint. Locally it runs against the patched, Blob-only Azurite (`docker/azurite/Dockerfile`, `docker-compose.azurite.yml`, STO-2) on 127.0.0.1; `npm run test:blob` tests it against a disposable copy.
+
+One store per environment: files written under one driver are not read through the other. Moving files, or reading from both, is separate work needing approval.
+
+Everything else stays in PostgreSQL: document metadata, scan status, permissions, audit rows, and the organization logo. Validation, the ClamAV scan and quarantine run before any store is called.
 
 ## 8. Deployment
 
-**To be decided** (SEC-11): hosting, environments (dev → uat → main per SEC §15), secret store and TLS termination. Locally, PostgreSQL runs in Docker (`docker-compose.yml`), and the API and web app run with `npm run dev`. Production requirements already met by the code:
+**To be decided** (SEC-11): hosting, environments (dev → uat → main per SEC §15), secret store and TLS termination. Locally, PostgreSQL runs in Docker (`docker-compose.yml`), and the API and web app run with `npm run dev`.
+
+Container images exist for both apps, built from the repository root:
+
+- `apps/api/Dockerfile`, target `runtime`: compiled API and production dependencies only.
+- `apps/api/Dockerfile`, target `migrate`: a one-shot tool that applies migrations or runs the seed, with the Prisma schema engine fetched at build time.
+- `apps/web/Dockerfile`: Next.js standalone output, built with `NEXT_OUTPUT=standalone`. The `/api` rewrite is fixed at build time, so `API_INTERNAL_URL` is a build argument.
+
+All images use `node:24-alpine` pinned by digest, apply Alpine security updates, drop npm and Yarn from the final image, and run as the `node` user with a healthcheck. `docker-compose.app.yml` runs them on one machine (README, "Run with Docker"). The API there keeps `TRUST_PROXY` at `loopback`, because Next passes a client-supplied `X-Forwarded-For` through unchanged; a deployment must set it to its own TLS proxy. Production requirements already met by the code:
 
 - `COOKIE_SECURE` must be true in production.
 - Swagger is off in production unless enabled.
